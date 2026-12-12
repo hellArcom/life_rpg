@@ -15,7 +15,16 @@ class WeeklySummaryScreen extends ConsumerWidget {
     final notifier = ref.read(gameProvider.notifier);
     final xpLog = notifier.getWeeklyXpLog();
     final totalXp = notifier.totalWeeklyXp;
-    final completedQuests = gameState.quests.where((q) => q.status == QuestStatus.completed).length;
+    // Quêtes terminées cette semaine uniquement (pas le total à vie).
+    final now = DateTime.now();
+    final weekStart =
+        DateTime(now.year, now.month, now.day - (now.weekday - 1));
+    final completedQuests = gameState.quests
+        .where((q) =>
+            q.status == QuestStatus.completed &&
+            q.lastCompletedDate != null &&
+            !q.lastCompletedDate!.isBefore(weekStart))
+        .length;
 
     final days = [t.dayMon, t.dayTue, t.dayWed, t.dayThu, t.dayFri, t.daySat, t.daySun];
 
@@ -33,6 +42,11 @@ class WeeklySummaryScreen extends ConsumerWidget {
                   children: [
                     Text('$totalXp', style: const TextStyle(fontSize: 48, fontWeight: FontWeight.bold, color: Colors.cyan)),
                     Text(t.xpThisWeek, style: const TextStyle(color: Colors.grey)),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${weekStart.day}/${weekStart.month} → ${now.day}/${now.month}',
+                      style: const TextStyle(color: Colors.grey, fontSize: 11),
+                    ),
                     const SizedBox(height: 12),
                     Text('$completedQuests ${t.questsCompletedLabel}', style: TextStyle(color: Colors.amber)),
                   ],

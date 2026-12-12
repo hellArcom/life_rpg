@@ -107,10 +107,8 @@ class NotificationService {
 
   static Future<void> scheduleDailyProactiveReminder() async {
     if (kIsWeb) return;
-    final now = DateTime.now();
-    final scheduledDate = DateTime(now.year, now.month, now.day, 19, 0);
-    if (scheduledDate.isBefore(now)) return;
-    
+    // Récurrent : sans "repeats", le rappel du soir n'existe que le jour où
+    // l'application est ouverte.
     await AwesomeNotifications().createNotification(
       content: NotificationContent(
         id: 9999,
@@ -119,16 +117,14 @@ class NotificationService {
         body: 'Tu n\'as pas fini toutes tes quêtes aujourd\'hui ? Il est encore temps !',
         notificationLayout: NotificationLayout.Default,
       ),
-      schedule: NotificationCalendar.fromDate(date: scheduledDate),
+      schedule: NotificationCalendar(
+        hour: 19, minute: 0, second: 0, repeats: true,
+      ),
     );
   }
 
   static Future<void> scheduleEveningEntryReminder() async {
     if (kIsWeb) return;
-    final now = DateTime.now();
-    final scheduledDate = DateTime(now.year, now.month, now.day, 21, 0);
-    if (scheduledDate.isBefore(now)) return;
-
     await AwesomeNotifications().createNotification(
       content: NotificationContent(
         id: 8888,
@@ -137,7 +133,9 @@ class NotificationService {
         body: 'Ta journée s\'est bien passée ? Note-la et gagne 10 pièces !',
         notificationLayout: NotificationLayout.Default,
       ),
-      schedule: NotificationCalendar.fromDate(date: scheduledDate),
+      schedule: NotificationCalendar(
+        hour: 21, minute: 0, second: 0, repeats: true,
+      ),
     );
   }
 }

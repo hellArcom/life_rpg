@@ -139,9 +139,29 @@ class _QuestCard extends ConsumerWidget {
               content: Text(quest.description.isEmpty ? t.noDescription : quest.description),
               actions: [
                 TextButton(
-                  onPressed: () {
-                    ref.read(gameProvider.notifier).deleteQuest(quest.id);
-                    Navigator.pop(context);
+                  onPressed: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: Text(t.delete),
+                        content: Text('${t.delete} « ${quest.title} » ?'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialogContext, false),
+                            child: Text(t.cancel),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            child: Text(t.delete,
+                                style: const TextStyle(color: Colors.red)),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed == true) {
+                      ref.read(gameProvider.notifier).deleteQuest(quest.id);
+                      if (context.mounted) Navigator.pop(context);
+                    }
                   },
                   child: Text(t.delete, style: const TextStyle(color: Colors.red)),
                 ),

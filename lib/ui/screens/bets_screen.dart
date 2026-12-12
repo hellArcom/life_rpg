@@ -18,7 +18,10 @@ class _BetsScreenState extends ConsumerState<BetsScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(minutes: 1), (timer) {
+    ref.read(gameProvider.notifier).checkBets();
+    // Les échéances sont à la minute : inutile de réveiller le provider
+    // toutes les minutes, un contrôle régulier suffit.
+    _timer = Timer.periodic(const Duration(minutes: 5), (timer) {
       ref.read(gameProvider.notifier).checkBets();
     });
   }
@@ -70,14 +73,13 @@ class _BetsScreenState extends ConsumerState<BetsScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         heroTag: null,
-        onPressed: () => _showAddBetDialog(context, ref),
+        onPressed: () => _showAddBetDialog(context, ref, t),
         child: const Icon(Icons.add_task),
       ),
     );
   }
 
-  void _showAddBetDialog(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translationsProvider);
+  void _showAddBetDialog(BuildContext context, WidgetRef ref, Translations t) {
     final gameState = ref.read(gameProvider);
     final notifier = ref.read(gameProvider.notifier);
     final quests = gameState.quests.where((q) => q.status == QuestStatus.todo).toList();
@@ -215,6 +217,10 @@ class _BetCard extends ConsumerWidget {
     final now = DateTime.now();
     final remaining = bet.deadline.difference(now);
     final isExpired = remaining.isNegative;
+    final totalMinutes = bet.deadline.difference(bet.createdAt).inMinutes;
+    final progress = isExpired || totalMinutes <= 0
+        ? 1.0
+        : (1.0 - (remaining.inMinutes / totalMinutes).clamp(0.0, 1.0));
     final color = bet.status == BetStatus.won ? Colors.green : (bet.status == BetStatus.lost ? Colors.red : Colors.amber);
     final statusText = bet.status == BetStatus.won
         ? t.statusWon
@@ -248,7 +254,7 @@ class _BetCard extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               LinearProgressIndicator(
-                value: isExpired ? 1.0 : 1.0 - (remaining.inMinutes / bet.deadline.difference(bet.createdAt).inMinutes).clamp(0, 1),
+                value: progress,
                 backgroundColor: Colors.white10,
                 color: color,
               ),
