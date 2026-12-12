@@ -39,6 +39,8 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
   void _onAppReady() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(gameProvider.notifier).checkDailyPenalties();
+      // Contrôle silencieux des quêtes à capteur : aucune autorisation demandée.
+      ref.read(gameProvider.notifier).runAutoVerifications();
       NotificationService.scheduleDailyProactiveReminder();
       NotificationService.scheduleEveningEntryReminder();
       ref.read(gameProvider.notifier).syncWithServer();

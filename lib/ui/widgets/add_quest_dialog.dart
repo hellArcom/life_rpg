@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/game_models.dart';
 import '../../providers/game_provider.dart';
+import '../../core/auto_verify.dart';
 import '../../core/translations.dart';
 
 void showAddQuestDialog(BuildContext context, WidgetRef ref, {SkillCategory? initialCategory, Quest? existingQuest, Difficulty? initialDifficulty}) {
@@ -27,6 +28,10 @@ void showAddQuestDialog(BuildContext context, WidgetRef ref, {SkillCategory? ini
       DateTime? reminderDate = existingQuest?.reminderDate;
       DateTime? startTime = existingQuest?.startTime;
       DateTime? dueDate = existingQuest?.dueDate;
+      QuestVerification verification =
+          existingQuest?.verification ?? QuestVerification.none;
+      int verifyTarget = existingQuest?.verifyTarget ?? 0;
+      String verifyApp = existingQuest?.verifyApp ?? '';
 
       return StatefulBuilder(
         builder: (context, setState) => AlertDialog(
@@ -99,6 +104,49 @@ void showAddQuestDialog(BuildContext context, WidgetRef ref, {SkillCategory? ini
                     ),
                   ],
                 ),
+                ExpansionTile(
+                  key: const PageStorageKey<String>('autoVerify'),
+                  title: Text(t.autoVerify, style: const TextStyle(fontSize: 14)),
+                  subtitle: Text(
+                    verifySummary(verification, verifyTarget, t),
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  children: [
+                    DropdownButtonFormField<QuestVerification>(
+                      initialValue: verification,
+                      items: QuestVerification.values
+                          .map((v) => DropdownMenuItem(
+                                value: v,
+                                child: Text(verifyTitle(v, t)),
+                              ))
+                          .toList(),
+                      onChanged: (v) => setState(
+                          () => verification = v ?? QuestVerification.none),
+                      decoration: InputDecoration(labelText: t.autoVerify),
+                    ),
+                    if (verification != QuestVerification.none)
+                      TextFormField(
+                        initialValue: verifyTarget > 0 ? '$verifyTarget' : '',
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: t.verifyTarget,
+                          helperText: verifyTitle(verification, t),
+                        ),
+                        onChanged: (v) =>
+                            verifyTarget = int.tryParse(v.trim()) ?? 0,
+                      ),
+                    if (verification == QuestVerification.screenTime ||
+                        verification == QuestVerification.appStreak)
+                      TextFormField(
+                        initialValue: verifyApp,
+                        decoration: InputDecoration(
+                          labelText: t.verifyAppPackage,
+                          helperText: 'com.exemple.appli',
+                        ),
+                        onChanged: (v) => verifyApp = v.trim(),
+                      ),
+                  ],
+                ),
                 DropdownButtonFormField<Difficulty>(
                   initialValue: difficulty,
                   items: Difficulty.values.map((d) => DropdownMenuItem(value: d, child: Text(t.translateDifficulty(d.name)))).toList(),
@@ -130,6 +178,9 @@ void showAddQuestDialog(BuildContext context, WidgetRef ref, {SkillCategory? ini
                       reminderDate: reminderDate,
                       startTime: startTime,
                       dueDate: dueDate,
+                      verification: verification,
+                      verifyTarget: verifyTarget,
+                      verifyApp: verifyApp,
                     ));
                   } else {
                     ref.read(gameProvider.notifier).updateQuest(existingQuest.copyWith(
@@ -141,6 +192,9 @@ void showAddQuestDialog(BuildContext context, WidgetRef ref, {SkillCategory? ini
                       reminderDate: reminderDate,
                       startTime: startTime,
                       dueDate: dueDate,
+                      verification: verification,
+                      verifyTarget: verifyTarget,
+                      verifyApp: verifyApp,
                     ));
                   }
                   Navigator.pop(context);
