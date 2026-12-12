@@ -1,17 +1,13 @@
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:convert';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:path_provider/path_provider.dart';
 import '../../providers/game_provider.dart';
+import '../../core/data_export.dart';
 import '../../core/translations.dart';
 import '../../services/server_service.dart';
-import 'dart:io' as io;
-
 class GdprScreen extends ConsumerStatefulWidget {
   const GdprScreen({super.key});
 
@@ -434,12 +430,8 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
       Navigator.pop(context, loadingDialog);
       if (res != null && !res.containsKey('error')) {
         final jsonData = const JsonEncoder.withIndent('  ').convert(res);
-        await _shareJsonData(context, t, jsonData, 'liferpg_server_data.json');
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t.dataExported)),
-          );
-        }
+        await _saveJsonData(
+            context, t, jsonData, datedFileName('liferpg_server_data'));
       } else {
         if (context.mounted) {
           final err = res?['error'];
@@ -480,10 +472,7 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
       final data = game.exportReadableData();
       if (!context.mounted) return;
       Navigator.pop(context, loadingDialog);
-      _shareJsonData(context, t, data, 'liferpg_my_data.json');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t.dataExported)),
-      );
+      await _saveJsonData(context, t, data, datedFileName('liferpg_my_data'));
     } catch (e) {
       if (!context.mounted) return;
       Navigator.pop(context, loadingDialog);
@@ -493,24 +482,22 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
     }
   }
 
-  Future<void> _shareJsonData(BuildContext context, Translations t, String jsonData, String filename) async {
-    if (kIsWeb) {
-      await Share.share(jsonData, subject: 'Life RPG - ${t.myData}');
-    } else {
-      try {
-        final directory = await getApplicationDocumentsDirectory();
-        final path = '${directory.path}/$filename';
-        final file = io.File(path);
-        await file.writeAsString(jsonData);
-        await Share.shareXFiles([XFile(path)], text: 'Life RPG - ${t.myData}');
-      } catch (e) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t.exportError)),
-          );
-        }
-        debugPrint('Export error: $e');
-      }
+  /// Enregistre le fichier dans Documents au lieu d'ouvrir le partage.
+  Future<void> _saveJsonData(BuildContext context, Translations t,
+      String jsonData, String filename) async {
+    try {
+      final path = await saveJsonToDocuments(jsonData, filename);
+      if (!context.mounted || path == null) return;
+      // Le chemin rendu par Android n'est pas fiable : on donne le nom.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.savedFile(filename))),
+      );
+    } catch (e) {
+      debugPrint('Export error: $e');
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.exportError)),
+      );
     }
   }
 
