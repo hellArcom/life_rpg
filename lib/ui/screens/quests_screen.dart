@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/progression.dart';
+import '../../core/quest_templates.dart';
+import '../../core/translations.dart';
 import '../../models/game_models.dart';
 import '../../providers/game_provider.dart';
-import '../../core/translations.dart';
 import '../widgets/add_quest_dialog.dart';
+import '../widgets/quick_add_quest_sheet.dart';
 
 class QuestsScreen extends ConsumerStatefulWidget {
   const QuestsScreen({super.key});
@@ -13,6 +17,26 @@ class QuestsScreen extends ConsumerStatefulWidget {
 }
 
 class _QuestsScreenState extends ConsumerState<QuestsScreen> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    // Rafraîchit le temps restant des minuteurs, uniquement s'il y en a.
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (ref.read(gameProvider.notifier).hasActiveQuestTimers) {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(translationsProvider);
@@ -36,7 +60,11 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
         ),
         body: TabBarView(
           children: [
-            _QuestList(quests: quests, onEdit: (q) => showAddQuestDialog(context, ref, initialCategory: q.category, existingQuest: q)),
+            _QuestList(
+              quests: quests,
+              showSuggestions: true,
+              onEdit: (q) => showAddQuestDialog(context, ref, initialCategory: q.category, existingQuest: q),
+            ),
             _QuestList(
               quests: quests.where((q) => q.frequency == QuestFrequency.daily).toList(),
               onEdit: (q) => showAddQuestDialog(context, ref, initialCategory: q.category, existingQuest: q),
@@ -49,11 +77,7 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
         ),
         floatingActionButton: FloatingActionButton(
           heroTag: null,
-          onPressed: () {
-            if (categories.isNotEmpty) {
-              showAddQuestDialog(context, ref, initialCategory: categories.first);
-            }
-          },
+          onPressed: () => showQuickAddQuestSheet(context, ref),
           child: const Icon(Icons.add),
         ),
       ),
@@ -64,15 +88,19 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
 class _QuestList extends ConsumerWidget {
   final List<Quest> quests;
   final Function(Quest) onEdit;
+  final bool showSuggestions;
 
-  const _QuestList({required this.quests, required this.onEdit});
+  const _QuestList({required this.quests, required this.onEdit, this.showSuggestions = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translationsProvider);
 
     if (quests.isEmpty) {
-      return Center(child: Text(t.noQuestsInCategory, style: const TextStyle(color: Colors.grey)));
+      if (!showSuggestions) {
+        return Center(child: Text(t.noQuestsInCategory, style: const TextStyle(color: Colors.grey)));
+      }
+      return const _SuggestionsPanel();
     }
 
     // Quêtes non terminées en haut, terminées en bas (ordre relatif conservé).
@@ -93,11 +121,71 @@ class _QuestList extends ConsumerWidget {
         final quest = sortedQuests[index];
         return _QuestCard(
           key: ValueKey(quest.id),
-          quest: quest, 
+          quest: quest,
           onEdit: onEdit,
         );
       },
     );
+  }
+}
+
+/// Liste de modèles proposés quand le journal est vide.
+class _SuggestionsPanel extends ConsumerWidget {
+  const _SuggestionsPanel();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translationsProvider);
+    final categories = ref.watch(gameProvider.select((s) => s.categories));
+
+    if (categories.isEmpty) {
+      return Center(
+        child: Text(t.createCategoryFirst, style: const TextStyle(color: Colors.grey)),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          t.tryAQuest,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 12),
+        ...kQuestTemplates.map((tpl) {
+          final category = categories.firstWhere(
+            (c) => c.iconName == tpl.categoryIcon,
+            orElse: () => categories.first,
+          );
+          return Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              leading: Icon(_iconFor(category.iconName), color: Colors.amber),
+              title: Text(t.get(tpl.titleKey)),
+              subtitle: Text(
+                '${t.translateCategory(category.label)} • +${tpl.difficulty.xpBase} ${t.xpShort}',
+              ),
+              trailing: const Icon(Icons.add_circle_outline),
+              onTap: () => createQuestFromTemplate(ref, tpl),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  IconData _iconFor(String iconName) {
+    switch (iconName) {
+      case 'fitness_center': return Icons.fitness_center;
+      case 'menu_book': return Icons.menu_book;
+      case 'timer': return Icons.timer;
+      case 'groups': return Icons.groups;
+      case 'palette': return Icons.palette;
+      case 'bolt': return Icons.bolt;
+      case 'work': return Icons.work;
+      case 'school': return Icons.school;
+      default: return Icons.star;
+    }
   }
 }
 
@@ -121,10 +209,48 @@ class _QuestCard extends ConsumerWidget {
     }
   }
 
+  void _pickTimer(BuildContext context, WidgetRef ref, Translations t) {
+    final notifier = ref.read(gameProvider.notifier);
+    var minutes = 10;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setState) => AlertDialog(
+          title: Text(t.questTimer),
+          content: Wrap(
+            spacing: 8,
+            children: [5, 10, 15, 20, 30].map((m) {
+              return ChoiceChip(
+                label: Text('$m ${t.minShort}'),
+                selected: minutes == m,
+                onSelected: (_) => setState(() => minutes = m),
+              );
+            }).toList(),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(t.cancel),
+            ),
+            FilledButton(
+              onPressed: () {
+                notifier.startQuestTimer(quest.id, minutes);
+                Navigator.pop(dialogContext);
+              },
+              child: Text(t.start),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translationsProvider);
+    final notifier = ref.read(gameProvider.notifier);
     final isCompleted = quest.status == QuestStatus.completed;
+    final timerEnd = isCompleted ? null : notifier.questTimerEndsAt(quest.id);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -185,14 +311,36 @@ class _QuestCard extends ConsumerWidget {
             Text('${t.translateDifficulty(quest.difficulty.name).toUpperCase()} • +${quest.xpRewardValue} ${t.xpShort}'),
             if (quest.reminderDate != null)
               Text('${t.reminder}: ${quest.reminderDate!.day}/${quest.reminderDate!.month} ${quest.reminderDate!.hour.toString().padLeft(2, '0')}:${quest.reminderDate!.minute.toString().padLeft(2, '0')}', style: const TextStyle(color: Colors.blue, fontSize: 10)),
+            if (timerEnd != null)
+              Text(
+                '${t.questTimer} : ${formatTimerRemaining(timerEnd.difference(DateTime.now()))}',
+                style: const TextStyle(color: Colors.orange, fontSize: 10),
+              ),
           ],
         ),
-        trailing: IconButton(
-          icon: Icon(
-            isCompleted ? Icons.check_circle : Icons.radio_button_unchecked,
-            color: isCompleted ? Colors.green : Colors.grey,
-          ),
-          onPressed: () => ref.read(gameProvider.notifier).toggleQuestStatus(quest.id),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!isCompleted)
+              timerEnd != null
+                  ? IconButton(
+                      icon: const Icon(Icons.stop_circle_outlined, color: Colors.orange),
+                      tooltip: t.cancel,
+                      onPressed: () => notifier.cancelQuestTimer(quest.id),
+                    )
+                  : IconButton(
+                      icon: const Icon(Icons.timer_outlined),
+                      tooltip: t.questTimer,
+                      onPressed: () => _pickTimer(context, ref, t),
+                    ),
+            IconButton(
+              icon: Icon(
+                isCompleted ? Icons.check_circle : Icons.radio_button_unchecked,
+                color: isCompleted ? Colors.green : Colors.grey,
+              ),
+              onPressed: () => notifier.toggleQuestStatus(quest.id),
+            ),
+          ],
         ),
       ),
     );
