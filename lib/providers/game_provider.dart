@@ -613,6 +613,9 @@ class GameNotifier extends Notifier<GameState> {
   final Map<String, DistanceSession> _distanceSessions = {};
   DateTime? _lastAutoVerifyAt;
 
+  /// Textes des notifications, dans la langue choisie par l'utilisateur.
+  Translations get _t => ref.read(translationsProvider);
+
   @override
   GameState build() {
     ref.onDispose(() {
@@ -892,10 +895,14 @@ class GameNotifier extends Notifier<GameState> {
     return false;
   }
 
-  bool _unlockBadge(List<String> badgeIds, String id, String title, {String prefix = "Nouveau Badge !"}) {
+  bool _unlockBadge(List<String> badgeIds, String id, String title,
+      {String? prefix}) {
     if (!badgeIds.contains(id)) {
       badgeIds.add(id);
-      NotificationService.showFeedback(prefix, "Vous avez débloqué : $title");
+      NotificationService.showFeedback(
+        prefix ?? _t.notif('badgeTitle'),
+        _t.notif('badgeBody', {'title': title}),
+      );
       return true;
     }
     return false;
@@ -934,31 +941,40 @@ class GameNotifier extends Notifier<GameState> {
 
     if (item.type == 'character_part' && item.value != null) {
       if (state.user.unlockedCharacterParts.contains(item.value)) {
-        NotificationService.showFeedback("Déjà possédé !", "Vous avez déjà cet objet.");
+        NotificationService.showFeedback(
+          _t.notif('alreadyOwnedTitle'), _t.notif('alreadyOwnedItem'));
         return false;
       }
     }
     if (item.type == 'title' && item.value != null) {
       if (state.user.badgeIds.contains('title_${item.value}')) {
-        NotificationService.showFeedback("Déjà possédé !", "Vous avez déjà ce titre.");
+        NotificationService.showFeedback(
+          _t.notif('alreadyOwnedTitle'), _t.notif('alreadyOwnedTitleItem'));
         return false;
       }
     }
 
     if (!spendCoins(item.cost)) {
-      NotificationService.showFeedback("Pas assez de pièces !", "Vous n'avez pas assez de pièces pour cet achat.");
+      NotificationService.showFeedback(
+        _t.notEnoughCoins, _t.notif('noCoinsBody'));
       return false;
     }
     
     if (item.type == 'streak_freeze') {
       final count = item.id == 'freeze_3' ? 3 : 1;
       state = state.copyWith(user: state.user.copyWith(streakFreezeDaysLeft: state.user.streakFreezeDaysLeft + count));
-      NotificationService.showFeedback("Achat réussi !", "Gel de série prolongé de $count jour(s).");
+      NotificationService.showFeedback(
+        _t.notif('purchaseTitle'),
+        _t.notif('freezeExtended', {'days': count}),
+      );
     } else if (item.type == 'title') {
       final currentBadgeIds = List<String>.from(state.user.badgeIds);
       currentBadgeIds.add('title_${item.value}');
       state = state.copyWith(user: state.user.copyWith(badgeIds: currentBadgeIds));
-      NotificationService.showFeedback("Titre débloqué !", "Vous avez débloqué : ${item.value}");
+      NotificationService.showFeedback(
+        _t.notif('purchaseTitle'),
+        _t.notif('titleUnlockedBody', {'name': item.value ?? ''}),
+      );
     } else if (item.type == 'character_part' && item.value != null) {
       final parts = List<String>.from(state.user.unlockedCharacterParts);
       parts.add(item.value!);
@@ -966,14 +982,18 @@ class GameNotifier extends Notifier<GameState> {
       final cat = UserProfile.allParts.where((p) => p.id == item.value).firstOrNull?.category;
       if (cat != null) currentParts[cat] = item.value!;
       state = state.copyWith(user: state.user.copyWith(unlockedCharacterParts: parts, characterParts: currentParts));
-      NotificationService.showFeedback("Pièce débloquée !", "Vous avez débloqué : ${item.name} (équipé automatiquement)");
+      NotificationService.showFeedback(
+        _t.notif('partUnlockedTitle'),
+        _t.notif('partUnlockedBody', {'name': item.name}),
+      );
     } else if (item.type == 'boost') {
       final until = DateTime.now().add(const Duration(hours: 24));
       state = state.copyWith(user: state.user.copyWith(
         xpMultiplier: max(state.user.xpMultiplier, 2.0),
         xpBoostUntil: until,
       ));
-      NotificationService.showFeedback("Boost activé !", "XP ×2 pendant 24 heures.");
+      NotificationService.showFeedback(
+        _t.notif('boostTitle'), _t.notif('boostBody'));
     }
     
     _saveAllToHive();
@@ -1009,8 +1029,12 @@ class GameNotifier extends Notifier<GameState> {
     _checkStreakMilestones();
     
     NotificationService.showFeedback(
-      "Récompense quotidienne !",
-      "Jour $newDay : +$coinsGained pièces  (x${newMultiplier.toStringAsFixed(1)})",
+      _t.notif('dailyRewardTitle'),
+      _t.notif('dailyRewardBody', {
+        'day': newDay,
+        'coins': coinsGained,
+        'mult': newMultiplier.toStringAsFixed(1),
+      }),
     );
     if (state.user.soundVolume > 0 || state.user.hapticLevel > 0) {
       AudioService.playSuccess(volume: state.user.soundVolume, hapticLevel: state.user.hapticLevel);
@@ -1093,13 +1117,21 @@ class GameNotifier extends Notifier<GameState> {
     );
 
     if (streakBroken) {
-      NotificationService.showFeedback("Série perdue", "Une journée sans activité a cassé votre série. Repartez de plus belle !");
+      NotificationService.showFeedback(
+        _t.notif('streakLostTitle'), _t.notif('streakLostBody'));
     }
     if (usedFreeze) {
-      NotificationService.showFeedback("Gel de série utilisé !", "Votre série est protégée pour aujourd'hui.");
+      NotificationService.showFeedback(
+        _t.notif('freezeUsedTitle'), _t.notif('freezeUsedBody'));
     }
     if (penalty > 0) {
-      NotificationService.showFeedback("Pénalité !", "Quêtes quotidiennes non faites : -$penalty XP, -${penalty ~/ 10} pièces. Multiplicateur réinitialisé.");
+      NotificationService.showFeedback(
+        _t.notif('penaltyTitle'),
+        _t.notif('penaltyBody', {
+          'xp': penalty,
+          'coins': penalty ~/ 10,
+        }),
+      );
     }
     _saveAllToHive();
   }
@@ -1109,7 +1141,8 @@ class GameNotifier extends Notifier<GameState> {
   void activateStreakFreeze() {
     if (!spendCoins(50)) return;
     state = state.copyWith(user: state.user.copyWith(streakFreezeDaysLeft: state.user.streakFreezeDaysLeft + 1));
-    NotificationService.showFeedback("Série gelée !", "Votre prochaine journée manquée ne cassera pas votre série.");
+    NotificationService.showFeedback(
+      _t.notif('streakFrozenTitle'), _t.notif('streakFrozenBody'));
     _saveAllToHive();
   }
 
@@ -1159,8 +1192,11 @@ class GameNotifier extends Notifier<GameState> {
       ),
     );
     NotificationService.showFeedback(
-      'Combo quotidien !',
-      '${result.comboDays} jour(s) de suite : +${result.coinReward} pièces. Continuez demain !',
+      _t.notif('comboTitle'),
+      _t.notif('comboBody', {
+        'days': result.comboDays,
+        'coins': result.coinReward,
+      }),
     );
   }
 
@@ -1215,7 +1251,8 @@ class GameNotifier extends Notifier<GameState> {
     List<String>? currentBadgeIds;
     if (Random().nextDouble() < 0.3) {
       currentBadgeIds = List<String>.from(state.user.badgeIds);
-      _unlockBadge(currentBadgeIds, 'loot_found', 'Chercheur de Trésor 🎲', prefix: 'Badge spécial coffre !');
+      _unlockBadge(currentBadgeIds, 'loot_found', 'Chercheur de Trésor 🎲',
+          prefix: _t.notif('badgeSpecialTitle'));
       gotBadge = true;
     }
 
@@ -1294,7 +1331,10 @@ class GameNotifier extends Notifier<GameState> {
       if (!currentParts.contains(part.id) && user.canUnlockPart(part.id)) {
         currentParts.add(part.id);
         changed = true;
-        NotificationService.showFeedback("Nouvelle pièce !", "${part.label} débloqué !");
+        NotificationService.showFeedback(
+          _t.notif('newPartTitle'),
+          _t.notif('newPartBody', {'name': part.label}),
+        );
       }
     }
 
@@ -1335,7 +1375,10 @@ class GameNotifier extends Notifier<GameState> {
         final coins = UserProfile.milestoneCoins[milestone] ?? 0;
         state = state.copyWith(user: state.user.copyWith(coins: state.user.coins + coins, claimedStreakMilestones: current));
         changed = true;
-        NotificationService.showFeedback("Palier de série !", "$milestone jours ! +$coins pièces ! 🎉");
+        NotificationService.showFeedback(
+          _t.notif('milestoneTitle'),
+          _t.notif('milestoneBody', {'days': milestone, 'coins': coins}),
+        );
       }
     }
 
@@ -1374,7 +1417,10 @@ class GameNotifier extends Notifier<GameState> {
       eveningLog: [...state.eveningLog, entry],
       user: state.user.copyWith(coins: state.user.coins + coinReward),
     );
-    NotificationService.showFeedback("Bilan du soir !", "+$coinReward pièces pour votre journal 📝");
+    NotificationService.showFeedback(
+      _t.notif('eveningTitle'),
+      _t.notif('eveningBody', {'coins': coinReward}),
+    );
     _saveAllToHive();
   }
 
@@ -1396,7 +1442,12 @@ class GameNotifier extends Notifier<GameState> {
       eveningLog: state.eveningLog.where((e) => e.id != id).toList(),
       user: state.user.copyWith(coins: max(0, state.user.coins - entry.coinReward)),
     );
-    NotificationService.showFeedback("Bilan supprimé", entry.coinReward > 0 ? '-${entry.coinReward}💰 retirées' : 'Entrée retirée de votre journal');
+    NotificationService.showFeedback(
+      _t.notif('eveningDeletedTitle'),
+      entry.coinReward > 0
+          ? _t.notif('eveningDeletedCoins', {'coins': entry.coinReward})
+          : _t.notif('eveningDeletedEntry'),
+    );
     _saveAllToHive();
   }
 
@@ -1407,10 +1458,11 @@ class GameNotifier extends Notifier<GameState> {
     
     final currentBadgeIds = List<String>.from(state.user.badgeIds);
 
-    if (minutes >= 60) _unlockBadge(currentBadgeIds, 'focus_60', 'Concentration Absolue', prefix: 'Nouveau Badge Focus !');
-    if (minutes >= 20) _unlockBadge(currentBadgeIds, 'focus_20', 'Maître Zen', prefix: 'Nouveau Badge Focus !');
-    if (minutes >= 10) _unlockBadge(currentBadgeIds, 'focus_10', 'Esprit Calme', prefix: 'Nouveau Badge Focus !');
-    if (minutes >= 5) _unlockBadge(currentBadgeIds, 'focus_5', 'Moine Novice', prefix: 'Nouveau Badge Focus !');
+    final focusPrefix = _t.notif('badgeFocusTitle');
+    if (minutes >= 60) _unlockBadge(currentBadgeIds, 'focus_60', 'Concentration Absolue', prefix: focusPrefix);
+    if (minutes >= 20) _unlockBadge(currentBadgeIds, 'focus_20', 'Maître Zen', prefix: focusPrefix);
+    if (minutes >= 10) _unlockBadge(currentBadgeIds, 'focus_10', 'Esprit Calme', prefix: focusPrefix);
+    if (minutes >= 5) _unlockBadge(currentBadgeIds, 'focus_5', 'Moine Novice', prefix: focusPrefix);
 
     state = state.copyWith(
       user: state.user.copyWith(
@@ -1721,7 +1773,8 @@ class GameNotifier extends Notifier<GameState> {
       if (!await ServerService.isRegistered()) {
         final reg = await ServerService.register(code);
         if (reg == null) {
-          await NotificationService.showFeedback('Sync', 'Échec de l\'enregistrement : serveur inaccessible');
+          await NotificationService.showFeedback(
+              'Sync', _t.notif('syncRegisterFail'));
           state = state.copyWith(guildOffline: true);
           return;
         }
@@ -1729,7 +1782,8 @@ class GameNotifier extends Notifier<GameState> {
       }
       final res = await ServerService.ping();
       if (res == null) {
-        await NotificationService.showFeedback('Sync', 'Serveur inaccessible (ping échoué)');
+        await NotificationService.showFeedback(
+            'Sync', _t.notif('syncUnreachable'));
         state = state.copyWith(guildOffline: true);
         return;
       }
@@ -1748,7 +1802,7 @@ class GameNotifier extends Notifier<GameState> {
       await _syncAccountData(mode, password: password);
     } catch (e) {
       debugPrint('syncWithServer : $e');
-      await NotificationService.showFeedback('Sync', 'Erreur de synchronisation');
+      await NotificationService.showFeedback('Sync', _t.notif('syncError'));
     }
   }
 
@@ -1776,7 +1830,7 @@ class GameNotifier extends Notifier<GameState> {
             state = GameState.fromJson(remote).copyWith(isAccountLinked: linked);
             _saveAllToHive(force: true);
             await NotificationService.showFeedback(
-              'Sync', 'Sauvegarde restaurée depuis le serveur.');
+                'Sync', _t.notif('syncRestored'));
             return;
           }
         }
@@ -1798,7 +1852,8 @@ class GameNotifier extends Notifier<GameState> {
           : publicStats;
       final res = await ServerService.syncData(localData, mode: mode, password: password);
       if (res == null) {
-        await NotificationService.showFeedback('Sync', 'Échec sync : serveur inaccessible');
+        await NotificationService.showFeedback(
+            'Sync', _t.notif('syncUnreachable'));
         return;
       }
       // Déchiffrer la réponse si chiffrement E2E utilisé
@@ -1810,7 +1865,8 @@ class GameNotifier extends Notifier<GameState> {
         } else {
           // Decryption failed - password may have changed on web
           debugPrint('_syncAccountData: decryption failed, password may have changed on web');
-          await NotificationService.showFeedback('Sync', 'Mot de passe modifié sur le web ? Réinitialisez votre mot de passe dans les paramètres.');
+          await NotificationService.showFeedback(
+              'Sync', _t.notif('syncPasswordChanged'));
           return;
         }
       } else if (res['data'] != null) {
@@ -1834,11 +1890,11 @@ class GameNotifier extends Notifier<GameState> {
         _saveAllToHive();
       } else {
         // Ni données chiffrées ni fallback : réponse inattendue / erreur
-        await NotificationService.showFeedback('Sync', 'Réponse serveur invalide');
+        await NotificationService.showFeedback('Sync', _t.notif('syncError'));
       }
     } catch (e) {
       debugPrint('_syncAccountData : $e');
-      await NotificationService.showFeedback('Sync', 'Erreur sync données');
+      await NotificationService.showFeedback('Sync', _t.notif('syncError'));
     }
   }
 
@@ -1881,8 +1937,11 @@ class GameNotifier extends Notifier<GameState> {
           ),
         );
         NotificationService.showFeedback(
-          "Parrainage réussi !",
-          "+$refereeRewardCoins pièces et +$refereeRewardXp XP pour votre parrainage 🌟",
+          _t.notif('referralTitle'),
+          _t.notif('referralBody', {
+            'coins': refereeRewardCoins,
+            'xp': refereeRewardXp,
+          }),
         );
         _saveAllToHive();
         return 'ok';
@@ -1929,8 +1988,12 @@ class GameNotifier extends Notifier<GameState> {
       ),
     );
     NotificationService.showFeedback(
-      "Récompense de parrainage reçue !",
-      "+$referrerRewardCoins pièces, gel de série +$referrerRewardFreezeDays jours et +$referrerRewardXp XP 🎉",
+      _t.notif('referralRewardTitle'),
+      _t.notif('referralRewardBody', {
+        'coins': referrerRewardCoins,
+        'days': referrerRewardFreezeDays,
+        'xp': referrerRewardXp,
+      }),
     );
     await OfflineManager.saveData('applied_server_rewards', [...applied, ...newlyApplied]);
     _saveAllToHive();
@@ -1952,7 +2015,8 @@ class GameNotifier extends Notifier<GameState> {
     final isNowCompleted = quest.status != QuestStatus.completed;
 
     if (isNowCompleted && DateTime.now().difference(quest.createdAt).inMinutes < 3) {
-      NotificationService.showFeedback("Trop tôt !", "Cette quête a été créée il y a moins de 3 minutes.");
+      NotificationService.showFeedback(
+        _t.notif('tooEarlyTitle'), _t.notif('tooEarlyBody'));
       return;
     }
 
@@ -1997,7 +2061,13 @@ class GameNotifier extends Notifier<GameState> {
         );
       }
       state = state.copyWith(celebrationPending: true);
-      NotificationService.showFeedback("Bravo !", "Vous avez terminé : ${quest.title}. +$xpAdjustment XP !");
+      NotificationService.showFeedback(
+        _t.notif('questDoneTitle'),
+        _t.notif('questDoneBody', {
+          'title': quest.title,
+          'xp': xpAdjustment,
+        }),
+      );
       // Cancel scheduled reminder for this quest
       NotificationService.cancelReminder(questId);
     } else {
@@ -2076,8 +2146,8 @@ class GameNotifier extends Notifier<GameState> {
       if (quest.isNotEmpty && quest.first.status != QuestStatus.completed) {
         toggleQuestStatus(questId);
         NotificationService.showFeedback(
-          'Quête validée',
-          'Le minuteur est terminé : « ${quest.first.title} » est validée.',
+          _t.notif('timerTitle'),
+          _t.notif('timerBody', {'title': quest.first.title}),
         );
       }
       state = state.copyWith();
@@ -2146,8 +2216,8 @@ class GameNotifier extends Notifier<GameState> {
     if (fresh == null || fresh.status == QuestStatus.completed) return;
     toggleQuestStatus(fresh.id);
     NotificationService.showFeedback(
-      'Quête validée',
-      '« ${fresh.title} » vérifiée automatiquement.',
+      _t.notif('timerTitle'),
+      _t.notif('autoBody', {'title': fresh.title}),
     );
   }
 
@@ -2206,20 +2276,24 @@ class GameNotifier extends Notifier<GameState> {
   Future<void> joinGuild(String guildId) async {
     final res = await ServerService.joinGuild(guildId);
     if (res == null) {
-      NotificationService.showFeedback("Erreur", "Impossible de rejoindre la guilde");
+      NotificationService.showFeedback(
+        _t.error, _t.notif('guildJoinFail'));
       return;
     }
     final errorMsg = res['error'] is Map ? res['error']['message'] : res['error'];
     if (errorMsg != null) {
-      NotificationService.showFeedback("Erreur", errorMsg.toString());
+      NotificationService.showFeedback(_t.error, errorMsg.toString());
       return;
     }
     final message = res['message'] as String? ?? '';
     if (message.contains('rejoint') || message.contains('Candidature')) {
       await _refreshMyGuilds();
-      NotificationService.showFeedback("Succès", message);
+      NotificationService.showFeedback(_t.success, message);
     } else {
-      NotificationService.showFeedback("Info", message.isNotEmpty ? message : 'Action effectuée');
+      NotificationService.showFeedback(
+        _t.notif('infoTitle'),
+        message.isNotEmpty ? message : _t.notif('guildActionDone'),
+      );
     }
   }
 
@@ -2228,7 +2302,8 @@ class GameNotifier extends Notifier<GameState> {
     if (guild == null) return;
     final res = await ServerService.leaveGuild(guild.id, showLog: showLog);
     if (res == null) {
-      NotificationService.showFeedback("Erreur", "Impossible de quitter la guilde");
+      NotificationService.showFeedback(
+        _t.error, _t.notif('guildLeaveFail'));
       return;
     }
     // Handle encryption key rotation from server
@@ -2245,7 +2320,8 @@ class GameNotifier extends Notifier<GameState> {
     state = state.copyWith(clearCurrentGuild: true, guildMembers: [], guildMessages: [], myGuilds: []);
     ChatService.leaveCurrentRoom();
     _saveAllToHive();
-    NotificationService.showFeedback("Guilde", "Vous avez quitté la guilde");
+    NotificationService.showFeedback(
+      _t.notif('guildTitle'), _t.notif('guildLeft'));
   }
 
   Future<void> createGuild(String name, String description, String tag, {
@@ -2263,16 +2339,18 @@ class GameNotifier extends Notifier<GameState> {
       logoUrl: logoUrl,
     );
     if (res == null) {
-      NotificationService.showFeedback("Erreur", "Impossible de créer la guilde");
+      NotificationService.showFeedback(
+        _t.error, _t.notif('guildCreateFail'));
       return;
     }
     final errorMsg = res['error'] is Map ? res['error']['message'] : res['error'];
     if (errorMsg != null) {
-      NotificationService.showFeedback("Erreur", errorMsg.toString());
+      NotificationService.showFeedback(_t.error, errorMsg.toString());
       return;
     }
     await _refreshMyGuilds();
-    NotificationService.showFeedback("Succès", "Guilde créée");
+    NotificationService.showFeedback(
+      _t.success, _t.notif('guildCreated'));
   }
 
   // ====== GUILDES - RAFRAÎCHISSEMENT ======
@@ -2502,7 +2580,8 @@ class GameNotifier extends Notifier<GameState> {
       }
     } catch (e) {
       debugPrint('loadGuildMembers error: $e');
-      NotificationService.showFeedback("Erreur", "Impossible de charger les membres");
+      NotificationService.showFeedback(
+        _t.error, _t.notif('guildMembersFail'));
     }
   }
 
@@ -2566,21 +2645,23 @@ class GameNotifier extends Notifier<GameState> {
   /// true si l'opération a réussi (pas d'erreur), false sinon.
   Future<bool> _notifyServerResult(Map<String, dynamic>? res, String defaultError) async {
     if (res == null) {
-      NotificationService.showFeedback("Erreur", defaultError);
+      NotificationService.showFeedback(_t.error, defaultError);
       return false;
     }
     final err = _serverErrorMessage(res);
     if (err != null) {
-      NotificationService.showFeedback("Erreur", err);
+      NotificationService.showFeedback(_t.error, err);
       return false;
     }
-    if (res['message'] != null) NotificationService.showFeedback("Succès", res['message']);
+    if (res['message'] != null) {
+      NotificationService.showFeedback(_t.success, res['message']);
+    }
     return true;
   }
 
   Future<void> kickMember(String guildId, String targetUid) async {
     final res = await ServerService.kickMember(guildId, targetUid);
-    if (res != null && await _notifyServerResult(res, "Impossible d'exclure le membre")) {
+    if (res != null && await _notifyServerResult(res, _t.notif('guildKickFail'))) {
       // Handle encryption key rotation from server
       final newKey = res['encryption_key'] as String?;
       if (newKey != null) {
@@ -2601,7 +2682,7 @@ class GameNotifier extends Notifier<GameState> {
 
   Future<void> promoteMember(String guildId, String targetUid) async {
     final res = await ServerService.promoteMember(guildId, targetUid);
-    if (res != null && await _notifyServerResult(res, "Impossible de promouvoir")) {
+    if (res != null && await _notifyServerResult(res, _t.notif('guildPromoteFail'))) {
       // Handle encryption key rotation from server
       final newKey = res['encryption_key'] as String?;
       if (newKey != null) {
@@ -2622,7 +2703,7 @@ class GameNotifier extends Notifier<GameState> {
 
   Future<void> demoteMember(String guildId, String targetUid) async {
     final res = await ServerService.demoteMember(guildId, targetUid);
-    if (res != null && await _notifyServerResult(res, "Impossible de rétrograder")) {
+    if (res != null && await _notifyServerResult(res, _t.notif('guildDemoteFail'))) {
       // Handle encryption key rotation from server
       final newKey = res['encryption_key'] as String?;
       if (newKey != null) {
@@ -2643,7 +2724,7 @@ class GameNotifier extends Notifier<GameState> {
 
   Future<void> transferOwnership(String guildId, String targetUid) async {
     final res = await ServerService.transferOwnership(guildId, targetUid);
-    if (res != null && await _notifyServerResult(res, "Impossible de transférer")) {
+    if (res != null && await _notifyServerResult(res, _t.notif('guildTransferFail'))) {
       // Handle encryption key rotation from server
       final newKey = res['encryption_key'] as String?;
       if (newKey != null) {
@@ -2678,7 +2759,7 @@ class GameNotifier extends Notifier<GameState> {
       minLevel: minLevel,
       maxMembers: maxMembers,
     );
-    if (await _notifyServerResult(res, "Impossible de mettre à jour")) {
+    if (await _notifyServerResult(res, _t.notif('guildUpdateFail'))) {
       await _refreshMyGuilds();
     }
   }
@@ -2687,12 +2768,12 @@ class GameNotifier extends Notifier<GameState> {
 
   Future<void> inviteToGuild(String guildId, String username) async {
     final res = await ServerService.inviteToGuild(guildId, username);
-    await _notifyServerResult(res, "Impossible d'inviter");
+    await _notifyServerResult(res, _t.notif('guildInviteFail'));
   }
 
   Future<void> respondToInvitation(String invitationId, bool accept) async {
     final res = await ServerService.respondToInvitation(invitationId, accept);
-    if (await _notifyServerResult(res, "Impossible de répondre")) {
+    if (await _notifyServerResult(res, _t.notif('guildRespondFail'))) {
       await _refreshMyGuilds();
     }
   }
@@ -2722,25 +2803,28 @@ class GameNotifier extends Notifier<GameState> {
     required int coinReward,
   }) async {
     final res = await ServerService.createGuildQuest(guildId, title, description, xpReward, coinReward);
-    if (await _notifyServerResult(res, "Impossible de créer la quête")) {
+    if (await _notifyServerResult(res, _t.notif('guildQuestCreateFail'))) {
       await loadGuildQuests(guildId);
-      NotificationService.showFeedback("Succès", "Quête créée");
+      NotificationService.showFeedback(
+        _t.success, _t.notif('guildQuestCreated'));
     }
   }
 
   Future<void> completeGuildQuest(String guildId, String questId) async {
     final res = await ServerService.completeGuildQuest(guildId, questId);
-    if (await _notifyServerResult(res, "Impossible de compléter")) {
+    if (await _notifyServerResult(res, _t.notif('guildQuestCompleteFail'))) {
       await loadGuildQuests(guildId);
-      NotificationService.showFeedback("Succès", "Quête complétée");
+      NotificationService.showFeedback(
+        _t.success, _t.notif('guildQuestCompleted'));
     }
   }
 
   Future<void> deleteGuildQuest(String guildId, String questId) async {
     final res = await ServerService.deleteGuildQuest(guildId, questId);
-    if (await _notifyServerResult(res, "Impossible d'annuler")) {
+    if (await _notifyServerResult(res, _t.notif('guildQuestCancelFail'))) {
       await loadGuildQuests(guildId);
-      NotificationService.showFeedback("Succès", "Quête annulée");
+      NotificationService.showFeedback(
+        _t.success, _t.notif('guildQuestCancelled'));
     }
   }
 
@@ -2860,7 +2944,7 @@ class GameNotifier extends Notifier<GameState> {
         guildMessages: state.guildMessages.where((m) => m.id != tempId).toList(),
       );
       debugPrint('sendGuildMessage: failed after $maxAttempts attempts, temp message removed');
-      NotificationService.showFeedback('Chat', 'Échec envoi message (réseau)');
+      NotificationService.showFeedback('Chat', _t.notif('chatSendFail'));
     }
   }
 
