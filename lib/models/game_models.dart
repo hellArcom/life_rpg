@@ -480,6 +480,10 @@ class Skill {
 enum QuestStatus { todo, completed, failed }
 enum QuestFrequency { once, daily, weekly, monthly }
 
+/// Source optionnelle de validation automatique d'une quête.
+/// [none] : validation manuelle classique (comportement par défaut).
+enum QuestVerification { none, steps, distance, screenTime, appStreak }
+
 enum BetStatus { active, won, lost }
 
 class Bet {
@@ -560,6 +564,12 @@ class Quest {
   final DateTime? dueDate;
   final DateTime createdAt;
   final int xpReward; 
+  /// Capteur facultatif qui peut valider la quête tout seul.
+  final QuestVerification verification;
+  /// Objectif du capteur : pas, mètres, minutes ou jours.
+  final int verifyTarget;
+  /// Paquet de l'appli surveillée (temps d'écran, série de jours).
+  final String verifyApp;
 
   Quest({
     required this.id,
@@ -575,6 +585,9 @@ class Quest {
     this.dueDate,
     DateTime? createdAt,
     this.xpReward = 0, 
+    this.verification = QuestVerification.none,
+    this.verifyTarget = 0,
+    this.verifyApp = '',
   }) : createdAt = createdAt ?? DateTime.now();
 
   int get xpRewardValue => difficulty.xpBase + xpReward; 
@@ -592,6 +605,9 @@ class Quest {
     DateTime? dueDate,
     DateTime? createdAt,
     int? xpReward, 
+    QuestVerification? verification,
+    int? verifyTarget,
+    String? verifyApp,
   }) {
     return Quest(
       id: id,
@@ -607,6 +623,9 @@ class Quest {
       dueDate: dueDate ?? this.dueDate,
       createdAt: createdAt ?? this.createdAt,
       xpReward: xpReward ?? this.xpReward, 
+      verification: verification ?? this.verification,
+      verifyTarget: verifyTarget ?? this.verifyTarget,
+      verifyApp: verifyApp ?? this.verifyApp,
     );
   }
   
@@ -624,6 +643,9 @@ class Quest {
     'dueDate': dueDate?.toIso8601String(),
     'createdAt': createdAt.toIso8601String(),
     'xpReward': xpReward, 
+    'verification': verification.name,
+    'verifyTarget': verifyTarget,
+    'verifyApp': verifyApp,
   };
 
   factory Quest.fromJson(Map<String, dynamic> json) => Quest(
@@ -640,6 +662,12 @@ class Quest {
     dueDate: json['dueDate'] != null ? DateTime.parse(json['dueDate']) : null,
     createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt']) : null,
     xpReward: json['xpReward'] ?? 0, 
+    verification: enumFromString(
+        QuestVerification.values, json['verification'], QuestVerification.none),
+    verifyTarget: json['verifyTarget'] is num
+        ? (json['verifyTarget'] as num).toInt()
+        : 0,
+    verifyApp: json['verifyApp'] is String ? json['verifyApp'] as String : '',
   );
 }
 
