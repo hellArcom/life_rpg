@@ -1052,16 +1052,16 @@ class GameNotifier extends Notifier<GameState> {
     int streakFreezeLeft = state.user.streakFreezeDaysLeft;
     bool usedFreeze = false;
 
-    // Une quête quotidienne terminée la veille est simplement réinitialisée
-    // pour aujourd'hui : elle a bien été faite, donc aucune pénalité.
+    // Une quête terminée sur une période passée est simplement réinitialisée
+    // pour la période en cours : elle a bien été faite, donc aucune pénalité.
+    // Les quêtes hebdomadaires et mensuelles suivaient la même règle et
+    // restaient cochées pour toujours.
     final resetQuests = state.quests.map((q) {
-      if (q.frequency != QuestFrequency.daily) return q;
-      final last = q.lastCompletedDate;
-      if (last != null && isSameDay(last, now)) return q;
-      if (q.status == QuestStatus.completed) {
-        return q.copyWith(status: QuestStatus.todo);
+      if (q.status != QuestStatus.completed) return q;
+      if (!shouldResetCompletedQuest(q.frequency, q.lastCompletedDate, now)) {
+        return q;
       }
-      return q;
+      return q.copyWith(status: QuestStatus.todo);
     }).toList();
 
     int penalty = 0;
@@ -1523,7 +1523,12 @@ class GameNotifier extends Notifier<GameState> {
     );
     state = state.copyWith(bets: [...state.bets, clamped]);
     _saveAllToHive();
-    NotificationService.scheduleQuestReminder(bet.id, "Pari: ${bet.title}", bet.deadline);
+    NotificationService.scheduleQuestReminder(
+      bet.id,
+      _t.notif('betReminderTitle', {'title': bet.title}),
+      bet.deadline,
+      _t,
+    );
   }
 
   void checkBets() {
@@ -2108,6 +2113,10 @@ class GameNotifier extends Notifier<GameState> {
 
   void deleteQuest(String questId) {
     NotificationService.cancelReminder(questId);
+    // Sans ça, un suivi GPS ou un minuteur continuait de tourner pour une quête
+    // qui n'existe plus (batterie, état fantôme).
+    cancelQuestTimer(questId);
+    _distanceSessions.remove(questId)?.cancel();
     state = state.copyWith(quests: state.quests.where((q) => q.id != questId).toList());
     _saveAllToHive();
   }
@@ -2116,12 +2125,24 @@ class GameNotifier extends Notifier<GameState> {
     final currentQuests = List<Quest>.from(state.quests);
     final questIndex = currentQuests.indexWhere((q) => q.id == updatedQuest.id);
     if (questIndex != -1) {
+      final previous = currentQuests[questIndex];
+      // Changer de type de vérification ou d'objectif rend la session GPS en
+      // cours inutile : on l'arrête au lieu de la laisser tourner.
+      if (previous.verification != updatedQuest.verification ||
+          previous.verifyTarget != updatedQuest.verifyTarget) {
+        _distanceSessions.remove(updatedQuest.id)?.cancel();
+      }
       currentQuests[questIndex] = updatedQuest;
       state = state.copyWith(quests: currentQuests);
       _saveAllToHive();
       NotificationService.cancelReminder(updatedQuest.id);
       if (updatedQuest.reminderDate != null) {
-        NotificationService.scheduleQuestReminder(updatedQuest.id, updatedQuest.title, updatedQuest.reminderDate!);
+        NotificationService.scheduleQuestReminder(
+          updatedQuest.id,
+          updatedQuest.title,
+          updatedQuest.reminderDate!,
+          _t,
+        );
       }
     }
   }
@@ -2130,7 +2151,12 @@ class GameNotifier extends Notifier<GameState> {
     state = state.copyWith(quests: [quest, ...state.quests]);
     _saveAllToHive();
     if (quest.reminderDate != null) {
-      NotificationService.scheduleQuestReminder(quest.id, quest.title, quest.reminderDate!);
+      NotificationService.scheduleQuestReminder(
+        quest.id,
+        quest.title,
+        quest.reminderDate!,
+        _t,
+      );
     }
   }
 
