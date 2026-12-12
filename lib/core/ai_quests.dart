@@ -203,10 +203,12 @@ AiVerdict parseValidationVerdict(String raw) {
 /// Raison donnée par l'IA, sans le mot de verdict.
 String validationReason(String raw) {
   var text = raw.trim();
+  // Les séparateurs acceptés entre le verdict et la raison : espaces,
+  // tirets, ponctuation. Les chiffres sont gardés (« 5 km courus »).
   final match = RegExp(
-    r'^\s*[\*_`"#\s-]*(valide|valid|oui|yes|accepte?|confirme?|true|ok|'
+    r'^\s*[\*_#\s-]*(valide|valid|oui|yes|accepte?|confirme?|true|ok|'
     r'refuse?|refus|invalide?|invalid|non|no|rejecte?|false|impossible)\b'
-    r'[^\p{L}]*',
+    r'[\s\-–—:*_.,]*',
     caseSensitive: false,
     unicode: true,
   ).firstMatch(text);
