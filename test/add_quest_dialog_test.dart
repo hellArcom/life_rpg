@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_rpg_dev/models/game_models.dart';
+import 'package:life_rpg_dev/providers/game_provider.dart';
 import 'package:life_rpg_dev/ui/widgets/add_quest_dialog.dart';
 
 /// Le bug d'écran rouge venait de la section « Vérification auto » du dialogue
@@ -15,7 +16,7 @@ void main() {
             builder: (context) => Scaffold(
               body: Consumer(
                 builder: (context, ref, _) => ElevatedButton(
-                  onPressed: () => showAddQuestDialog(context, ref),
+                  onPressed: () => showAddQuestDialog(context),
                   child: const Text('open'),
                 ),
               ),
@@ -54,5 +55,57 @@ void main() {
     await tester.tap(find.text('GPS (meters)').last);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Créer marche quand l\'écran qui a ouvert le dialogue est démonté',
+      (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final before = container.read(gameProvider).quests.length;
+
+    // L'écran qui ouvre le dialogue peut disparaître (feuille rapide fermée,
+    // onglet changé) : le dialogue doit continuer à fonctionner.
+    final showOpener = ValueNotifier<bool>(true);
+    addTearDown(showOpener.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: ValueListenableBuilder<bool>(
+            valueListenable: showOpener,
+            builder: (context, visible, _) => Scaffold(
+              body: Center(
+                child: visible
+                    ? ElevatedButton(
+                        onPressed: () => showAddQuestDialog(context),
+                        child: const Text('open'),
+                      )
+                    : const SizedBox(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    showOpener.value = false;
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).first, 'Quest test');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    // Laisse passer la sauvegarde différée (500 ms) du provider.
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(tester.takeException(), isNull);
+    final quests = container.read(gameProvider).quests;
+    expect(quests.length, before + 1);
+    expect(quests.last.title, 'Quest test');
   });
 }
