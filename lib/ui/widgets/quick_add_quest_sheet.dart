@@ -192,17 +192,23 @@ class _QuickAddQuestSheetState extends ConsumerState<_QuickAddQuestSheet> {
               else
                 // Système complet accessible dès la première étape, à gauche
                 // du bouton d'enregistrement.
+                // Plus de place que le Spacer : sinon le libellé est coupé
+                // dès qu'il est un peu long (« Options avancées »).
                 Flexible(
-                  child: TextButton.icon(
-                    icon: const Icon(Icons.tune, size: 18),
-                    label: Text(
-                      t.advancedOptions,
-                      overflow: TextOverflow.ellipsis,
+                  flex: 3,
+                  // Rétrécit au lieu de couper : le libellé reste lisible en
+                  // entier, même avec un texte agrandi dans les réglages.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      icon: const Icon(Icons.tune, size: 18),
+                      label: Text(t.advancedOptions),
+                      onPressed: () => _openAdvancedDialog(category),
                     ),
-                    onPressed: () => _openAdvancedDialog(category),
                   ),
                 ),
-              const Spacer(),
+              const Spacer(flex: 1),
               FilledButton(
                 onPressed: !_canContinue
                     ? null
