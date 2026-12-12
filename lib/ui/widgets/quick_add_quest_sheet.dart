@@ -74,6 +74,20 @@ class _QuickAddQuestSheetState extends ConsumerState<_QuickAddQuestSheet> {
     Navigator.pop(context);
   }
 
+  /// Ferme la feuille et ouvre le dialogue complet (planification,
+  /// vérification auto, etc.). On garde le contexte de l'écran sous la
+  /// feuille : le contexte et le « ref » de la feuille meurent dès qu'elle
+  /// se ferme.
+  void _openAdvancedDialog(SkillCategory category) {
+    final parentContext = Navigator.of(context).context;
+    Navigator.pop(context);
+    showAddQuestDialog(
+      parentContext,
+      initialCategory: category,
+      initialDifficulty: _difficulty,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(translationsProvider);
@@ -164,15 +178,7 @@ class _QuickAddQuestSheetState extends ConsumerState<_QuickAddQuestSheet> {
             TextButton.icon(
               icon: const Icon(Icons.tune, size: 18),
               label: Text(t.advancedOptions),
-              onPressed: () {
-                Navigator.pop(context);
-                showAddQuestDialog(
-                  context,
-                  ref,
-                  initialCategory: category,
-                  initialDifficulty: _difficulty,
-                );
-              },
+              onPressed: () => _openAdvancedDialog(category),
             ),
           ],
           const SizedBox(height: 12),
@@ -182,6 +188,19 @@ class _QuickAddQuestSheetState extends ConsumerState<_QuickAddQuestSheet> {
                 TextButton(
                   onPressed: () => setState(() => _step--),
                   child: Text(t.cancel),
+                )
+              else
+                // Système complet accessible dès la première étape, à gauche
+                // du bouton d'enregistrement.
+                Flexible(
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.tune, size: 18),
+                    label: Text(
+                      t.advancedOptions,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onPressed: () => _openAdvancedDialog(category),
+                  ),
                 ),
               const Spacer(),
               FilledButton(
