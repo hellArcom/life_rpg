@@ -3,6 +3,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class NotificationService {
+  /// Clé du ScaffoldMessenger global, branchée dans `MaterialApp`.
+  /// Elle sert à afficher les messages dans l'app au lieu d'une notification
+  /// système quand l'app est ouverte.
+  static final GlobalKey<ScaffoldMessengerState> messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+
   static Future<void> init() async {
     if (kIsWeb) return; // notif pas faites pour le web donc skip
 
@@ -42,7 +48,7 @@ class NotificationService {
           importance: NotificationImportance.High,
         )
       ],
-      debug: true,
+      debug: kDebugMode,
     );
 
     await AwesomeNotifications().isNotificationAllowed().then((isAllowed) {
@@ -68,8 +74,32 @@ class NotificationService {
     );
   }
 
+  /// Message d'encouragement.
+  ///
+  /// Quand l'app est ouverte, il s'affiche seulement dans l'app (bandeau),
+  /// avec le son déjà joué par l'action. Une notification système n'est créée
+  /// que si l'app est en arrière-plan.
   static Future<void> showFeedback(String title, String body) async {
     if (kIsWeb) return;
+    final appOpen = _isAppOpen;
+    final messenger = messengerKey.currentState;
+    if (appOpen) {
+      if (messenger == null) return;
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(SnackBar(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (title.isNotEmpty)
+              Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+            if (body.isNotEmpty) Text(body),
+          ],
+        ),
+        duration: const Duration(seconds: 3),
+      ));
+      return;
+    }
     await AwesomeNotifications().createNotification(
       content: NotificationContent(
         id: DateTime.now().millisecondsSinceEpoch % 2147483647,
@@ -80,7 +110,8 @@ class NotificationService {
     );
   }
 
-  /// Affiche une notification pour un message de guilde reçu en background
+  /// Affiche une notification pour un message de guilde reçu en background.
+  /// App ouverte : le message est déjà dans le chat, rien à signaler.
   static Future<void> showGuildMessageNotification({
     required String guildName,
     required String senderName,
@@ -88,6 +119,7 @@ class NotificationService {
     required String guildId,
   }) async {
     if (kIsWeb) return;
+    if (_isAppOpen) return;
     await AwesomeNotifications().createNotification(
       content: NotificationContent(
         id: DateTime.now().millisecondsSinceEpoch % 2147483647,
@@ -98,6 +130,12 @@ class NotificationService {
         payload: {'guild_id': guildId, 'type': 'guild_message'},
       ),
     );
+  }
+
+  /// Vrai quand l'application est visible par l'utilisateur.
+  static bool get _isAppOpen {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    return lifecycle == null || lifecycle == AppLifecycleState.resumed;
   }
 
   static Future<void> cancelReminder(String id) async {
