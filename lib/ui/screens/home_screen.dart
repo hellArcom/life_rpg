@@ -280,6 +280,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final xpProgress = xpGoal > xpStart
         ? ((user.globalXp - xpStart) / (xpGoal - xpStart)).clamp(0.0, 1.0)
         : 0.0;
+    // XP manquant pour le prochain niveau.
+    final xpRemaining = (xpGoal.toInt() - user.globalXp).clamp(0, xpGoal.toInt());
     final openBoxes = gameState.lootBoxes
         .where((b) => gameState.lootBoxProgress < b.questsRequired)
         .toList()
@@ -293,7 +295,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         context,
         icon: Icons.auto_awesome,
         title: t.xpToNextLevel,
-        value: '${user.globalXp} / ${xpGoal.toInt()} XP',
+        value:
+            '${user.globalXp} / ${xpGoal.toInt()} XP · ${t.xpLeft(xpRemaining)}',
         progress: xpProgress,
         color: Theme.of(context).colorScheme.primary,
       ),
