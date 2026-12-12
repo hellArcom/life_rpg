@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,22 +29,37 @@ class MainNavigationScreen extends ConsumerStatefulWidget {
 class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
   static const platform = MethodChannel('com.arcom.life_rpg/widget');
   int _currentIndex = 0;
-  
+  Timer? _dailyTimer;
+
   @override
   void initState() {
     super.initState();
     _setupWidgetListener();
     _checkInitialAction();
     _onAppReady();
+    // L'app peut rester ouverte plusieurs jours : on refait les contrôles
+    // périodiques au lieu de les faire une seule fois au démarrage.
+    _dailyTimer = Timer.periodic(const Duration(minutes: 5), (_) {
+      if (!mounted) return;
+      ref.read(gameProvider.notifier).checkDailyPenalties();
+      ref.read(gameProvider.notifier).runAutoVerifications();
+    });
+  }
+
+  @override
+  void dispose() {
+    _dailyTimer?.cancel();
+    super.dispose();
   }
 
   void _onAppReady() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      final t = ref.read(translationsProvider);
       ref.read(gameProvider.notifier).checkDailyPenalties();
       // Contrôle silencieux des quêtes à capteur : aucune autorisation demandée.
       ref.read(gameProvider.notifier).runAutoVerifications();
-      NotificationService.scheduleDailyProactiveReminder();
-      NotificationService.scheduleEveningEntryReminder();
+      NotificationService.scheduleDailyProactiveReminder(t);
+      NotificationService.scheduleEveningEntryReminder(t);
       ref.read(gameProvider.notifier).syncWithServer();
       if (context.mounted) {
         UpdateService.checkForUpdate(context);

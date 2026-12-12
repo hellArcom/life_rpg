@@ -47,6 +47,9 @@ void showAddQuestDialog(
           existingQuest?.verification ?? QuestVerification.none;
       int verifyTarget = existingQuest?.verifyTarget ?? 0;
       String verifyApp = existingQuest?.verifyApp ?? '';
+      // Message d'erreur affiché dans le dialogue : un bandeau en bas d'écran
+      // passait derrière le dialogue et restait illisible.
+      String? formError;
 
       return StatefulBuilder(
         builder: (context, setState) => AlertDialog(
@@ -55,6 +58,19 @@ void showAddQuestDialog(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // En haut : le message reste visible même quand le dialogue
+                // est plus haut que l'écran (le bas est coupé).
+                if (formError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      formError!,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
                 TextFormField(
                   decoration: InputDecoration(labelText: t.title),
                   initialValue: title,
@@ -185,6 +201,13 @@ void showAddQuestDialog(
             TextButton(onPressed: () => Navigator.pop(context), child: Text(t.cancel)),
             ElevatedButton(
               onPressed: () {
+                // Une vérification auto sans objectif ne validerait jamais la
+                // quête : on le dit au lieu de créer une quête bloquée.
+                if (verification != QuestVerification.none &&
+                    verifyTarget <= 0) {
+                  setState(() => formError = t.verifyTargetRequired);
+                  return;
+                }
                 if (title.isNotEmpty) {
                   if (existingQuest == null) {
                     notifier.addQuest(Quest(

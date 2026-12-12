@@ -180,6 +180,7 @@ class Translations {
   String get verifyUnavailable => get('verifyUnavailable');
   String get verifyReached => get('verifyReached');
   String get verifyStop => get('verifyStop');
+  String get verifyTargetRequired => get('verifyTargetRequired');
 
   // Assistant IA (bêta)
   String get aiAssistant => get('aiAssistant');
@@ -7626,6 +7627,154 @@ const Map<String, Map<String, String>> _extraTranslations = {
   },
 };
 
+/// Textes des notifications système programmées (rappels) et messages de
+/// contrôle du formulaire de quête.
+const Map<String, Map<String, String>> _systemTranslations = {
+  'fr': {
+    'questReminderTitle': 'Rappel de quête',
+    'betReminderTitle': 'Pari : {title}',
+    'proactiveTitle': 'Rappel du soir',
+    'proactiveBody':
+        "Tu n'as pas fini toutes tes quêtes aujourd'hui ? Il est encore temps !",
+    'eveningReminderTitle': 'Bilan du soir 📝',
+    'eveningReminderBody':
+        "Ta journée s'est bien passée ? Note-la et gagne 10 pièces !",
+    'verifyTargetRequired':
+        'Indique un objectif supérieur à 0 pour la vérification auto.',
+  },
+  'en': {
+    'questReminderTitle': 'Quest reminder',
+    'betReminderTitle': 'Bet: {title}',
+    'proactiveTitle': 'Evening reminder',
+    'proactiveBody':
+        "You have not finished all your quests today. You still have time!",
+    'eveningReminderTitle': 'Evening log 📝',
+    'eveningReminderBody':
+        'How was your day? Log it and earn 10 coins!',
+    'verifyTargetRequired':
+        'Set a target above 0 for the auto check.',
+  },
+  'es': {
+    'questReminderTitle': 'Recordatorio de misión',
+    'betReminderTitle': 'Apuesta: {title}',
+    'proactiveTitle': 'Recordatorio de la tarde',
+    'proactiveBody':
+        '¿No has terminado todas tus misiones hoy? ¡Aún hay tiempo!',
+    'eveningReminderTitle': 'Resumen de la noche 📝',
+    'eveningReminderBody':
+        '¿Cómo fue tu día? Anótalo y gana 10 monedas.',
+    'verifyTargetRequired':
+        'Indica un objetivo mayor que 0 para la verificación automática.',
+  },
+  'zh': {
+    'questReminderTitle': '任务提醒',
+    'betReminderTitle': '赌注：{title}',
+    'proactiveTitle': '晚间提醒',
+    'proactiveBody': '今天还有任务没完成？现在还有时间！',
+    'eveningReminderTitle': '晚间总结 📝',
+    'eveningReminderBody': '今天过得怎么样？记录一下，获得 10 枚金币！',
+    'verifyTargetRequired': '请设置大于 0 的自动验证目标。',
+  },
+  'hi': {
+    'questReminderTitle': 'कार्य अनुस्मारक',
+    'betReminderTitle': 'शर्त: {title}',
+    'proactiveTitle': 'शाम का अनुस्मारक',
+    'proactiveBody': 'आज सभी कार्य पूरे नहीं हुए? अभी भी समय है!',
+    'eveningReminderTitle': 'शाम का सारांश 📝',
+    'eveningReminderBody': 'दिन कैसा रहा? लिखें और 10 सिक्के कमाएँ!',
+    'verifyTargetRequired': 'स्वचालित जाँच के लिए 0 से बड़ा लक्ष्य दें।',
+  },
+  'ar': {
+    'questReminderTitle': 'تذكير بالمهمة',
+    'betReminderTitle': 'رهان: {title}',
+    'proactiveTitle': 'تذكير المساء',
+    'proactiveBody': 'لم تُنهِ كل مهامك اليوم؟ لا يزال أمامك وقت!',
+    'eveningReminderTitle': 'ملخص المساء 📝',
+    'eveningReminderBody': 'كيف كان يومك؟ سجّله واربح 10 عملات!',
+    'verifyTargetRequired': 'حدّد هدفًا أكبر من 0 للتحقق التلقائي.',
+  },
+  'pt': {
+    'questReminderTitle': 'Lembrete de missão',
+    'betReminderTitle': 'Aposta: {title}',
+    'proactiveTitle': 'Lembrete da noite',
+    'proactiveBody':
+        'Ainda não terminou todas as missões hoje? Ainda há tempo!',
+    'eveningReminderTitle': 'Resumo da noite 📝',
+    'eveningReminderBody':
+        'Como foi o seu dia? Registre e ganhe 10 moedas!',
+    'verifyTargetRequired':
+        'Indique um objetivo maior que 0 para a verificação automática.',
+  },
+  'ru': {
+    'questReminderTitle': 'Напоминание о задании',
+    'betReminderTitle': 'Пари: {title}',
+    'proactiveTitle': 'Вечернее напоминание',
+    'proactiveBody':
+        'Не все задания выполнены сегодня? Ещё есть время!',
+    'eveningReminderTitle': 'Вечерний итог 📝',
+    'eveningReminderBody': 'Как прошёл день? Запишите и получите 10 монет!',
+    'verifyTargetRequired':
+        'Укажите цель больше 0 для автопроверки.',
+  },
+  'de': {
+    'questReminderTitle': 'Quest-Erinnerung',
+    'betReminderTitle': 'Wette: {title}',
+    'proactiveTitle': 'Abend-Erinnerung',
+    'proactiveBody':
+        'Noch nicht alle Quests heute geschafft? Es ist noch Zeit!',
+    'eveningReminderTitle': 'Abendbericht 📝',
+    'eveningReminderBody':
+        'Wie war dein Tag? Trag ihn ein und erhalte 10 Münzen!',
+    'verifyTargetRequired':
+        'Gib ein Ziel größer als 0 für die Auto-Prüfung an.',
+  },
+  'ja': {
+    'questReminderTitle': 'クエストのリマインド',
+    'betReminderTitle': 'ベット: {title}',
+    'proactiveTitle': '夜のリマインド',
+    'proactiveBody': '今日のクエストがまだ残っています。まだ間に合います！',
+    'eveningReminderTitle': '夜のまとめ 📝',
+    'eveningReminderBody': '今日はどうでしたか？記録して 10 コインを獲得！',
+    'verifyTargetRequired': '自動チェックには 0 より大きい目標を入力してください。',
+  },
+  'vi': {
+    'questReminderTitle': 'Nhắc nhở nhiệm vụ',
+    'betReminderTitle': 'Cược: {title}',
+    'proactiveTitle': 'Nhắc nhở buổi tối',
+    'proactiveBody':
+        'Hôm nay bạn chưa xong hết nhiệm vụ? Vẫn còn thời gian!',
+    'eveningReminderTitle': 'Tổng kết buổi tối 📝',
+    'eveningReminderBody':
+        'Ngày hôm nay thế nào? Ghi lại và nhận 10 xu!',
+    'verifyTargetRequired':
+        'Nhập mục tiêu lớn hơn 0 cho kiểm tra tự động.',
+  },
+  'tr': {
+    'questReminderTitle': 'Görev hatırlatması',
+    'betReminderTitle': 'Bahis: {title}',
+    'proactiveTitle': 'Akşam hatırlatması',
+    'proactiveBody':
+        'Bugün tüm görevleri bitirmedin mi? Hâlâ zaman var!',
+    'eveningReminderTitle': 'Akşam özeti 📝',
+    'eveningReminderBody':
+        'Günün nasıl geçti? Not al ve 10 jeton kazan!',
+    'verifyTargetRequired':
+        'Otomatik kontrol için 0\'dan büyük bir hedef gir.',
+  },
+  'id': {
+    'questReminderTitle': 'Pengingat misi',
+    'betReminderTitle': 'Taruhan: {title}',
+    'proactiveTitle': 'Pengingat malam',
+    'proactiveBody':
+        'Belum selesai semua misi hari ini? Masih ada waktu!',
+    'eveningReminderTitle': 'Ringkasan malam 📝',
+    'eveningReminderBody':
+        'Bagaimana harimu? Catat dan dapatkan 10 koin!',
+    'verifyTargetRequired':
+        'Isi target lebih dari 0 untuk pemeriksaan otomatis.',
+  },
+};
+
 /// Fusionne les clés ajoutées dans chaque langue.
 Map<String, Map<String, String>> _mergeTranslations(
   Map<String, Map<String, String>> base,
@@ -7636,12 +7785,14 @@ Map<String, Map<String, String>> _mergeTranslations(
     final ai = _aiTranslations[entry.key];
     final extra = _extraTranslations[entry.key];
     final notif = kNotificationTranslations[entry.key];
+    final system = _systemTranslations[entry.key];
     merged[entry.key] = <String, String>{
       ...entry.value,
       if (autoVerify != null) ...autoVerify,
       if (ai != null) ...ai,
       if (extra != null) ...extra,
       if (notif != null) ...notif,
+      if (system != null) ...system,
     };
   }
   return merged;

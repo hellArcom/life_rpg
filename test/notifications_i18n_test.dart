@@ -8,9 +8,19 @@ void main() {
     late Set<String> keys;
 
     setUpAll(() {
-      final src = File('lib/providers/game_provider.dart').readAsStringSync();
+      // Les clés sont prises dans le jeu et dans les notifications
+      // programmées (rappels de quête, de pari, 19 h et 21 h).
+      final sources = [
+        'lib/providers/game_provider.dart',
+        'lib/services/notification_service.dart',
+      ];
       final re = RegExp(r"notif\(\s*'([^']+)'");
-      keys = re.allMatches(src).map((m) => m.group(1)!).toSet();
+      keys = <String>{};
+      for (final path in sources) {
+        keys.addAll(
+          re.allMatches(File(path).readAsStringSync()).map((m) => m.group(1)!),
+        );
+      }
     });
 
     test('notifications use translation keys', () {
@@ -41,6 +51,35 @@ void main() {
           expect(actual, expected,
               reason: 'placeholders differ for "$key" in ${entry.key}');
         }
+      }
+    });
+
+    test('les rappels systeme sont traduits', () {
+      for (final entry in Translations.allLanguages.entries) {
+        for (final key in const [
+          'questReminderTitle',
+          'betReminderTitle',
+          'proactiveTitle',
+          'proactiveBody',
+          'eveningReminderTitle',
+          'eveningReminderBody',
+        ]) {
+          expect((entry.value[key] ?? '').trim(), isNotEmpty,
+              reason: 'missing "$key" in ${entry.key}');
+        }
+      }
+    });
+
+    test('aucun texte francais code en dur dans notification_service', () {
+      final src = File('lib/services/notification_service.dart').readAsStringSync();
+      for (final text in const [
+        'Rappel de quête',
+        'Rappel du soir',
+        "Tu n'as pas fini",
+        'Bilan du soir',
+        "Ta journée s'est bien passée",
+      ]) {
+        expect(src.contains(text), isFalse, reason: 'still hardcoded: $text');
       }
     });
 
