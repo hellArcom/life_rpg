@@ -40,6 +40,7 @@ Place à l'aventure.
 # Consommation des ressources sytème 
 - Environ 195 Mo de ram
 - En Moyenne 15% d'utilisation sur processeur MediaTeK Dimensity 6080
+
 *Performance tester sur la vertion V0.6.0
 
 ## 🔗 Liens
