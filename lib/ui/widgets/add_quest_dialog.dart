@@ -104,8 +104,12 @@ void showAddQuestDialog(BuildContext context, WidgetRef ref, {SkillCategory? ini
                     ),
                   ],
                 ),
+                // Pas de PageStorageKey ici : Flutter écrit l'état ouvert/fermé
+                // de la section dans le PageStorage sous cette clé, et la liste
+                // déroulante du menu relit ensuite cette valeur booléenne comme
+                // une position de défilement (« double? »), ce qui fait planter
+                // l'écran dès qu'on choisit une valeur.
                 ExpansionTile(
-                  key: const PageStorageKey<String>('autoVerify'),
                   title: Text(t.autoVerify, style: const TextStyle(fontSize: 14)),
                   subtitle: Text(
                     verifySummary(verification, verifyTarget, t),
