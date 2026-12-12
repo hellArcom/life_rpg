@@ -27,8 +27,13 @@ class ChatService {
   static void onChatError(void Function(String) cb) => _onErrorCallbacks.add(cb);
   static void onDecryptionFailure(void Function() cb) => _onDecryptionFailure = cb;
 
+  /// Les logs de chat ne doivent pas fuiter en production.
+  static void _log(String message) {
+    if (kDebugMode) debugPrint(message);
+  }
+
   static void _cleanupSocket() {
-    debugPrint('ChatService: cleaning up socket');
+    _log('ChatService: cleaning up socket');
     if (_socket != null) {
       _socket!.dispose();
       _socket = null;
@@ -39,13 +44,13 @@ class ChatService {
 
   static void _scheduleReconnect() {
     if (_retryCount >= _maxRetries) {
-      debugPrint('ChatService: max retries ($_maxRetries) reached, giving up');
+      _log('ChatService: max retries ($_maxRetries) reached, giving up');
       return;
     }
     _retryTimer?.cancel();
     _retryCount++;
     final delay = Duration(seconds: (2 * _retryCount).clamp(2, 30));
-    debugPrint('ChatService: scheduling reconnect attempt $_retryCount/$_maxRetries in ${delay.inSeconds}s');
+    _log('ChatService: scheduling reconnect attempt $_retryCount/$_maxRetries in ${delay.inSeconds}s');
     _retryTimer = Timer(delay, () {
       connect();
     });
@@ -53,11 +58,11 @@ class ChatService {
 
   static Future<void> connect() async {
     if (_socket?.connected == true) {
-      debugPrint('ChatService: already connected');
+      _log('ChatService: already connected');
       return;
     }
     if (_connecting) {
-      debugPrint('ChatService: connection already in progress');
+      _log('ChatService: connection already in progress');
       return;
     }
     _connecting = true;
@@ -66,7 +71,7 @@ class ChatService {
     final deviceId = await ServerService.ensureDeviceId();
     // Use header auth preferentially; query param kept for legacy compatibility but not logged
     final url = ServerService.baseUrl;
-    debugPrint('ChatService: connecting to $url');
+    _log('ChatService: connecting to $url');
 
     _cleanupSocket();
     _socket = IO.io(url, <String, dynamic>{
@@ -81,17 +86,17 @@ class ChatService {
       _retryCount = 0;
       _retryTimer?.cancel();
       _retryTimer = null;
-      debugPrint('ChatService: connected, pendingJoinRoom=$_pendingJoinRoom');
+      _log('ChatService: connected, pendingJoinRoom=$_pendingJoinRoom');
       if (_pendingJoinRoom != null) {
-        debugPrint('ChatService: emitting join for $_pendingJoinRoom');
+        _log('ChatService: emitting join for $_pendingJoinRoom');
         _socket!.emit('join', {'room': _pendingJoinRoom});
         _pendingJoinRoom = null;
       } else {
-        debugPrint('ChatService: no pending join room');
+        _log('ChatService: no pending join room');
       }
     });
     _socket!.onDisconnect((_) {
-      debugPrint('ChatService: disconnected');
+      _log('ChatService: disconnected');
       if (_currentRoom != null) {
         _pendingJoinRoom = _currentRoom;
       }
@@ -99,7 +104,7 @@ class ChatService {
     });
     _socket!.onConnectError((_) {
       _connecting = false;
-      debugPrint('ChatService: connection error');
+      _log('ChatService: connection error');
       if (_currentRoom != null) {
         _pendingJoinRoom = _currentRoom;
       }
@@ -107,11 +112,11 @@ class ChatService {
     });
 
     _socket!.on('message', (data) {
-      debugPrint('ChatService: onMessage received, data type: ${data.runtimeType}');
+      _log('ChatService: onMessage received, data type: ${data.runtimeType}');
       if (data is Map) {
         final msg = Map<String, dynamic>.from(data);
         final room = msg['room'] as String?;
-        debugPrint('ChatService: message room=$room, currentRoom=$_currentRoom, hasEncryptionKey=${_encryptionKey != null}');
+        _log('ChatService: message room=$room, currentRoom=$_currentRoom, hasEncryptionKey=${_encryptionKey != null}');
         if (_currentRoom != null && _currentRoom == room && msg['content'] is String) {
           final content = msg['content'] as String;
           if (content.startsWith('enc:v1:')) {
@@ -119,7 +124,7 @@ class ChatService {
             final candidates = [if (_encryptionKey != null) _encryptionKey!, ..._encryptionKeys];
             final decrypted = candidates.isEmpty ? null : decryptWithAvailableKeys(payload, candidates);
             if (decrypted == null) {
-              debugPrint('ChatService: decryption failed (keys=${candidates.length}), triggering key refresh');
+              _log('ChatService: decryption failed (keys=${candidates.length}), triggering key refresh');
               _onDecryptionFailure?.call();
               msg['content'] = candidates.isEmpty
                   ? '[Message chiffré — clé indisponible]'
@@ -130,13 +135,13 @@ class ChatService {
           }
         }
         for (final cb in _onMessageCallbacks) {
-          try { cb(msg); } catch (e) { debugPrint('ChatService: onMessage callback error: $e'); }
+          try { cb(msg); } catch (e) { _log('ChatService: onMessage callback error: $e'); }
         }
       }
     });
 
     _socket!.on('history', (data) {
-      debugPrint('ChatService: onHistory received, data type: ${data.runtimeType}, isList: ${data is List}');
+      _log('ChatService: onHistory received, data type: ${data.runtimeType}, isList: ${data is List}');
       if (data is List) {
         final decrypted = <Map<String, dynamic>>[];
         for (final item in data) {
@@ -150,7 +155,7 @@ class ChatService {
                 final candidates = [if (_encryptionKey != null) _encryptionKey!, ..._encryptionKeys];
                 final decrypted = candidates.isEmpty ? null : decryptWithAvailableKeys(payload, candidates);
                 if (decrypted == null) {
-                  debugPrint('ChatService: history decryption failed (keys=${candidates.length}), triggering key refresh');
+                  _log('ChatService: history decryption failed (keys=${candidates.length}), triggering key refresh');
                   _onDecryptionFailure?.call();
                   msg['content'] = candidates.isEmpty
                       ? '[Message chiffré — clé indisponible]'
@@ -163,9 +168,9 @@ class ChatService {
             decrypted.add(msg);
           }
         }
-        debugPrint('ChatService: history decrypted ${decrypted.length} messages');
+        _log('ChatService: history decrypted ${decrypted.length} messages');
         for (final cb in _onHistoryCallbacks) {
-          try { cb({'messages': decrypted}); } catch (e) { debugPrint('ChatService: onHistory callback error: $e'); }
+          try { cb({'messages': decrypted}); } catch (e) { _log('ChatService: onHistory callback error: $e'); }
         }
       }
     });
@@ -173,7 +178,7 @@ class ChatService {
     _socket!.on('message_deleted', (data) {
       if (data is Map) {
         for (final cb in _onDeleteCallbacks) {
-          try { cb(Map<String, dynamic>.from(data)); } catch (e) { debugPrint('ChatService: onDelete callback error: $e'); }
+          try { cb(Map<String, dynamic>.from(data)); } catch (e) { _log('ChatService: onDelete callback error: $e'); }
         }
       }
     });
@@ -181,7 +186,7 @@ class ChatService {
     _socket!.on('chat_error', (data) {
       if (data is Map && data['message'] != null) {
         for (final cb in _onErrorCallbacks) {
-          try { cb(data['message']); } catch (e) { debugPrint('ChatService: onError callback error: $e'); }
+          try { cb(data['message']); } catch (e) { _log('ChatService: onError callback error: $e'); }
         }
       }
     });
@@ -202,7 +207,7 @@ class ChatService {
     String? encryptionKey,
     List<String> encryptionKeys = const [],
   }) async {
-    debugPrint('ChatService.joinGuildRoom: guildId=$guildId, isConnected=$isConnected, connecting=$_connecting, hasEncryptionKey=${encryptionKey != null}');
+    _log('ChatService.joinGuildRoom: guildId=$guildId, isConnected=$isConnected, connecting=$_connecting, hasEncryptionKey=${encryptionKey != null}');
     if (!isConnected) await connect();
     _encryptionKey = encryptionKey;
     _encryptionKeys = [
@@ -212,11 +217,11 @@ class ChatService {
     _currentRoom = 'guild_$guildId';
     // If already connected, emit join immediately
     if (_socket?.connected == true) {
-      debugPrint('ChatService.joinGuildRoom: socket connected, emitting join for $_currentRoom');
+      _log('ChatService.joinGuildRoom: socket connected, emitting join for $_currentRoom');
       _socket!.emit('join', {'room': _currentRoom});
     } else {
       // Otherwise, join will be emitted in the onConnect handler
-      debugPrint('ChatService.joinGuildRoom: socket not connected, setting _pendingJoinRoom=$_currentRoom');
+      _log('ChatService.joinGuildRoom: socket not connected, setting _pendingJoinRoom=$_currentRoom');
       _pendingJoinRoom = _currentRoom;
     }
   }
@@ -231,27 +236,27 @@ class ChatService {
 
   static bool sendMessage(String content) {
     if (_currentRoom == null) {
-      debugPrint('ChatService.sendMessage: failed - _currentRoom is null');
+      _log('ChatService.sendMessage: failed - _currentRoom is null');
       return false;
     }
     if (!isConnected) {
-      debugPrint('ChatService.sendMessage: failed - socket not connected (isConnected=false)');
+      _log('ChatService.sendMessage: failed - socket not connected (isConnected=false)');
       return false;
     }
     if (_socket == null) {
-      debugPrint('ChatService.sendMessage: failed - _socket is null');
+      _log('ChatService.sendMessage: failed - _socket is null');
       return false;
     }
     // Race condition guard: don't send if join is still pending
     if (_pendingJoinRoom != null) {
-      debugPrint('ChatService.sendMessage: failed - join still pending for $_pendingJoinRoom');
+      _log('ChatService.sendMessage: failed - join still pending for $_pendingJoinRoom');
       return false;
     }
     String toSend = content;
     if (_encryptionKey != null && _currentRoom!.startsWith('guild_')) {
       toSend = 'enc:v1:${encryptMessage(content, _encryptionKey!)}';
     }
-    debugPrint('ChatService.sendMessage: sending to $_currentRoom: ${toSend.substring(0, toSend.length > 50 ? 50 : toSend.length)}...');
+    _log('ChatService.sendMessage: sending to $_currentRoom: ${toSend.substring(0, toSend.length > 50 ? 50 : toSend.length)}...');
     _socket!.emit('message', {'content': toSend, 'room': _currentRoom});
     return true;
   }
@@ -270,7 +275,7 @@ class ChatService {
       // Shared web/mobile wire format: enc:v1:<base64 IV>:<base64 ciphertext+tag>.
       return '${base64Encode(iv.bytes)}:${base64Encode(encrypted.bytes)}';
     } catch (e) {
-      debugPrint('ChatService encrypt error: $e');
+      _log('ChatService encrypt error: $e');
       rethrow;
     }
   }
@@ -299,7 +304,7 @@ class ChatService {
       final encrypter = encrypt.Encrypter(encrypt.AES(key, mode: encrypt.AESMode.gcm));
       return encrypter.decrypt(encrypt.Encrypted(Uint8List.fromList(ciphertext)), iv: iv);
     } catch (e) {
-      debugPrint('ChatService decrypt error: $e');
+      _log('ChatService decrypt error: $e');
       return payload;
     }
   }
