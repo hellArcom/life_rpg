@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/settings_provider.dart';
+import 'notification_strings.dart';
 
 class Translations {
   final Map<String, String> _data;
@@ -14,6 +15,15 @@ class Translations {
       Map.unmodifiable(_translationsData);
 
   String get(String key) => _data[key] ?? _translationsData['en']?[key] ?? key;
+
+  /// Message avec ses jetons remplacés : `{coins}`, `{xp}`, `{title}`…
+  String notif(String key, [Map<String, Object> values = const {}]) {
+    var text = get(key);
+    for (final entry in values.entries) {
+      text = text.replaceAll('{${entry.key}}', '${entry.value}');
+    }
+    return text;
+  }
 
   // Profil
   String get profile => get('profile');
@@ -7577,11 +7587,13 @@ Map<String, Map<String, String>> _mergeTranslations(
     final autoVerify = _autoVerifyTranslations[entry.key];
     final ai = _aiTranslations[entry.key];
     final extra = _extraTranslations[entry.key];
+    final notif = kNotificationTranslations[entry.key];
     merged[entry.key] = <String, String>{
       ...entry.value,
       if (autoVerify != null) ...autoVerify,
       if (ai != null) ...ai,
       if (extra != null) ...extra,
+      if (notif != null) ...notif,
     };
   }
   return merged;
