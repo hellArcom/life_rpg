@@ -4,10 +4,9 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../providers/game_provider.dart';
+import '../../core/data_export.dart';
 import '../../core/translations.dart';
 import 'settings_screen.dart';
 import 'referral_screen.dart';
@@ -28,21 +27,26 @@ class OthersScreen extends ConsumerStatefulWidget {
 
 class _OthersScreenState extends ConsumerState<OthersScreen> {
   Future<void> _exportData() async {
+    final t = ref.read(translationsProvider);
     final game = ref.read(gameProvider.notifier);
     final data = game.exportData();
-    
-    if (kIsWeb) {
-      await Share.share(data, subject: 'Ma sauvegarde Life RPG');
-    } else {
-      try {
-        final directory = await getApplicationDocumentsDirectory();
-        final path = '${directory.path}/life_rpg_backup.json';
-        final file = io.File(path);
-        await file.writeAsString(data);
-        await Share.shareXFiles([XFile(path)], text: 'Ma sauvegarde Life RPG');
-      } catch (e) {
-        debugPrint('Export error: $e');
-      }
+
+    final fileName = datedFileName('life_rpg_backup');
+    try {
+      final path = await saveJsonToDocuments(data, fileName);
+      if (!mounted) return;
+      // `null` : l'utilisateur a annulé, on ne dit rien.
+      if (path == null) return;
+      // Le chemin rendu par Android n'est pas fiable : on donne le nom.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.savedFile(fileName))),
+      );
+    } catch (e) {
+      debugPrint('Export error: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.exportError)),
+      );
     }
   }
 
