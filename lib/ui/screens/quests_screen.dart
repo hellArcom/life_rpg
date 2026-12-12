@@ -70,15 +70,15 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
             _QuestList(
               quests: quests,
               showSuggestions: true,
-              onEdit: (q) => showAddQuestDialog(context, ref, initialCategory: q.category, existingQuest: q),
+              onEdit: (q) => showAddQuestDialog(context, initialCategory: q.category, existingQuest: q),
             ),
             _QuestList(
               quests: quests.where((q) => q.frequency == QuestFrequency.daily).toList(),
-              onEdit: (q) => showAddQuestDialog(context, ref, initialCategory: q.category, existingQuest: q),
+              onEdit: (q) => showAddQuestDialog(context, initialCategory: q.category, existingQuest: q),
             ),
             ...categories.map((cat) {
               final categoryQuests = quests.where((q) => q.category.id == cat.id).toList();
-              return _QuestList(quests: categoryQuests, onEdit: (q) => showAddQuestDialog(context, ref, initialCategory: q.category, existingQuest: q));
+              return _QuestList(quests: categoryQuests, onEdit: (q) => showAddQuestDialog(context, initialCategory: q.category, existingQuest: q));
             }),
           ],
         ),
