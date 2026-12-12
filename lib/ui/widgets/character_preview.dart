@@ -1,5 +1,9 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../models/game_models.dart';
+
+/// Humeur affichée sur le personnage, selon l'activité récente.
+enum CharacterMood { neutral, happy, tired }
 
 /// Renders the player character by compositing the selected part sprites
 /// (assets/characters/`<id>.png`, laid out like a sprite sheet) in draw order,
@@ -8,7 +12,19 @@ class CharacterPreview extends StatefulWidget {
   final Map<String, String> parts;
   final double size;
 
-  const CharacterPreview({super.key, required this.parts, this.size = 120});
+  /// Rotation de teinte en degrés (0 = couleurs d'origine).
+  final double hue;
+
+  /// Petite expression ajoutée par-dessus le sprite.
+  final CharacterMood mood;
+
+  const CharacterPreview({
+    super.key,
+    required this.parts,
+    this.size = 120,
+    this.hue = 0,
+    this.mood = CharacterMood.neutral,
+  });
 
   @override
   State<CharacterPreview> createState() => _CharacterPreviewState();
@@ -60,20 +76,86 @@ class _CharacterPreviewState extends State<CharacterPreview>
           final t = _breathe.value;
           final dy = -t * widget.size * 0.015;
           final scale = 1.0 + (t - 0.5) * 0.02;
+
+          Widget sprite = _StackedLayers(
+            parts: widget.parts,
+            size: widget.size,
+            order: _order,
+            partOf: _part,
+          );
+          if (widget.hue % 360 != 0) {
+            sprite = ColorFiltered(
+              colorFilter: ColorFilter.matrix(_hueMatrix(widget.hue)),
+              child: sprite,
+            );
+          }
+          if (widget.mood == CharacterMood.tired) {
+            sprite = ColorFiltered(
+              colorFilter: const ColorFilter.matrix(_tiredMatrix),
+              child: sprite,
+            );
+          }
+
           return Transform.translate(
             offset: Offset(0, dy),
-            child: Transform.scale(scale: scale, child: _StackedLayers(
-              parts: widget.parts,
-              size: widget.size,
-              order: _order,
-              partOf: _part,
-            )),
+            child: Transform.scale(
+              scale: scale,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  sprite,
+                  if (widget.mood == CharacterMood.happy)
+                    Positioned(
+                      top: widget.size * 0.05,
+                      right: widget.size * 0.04,
+                      child: Opacity(
+                        opacity: 0.4 + 0.6 * t,
+                        child: Icon(
+                          Icons.auto_awesome,
+                          size: widget.size * 0.16,
+                          color: Colors.amber,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           );
         },
       ),
     );
   }
 }
+
+/// Rotation de teinte standard appliquée aux pixels du sprite.
+List<double> _hueMatrix(double degrees) {
+  final rad = degrees * math.pi / 180;
+  final c = math.cos(rad);
+  final s = math.sin(rad);
+  return [
+    0.213 + c * 0.787 - s * 0.213,
+    0.715 - c * 0.715 - s * 0.715,
+    0.072 - c * 0.072 + s * 0.928,
+    0, 0,
+    0.213 - c * 0.213 + s * 0.143,
+    0.715 + c * 0.285 + s * 0.140,
+    0.072 - c * 0.072 - s * 0.283,
+    0, 0,
+    0.213 - c * 0.213 - s * 0.787,
+    0.715 - c * 0.715 + s * 0.715,
+    0.072 + c * 0.928 + s * 0.072,
+    0, 0,
+    0, 0, 0, 1, 0,
+  ];
+}
+
+/// Légère désaturation quand le joueur est fatigué.
+const List<double> _tiredMatrix = [
+  0.60, 0.30, 0.10, 0, 0,
+  0.30, 0.60, 0.10, 0, 0,
+  0.30, 0.30, 0.50, 0, 0,
+  0, 0, 0, 1, 0,
+];
 
 class _StackedLayers extends StatelessWidget {
   final Map<String, String> parts;

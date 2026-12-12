@@ -14,6 +14,24 @@ const List<String> supportedLanguageCodes = [
   'fr', 'en', 'es', 'zh', 'hi', 'ar', 'pt', 'ru', 'de', 'ja', 'vi', 'tr', 'id',
 ];
 
+/// Noms natifs des langues proposées (utilisés dans les réglages et à
+/// l'écran de premier lancement).
+const Map<String, String> kLanguageNames = {
+  'fr': 'Français',
+  'en': 'English',
+  'es': 'Español',
+  'zh': '中文',
+  'hi': 'हिंदी',
+  'ar': 'العربية',
+  'pt': 'Português',
+  'ru': 'Русский',
+  'de': 'Deutsch',
+  'ja': '日本語',
+  'vi': 'Tiếng Việt',
+  'tr': 'Türkçe',
+  'id': 'Indonesia',
+};
+
 /// Lit un enum par son nom sans jamais lever d'exception.
 T _enumByName<T extends Enum>(List<T> values, dynamic name, T fallback) {
   if (name is String) {
@@ -40,12 +58,20 @@ class SettingsState {
   final ColorBlindMode colorBlindMode;
   final bool highContrast;
 
+  /// Vrai quand l'utilisateur a explicitement choisi sa langue.
+  final bool languageChosen;
+
+  /// Teinte appliquée au personnage (0 = couleurs d'origine).
+  final double characterHue;
+
   SettingsState({
     this.themeMode = ThemeMode.dark,
     Locale? locale,
     this.textScale = 1.0,
     this.colorBlindMode = ColorBlindMode.none,
     this.highContrast = false,
+    this.languageChosen = false,
+    this.characterHue = 0,
   }) : locale = locale ?? _detectSystemLocale();
 
   SettingsState copyWith({
@@ -54,6 +80,8 @@ class SettingsState {
     double? textScale,
     ColorBlindMode? colorBlindMode,
     bool? highContrast,
+    bool? languageChosen,
+    double? characterHue,
   }) {
     return SettingsState(
       themeMode: themeMode ?? this.themeMode,
@@ -61,6 +89,8 @@ class SettingsState {
       textScale: textScale ?? this.textScale,
       colorBlindMode: colorBlindMode ?? this.colorBlindMode,
       highContrast: highContrast ?? this.highContrast,
+      languageChosen: languageChosen ?? this.languageChosen,
+      characterHue: (characterHue ?? this.characterHue).clamp(0, 360),
     );
   }
 
@@ -101,6 +131,8 @@ class SettingsState {
     'textScale': textScale,
     'colorBlindMode': colorBlindMode.name,
     'highContrast': highContrast,
+    'languageChosen': languageChosen,
+    'characterHue': characterHue,
   };
 
   factory SettingsState.fromJson(Map<String, dynamic> json) {
@@ -111,6 +143,7 @@ class SettingsState {
             supportedLanguageCodes.contains(rawLanguage)
         ? rawLanguage
         : _detectSystemLocale().languageCode;
+    final rawHue = json['characterHue'];
     return SettingsState(
       themeMode: _enumByName(
         ThemeMode.values, json['themeMode'], ThemeMode.dark),
@@ -119,6 +152,11 @@ class SettingsState {
       colorBlindMode: _enumByName(
         ColorBlindMode.values, json['colorBlindMode'], ColorBlindMode.none),
       highContrast: json['highContrast'] == true,
+      // Une sauvegarde qui contient déjà une langue vaut choix fait : les
+      // utilisateurs existants ne revoient pas l'écran de premier lancement.
+      languageChosen: json['languageChosen'] == true ||
+          json.containsKey('languageCode'),
+      characterHue: rawHue is num ? rawHue.toDouble().clamp(0, 360) : 0,
     );
   }
 }
@@ -139,7 +177,18 @@ class SettingsNotifier extends Notifier<SettingsState> {
   }
 
   void setLocale(Locale locale) {
-    state = state.copyWith(locale: locale);
+    state = state.copyWith(locale: locale, languageChosen: true);
+    _save();
+  }
+
+  /// Choix explicite de la langue au premier lancement.
+  void chooseLanguage(Locale locale) {
+    state = state.copyWith(locale: locale, languageChosen: true);
+    _save();
+  }
+
+  void setCharacterHue(double hue) {
+    state = state.copyWith(characterHue: hue.clamp(0, 360));
     _save();
   }
 
