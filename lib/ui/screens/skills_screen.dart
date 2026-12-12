@@ -33,7 +33,7 @@ class SkillsScreen extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.add),
-            onPressed: () => _showAddCategoryDialog(context, ref),
+            onPressed: () => _showAddCategoryDialog(context, ref, t),
           ),
         ],
       ),
@@ -72,9 +72,15 @@ class SkillsScreen extends ConsumerWidget {
                             t.translateCategory(skill.category.label).toUpperCase(),
                             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                           ),
-                          Text('${t.level} ${skill.level}', style: const TextStyle(color: Colors.grey)),
+                          Text('${t.level} ${skill.level}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                         ],
                       ),
+                    ),
+                    IconButton(
+                      tooltip: t.delete,
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _confirmDeleteCategory(
+                          context, ref, skill.category.id, t),
                     ),
                   ],
                 ),
@@ -85,7 +91,7 @@ class SkillsScreen extends ConsumerWidget {
                   label: '',
                 ),
                 const SizedBox(height: 24),
-                Text(t.recentProgression, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
+                Text(t.recentProgression, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 12),
                 SizedBox(
                   height: 60,
@@ -118,8 +124,32 @@ class SkillsScreen extends ConsumerWidget {
     );
   }
 
-  void _showAddCategoryDialog(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translationsProvider);
+  void _confirmDeleteCategory(
+      BuildContext context, WidgetRef ref, String categoryId, Translations t) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t.delete),
+        content: Text(t.deleteCategoryWarning),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(t.cancel),
+          ),
+          TextButton(
+            onPressed: () {
+              ref.read(gameProvider.notifier).deleteCategory(categoryId);
+              Navigator.pop(dialogContext);
+            },
+            child: Text(t.delete, style: const TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAddCategoryDialog(
+      BuildContext context, WidgetRef ref, Translations t) {
     String label = '';
     String selectedIcon = 'star';
     final List<String> availableIcons = ['star', 'fitness_center', 'menu_book', 'timer', 'groups', 'palette', 'bolt', 'work', 'school'];

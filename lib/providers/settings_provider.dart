@@ -10,11 +10,24 @@ enum ColorBlindMode {
   tritanopia,
 }
 
+const List<String> supportedLanguageCodes = [
+  'fr', 'en', 'es', 'zh', 'hi', 'ar', 'pt', 'ru', 'de', 'ja', 'vi', 'tr', 'id',
+];
+
+/// Lit un enum par son nom sans jamais lever d'exception.
+T _enumByName<T extends Enum>(List<T> values, dynamic name, T fallback) {
+  if (name is String) {
+    for (final value in values) {
+      if (value.name == name) return value;
+    }
+  }
+  return fallback;
+}
+
 /// Returns the system locale if supported (fr/en/es), otherwise English.
 Locale _detectSystemLocale() {
   final system = ui.PlatformDispatcher.instance.locale;
-  const supported = ['fr', 'en', 'es', 'zh', 'hi', 'ar', 'pt', 'ru', 'de', 'ja', 'vi', 'tr', 'id'];
-  if (supported.contains(system.languageCode)) {
+  if (supportedLanguageCodes.contains(system.languageCode)) {
     return Locale(system.languageCode);
   }
   return const Locale('en');
@@ -91,12 +104,21 @@ class SettingsState {
   };
 
   factory SettingsState.fromJson(Map<String, dynamic> json) {
+    final rawScale = json['textScale'];
+    final textScale = rawScale is num ? rawScale.toDouble() : 1.0;
+    final rawLanguage = json['languageCode'];
+    final language = rawLanguage is String &&
+            supportedLanguageCodes.contains(rawLanguage)
+        ? rawLanguage
+        : _detectSystemLocale().languageCode;
     return SettingsState(
-      themeMode: ThemeMode.values.byName(json['themeMode'] ?? 'dark'),
-      locale: Locale(json['languageCode'] ?? _detectSystemLocale().languageCode),
-      textScale: (json['textScale'] ?? 1.0).toDouble(),
-      colorBlindMode: ColorBlindMode.values.byName(json['colorBlindMode'] ?? 'none'),
-      highContrast: json['highContrast'] ?? false,
+      themeMode: _enumByName(
+        ThemeMode.values, json['themeMode'], ThemeMode.dark),
+      locale: Locale(language),
+      textScale: textScale.clamp(0.8, 1.5),
+      colorBlindMode: _enumByName(
+        ColorBlindMode.values, json['colorBlindMode'], ColorBlindMode.none),
+      highContrast: json['highContrast'] == true,
     );
   }
 }

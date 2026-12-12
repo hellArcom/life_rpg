@@ -13,6 +13,7 @@ import '../services/widget_service.dart';
 import '../core/offline_manager.dart';
 import '../core/data_migration.dart';
 import '../core/utils.dart';
+import '../core/progression.dart';
 import '../core/translations.dart';
 
 Object _unset = Object();
@@ -89,6 +90,12 @@ class GameState {
   final List<ShopItem> shopItems;
   final List<LootBox> lootBoxes;
   final int lootBoxProgress;
+  /// Quêtes terminées depuis le début de la semaine (coffre hebdomadaire).
+  final int weeklyChestProgress;
+  /// Lundi 00:00 de la semaine du coffre en cours.
+  final DateTime? weeklyChestWeekStart;
+  /// Coffre hebdomadaire déjà ouvert cette semaine.
+  final bool weeklyChestClaimed;
   final List<int> weeklyXpLog;
   final DateTime? lastWeeklyLogWeekStart;
   final DateTime? lastPenaltyDate;
@@ -119,6 +126,9 @@ class GameState {
     this.shopItems = const [],
     this.lootBoxes = const [],
     this.lootBoxProgress = 0,
+    this.weeklyChestProgress = 0,
+    this.weeklyChestWeekStart,
+    this.weeklyChestClaimed = false,
     this.weeklyXpLog = const [],
     this.lastWeeklyLogWeekStart,
     this.lastPenaltyDate,
@@ -153,6 +163,9 @@ GameState copyWith({
     List<ShopItem>? shopItems,
     List<LootBox>? lootBoxes,
     int? lootBoxProgress,
+    int? weeklyChestProgress,
+    DateTime? weeklyChestWeekStart,
+    bool? weeklyChestClaimed,
     List<int>? weeklyXpLog,
     DateTime? lastWeeklyLogWeekStart,
     DateTime? lastPenaltyDate,
@@ -184,6 +197,9 @@ GameState copyWith({
       shopItems: shopItems ?? this.shopItems,
       lootBoxes: lootBoxes ?? this.lootBoxes,
       lootBoxProgress: lootBoxProgress ?? this.lootBoxProgress,
+      weeklyChestProgress: weeklyChestProgress ?? this.weeklyChestProgress,
+      weeklyChestWeekStart: weeklyChestWeekStart ?? this.weeklyChestWeekStart,
+      weeklyChestClaimed: weeklyChestClaimed ?? this.weeklyChestClaimed,
       weeklyXpLog: weeklyXpLog ?? this.weeklyXpLog,
       lastWeeklyLogWeekStart: lastWeeklyLogWeekStart ?? this.lastWeeklyLogWeekStart,
       lastPenaltyDate: lastPenaltyDate ?? this.lastPenaltyDate,
@@ -207,6 +223,9 @@ GameState copyWith({
     'shopItems': shopItems.map((s) => s.toJson()).toList(),
     'lootBoxes': lootBoxes.map((l) => l.toJson()).toList(),
     'lootBoxProgress': lootBoxProgress,
+    'weeklyChestProgress': weeklyChestProgress,
+    'weeklyChestWeekStart': weeklyChestWeekStart?.toIso8601String(),
+    'weeklyChestClaimed': weeklyChestClaimed,
     'weeklyXpLog': weeklyXpLog,
     'lastWeeklyLogWeekStart': lastWeeklyLogWeekStart?.toIso8601String(),
     'lastPenaltyDate': lastPenaltyDate?.toIso8601String(),
@@ -288,6 +307,9 @@ GameState copyWith({
       shopItems: _safeList<ShopItem>(json['shopItems'], (s) => ShopItem.fromJson(s as Map<String, dynamic>)),
       lootBoxes: _safeList<LootBox>(json['lootBoxes'], (l) => LootBox.fromJson(l as Map<String, dynamic>)),
       lootBoxProgress: max(0, safeInt(json['lootBoxProgress'], 0)),
+      weeklyChestProgress: max(0, safeInt(json['weeklyChestProgress'], 0)),
+      weeklyChestWeekStart: _safeDate(json['weeklyChestWeekStart']),
+      weeklyChestClaimed: json['weeklyChestClaimed'] == true,
       weeklyXpLog: _parseWeeklyXpLog(json['weeklyXpLog']),
       lastWeeklyLogWeekStart: _safeDate(json['lastWeeklyLogWeekStart']),
       lastPenaltyDate: _safeDate(json['lastPenaltyDate']),
@@ -353,12 +375,14 @@ Map<String, dynamic> normalizeImportedGameData(String jsonString) {
     'lastCheckIn', 'badgeIds', 'badges', 'coins', 'soundVolume', 'soundEnabled',
     'hapticLevel', 'streakFreezeDaysLeft', 'streakFreezeActive', 'dailyRewardDay',
     'lastDailyRewardDate', 'characterParts', 'unlockedCharacterParts',
-    'xpMultiplier', 'claimedStreakMilestones', 'referralCode', 'referredBy',
-    'referralSubmitted',
+    'xpMultiplier', 'xpBoostUntil', 'comboDays', 'lastComboDate',
+    'claimedStreakMilestones', 'referralCode',
+    'referredBy', 'referralSubmitted',
   };
   const knownDataKeys = {
     'user', 'skills', 'quests', 'rewards', 'categories', 'bets',
     'availableBadges', 'shopItems', 'lootBoxes', 'lootBoxProgress',
+    'weeklyChestProgress', 'weeklyChestWeekStart', 'weeklyChestClaimed',
     'weeklyXpLog', 'lastWeeklyLogWeekStart', 'lastPenaltyDate',
     'eveningLog', 'currentGuild', 'availableGuilds', 'myGuilds',
     'guildLeaderboard', 'guildMembers', 'guildInvitations', 'guildQuests',
@@ -384,6 +408,7 @@ Map<String, dynamic> normalizeImportedGameData(String jsonString) {
     data['user'] = _normalizeImportedNumericFields(user, {
       'globalXp', 'level', 'streak', 'coins', 'hapticLevel',
       'streakFreezeDaysLeft', 'dailyRewardDay', 'xpMultiplier', 'soundVolume',
+      'comboDays',
     });
     final importedUser = data['user'] as Map<String, dynamic>;
     for (final key in {'badgeIds', 'badges', 'unlockedCharacterParts', 'claimedStreakMilestones'}) {
@@ -427,6 +452,10 @@ Map<String, dynamic> normalizeImportedGameData(String jsonString) {
     {'lootBoxProgress': data['lootBoxProgress'] ?? 0},
     {'lootBoxProgress'},
   )['lootBoxProgress'];
+  data['weeklyChestProgress'] = _normalizeImportedNumericFields(
+    {'weeklyChestProgress': data['weeklyChestProgress'] ?? 0},
+    {'weeklyChestProgress'},
+  )['weeklyChestProgress'];
   const listKeys = {
     'skills', 'quests', 'rewards', 'categories', 'bets', 'availableBadges',
     'shopItems', 'lootBoxes', 'eveningLog', 'availableGuilds', 'myGuilds',
@@ -602,11 +631,41 @@ class GameNotifier extends Notifier<GameState> {
           loaded = loaded.copyWith(skills: fixedSkills);
           OfflineManager.saveData('game_data', loaded.toJson());
         }
+        // Nettoie un boost XP ×2 arrivé à expiration.
+        final boostUntil = loaded.user.xpBoostUntil;
+        if (boostUntil != null && DateTime.now().isAfter(boostUntil)) {
+          loaded = loaded.copyWith(
+            user: loaded.user.copyWith(
+              xpMultiplier: 1.0,
+              xpBoostUntil: DateTime.fromMillisecondsSinceEpoch(0),
+            ),
+          );
+          OfflineManager.saveData('game_data', loaded.toJson());
+        }
+        final refreshedChest = _refreshWeeklyChest(loaded);
+        if (!identical(refreshedChest, loaded)) {
+          loaded = refreshedChest;
+          OfflineManager.saveData('game_data', loaded.toJson());
+        }
         Future.microtask(() { try { checkBadges(); } catch (_) {} });
         return loaded;
       }
     } catch (e, stacktrace) {
       debugPrint("Erreur critique lors du chargement des données: $e\n$stacktrace");
+      // Sauvegarde illisible : on tente la copie de secours avant de repartir
+      // sur un état vide, pour ne pas effacer la progression en silence.
+      try {
+        final backup = OfflineManager.getData('game_data_backup');
+        if (backup is Map<String, dynamic>) {
+          final restored = GameState.fromJson(migrateData(backup));
+          debugPrint('Sauvegarde principale illisible : restauration du backup.');
+          OfflineManager.saveData('game_data', restored.toJson());
+          Future.microtask(() { try { checkBadges(); } catch (_) {} });
+          return restored;
+        }
+      } catch (backupError) {
+        debugPrint("Restauration du backup impossible: $backupError");
+      }
     }
     return _buildDefaultState();
   }
@@ -673,6 +732,7 @@ class GameNotifier extends Notifier<GameState> {
 
   Timer? _saveTimer;
   int _saveCounter = 0;
+  String? _lastWidgetFingerprint;
   Timer? _statsPushTimer;
   String? _lastPushedStats;
   DateTime? _lastStatsPushAt;
@@ -687,24 +747,6 @@ class GameNotifier extends Notifier<GameState> {
         OfflineManager.saveData('game_data', state.toJson());
 
         final user = state.user;
-        WidgetService.updateWidget(
-          level: user.level,
-          streak: user.streak,
-          coins: user.coins,
-        );
-
-        final xpForCurrent = xpForLevel(user.level);
-        final xpForNext = xpForLevel(user.level + 1);
-        WidgetService.updateProgressWidget(
-          level: user.level,
-          xp: user.globalXp,
-          xpForCurrent: xpForCurrent,
-          xpForNext: xpForNext,
-          streak: user.streak,
-          coins: user.coins,
-          title: user.currentTitle,
-        );
-
         final now = DateTime.now();
         final todayQuests = state.quests.where((q) {
           if (q.frequency == QuestFrequency.daily) return true;
@@ -717,13 +759,36 @@ class GameNotifier extends Notifier<GameState> {
           return false;
         }).toList();
         final dailyQuests = todayQuests.where((q) => q.frequency == QuestFrequency.daily).take(5).toList();
-        WidgetService.updateDailyQuestsWidget(dailyQuests);
-        WidgetService.updateCalendarWidget(
-          year: now.year,
-          month: now.month,
-          todayDay: now.day,
-          quests: todayQuests,
-        );
+
+        // Les widgets natifs coûtent 4 appels de plateforme : on ne les met à
+        // jour que si quelque chose d'affiché a réellement changé.
+        final widgetFingerprint = '${user.level}|${user.globalXp}|${user.streak}|'
+            '${user.coins}|${user.currentTitle}|${todayQuests.length}|'
+            '${dailyQuests.map((q) => '${q.title}:${q.status.name}').join(',')}';
+        if (widgetFingerprint != _lastWidgetFingerprint) {
+          _lastWidgetFingerprint = widgetFingerprint;
+          WidgetService.updateWidget(
+            level: user.level,
+            streak: user.streak,
+            coins: user.coins,
+          );
+          WidgetService.updateProgressWidget(
+            level: user.level,
+            xp: user.globalXp,
+            xpForCurrent: xpForLevel(user.level),
+            xpForNext: xpForLevel(user.level + 1),
+            streak: user.streak,
+            coins: user.coins,
+            title: user.currentTitle,
+          );
+          WidgetService.updateDailyQuestsWidget(dailyQuests);
+          WidgetService.updateCalendarWidget(
+            year: now.year,
+            month: now.month,
+            todayDay: now.day,
+            quests: todayQuests,
+          );
+        }
 
         // Les classements lisent les stats serveur : on les pousse dès qu'elles
         // changent (et pas seulement au prochain lancement de l'app).
@@ -820,6 +885,16 @@ class GameNotifier extends Notifier<GameState> {
 
   int get coins => state.user.coins;
 
+  /// Quêtes terminées aujourd'hui (toutes fréquences confondues).
+  int get completedToday {
+    final now = DateTime.now();
+    return state.quests
+        .where((q) =>
+            q.status == QuestStatus.completed &&
+            isSameDay(q.lastCompletedDate, now))
+        .length;
+  }
+
   void addCoins(int amount, {bool save = true}) {
     state = state.copyWith(user: state.user.copyWith(coins: max(0, state.user.coins + amount)));
     if (save) _saveAllToHive();
@@ -872,6 +947,13 @@ class GameNotifier extends Notifier<GameState> {
       if (cat != null) currentParts[cat] = item.value!;
       state = state.copyWith(user: state.user.copyWith(unlockedCharacterParts: parts, characterParts: currentParts));
       NotificationService.showFeedback("Pièce débloquée !", "Vous avez débloqué : ${item.name} (équipé automatiquement)");
+    } else if (item.type == 'boost') {
+      final until = DateTime.now().add(const Duration(hours: 24));
+      state = state.copyWith(user: state.user.copyWith(
+        xpMultiplier: max(state.user.xpMultiplier, 2.0),
+        xpBoostUntil: until,
+      ));
+      NotificationService.showFeedback("Boost activé !", "XP ×2 pendant 24 heures.");
     }
     
     _saveAllToHive();
@@ -921,42 +1003,59 @@ class GameNotifier extends Notifier<GameState> {
   void checkDailyPenalties() {
     final now = DateTime.now();
     if (state.lastPenaltyDate != null && isSameDay(state.lastPenaltyDate!, now)) return;
+    state = _refreshWeeklyChest(state);
 
+    int streakFreezeLeft = state.user.streakFreezeDaysLeft;
+    bool usedFreeze = false;
+
+    // Une quête quotidienne terminée la veille est simplement réinitialisée
+    // pour aujourd'hui : elle a bien été faite, donc aucune pénalité.
     final resetQuests = state.quests.map((q) {
-      if (q.frequency == QuestFrequency.daily &&
-          q.status == QuestStatus.completed &&
-          q.lastCompletedDate != null &&
-          !isSameDay(q.lastCompletedDate!, now)) {
-        return q.copyWith(status: QuestStatus.todo, lastCompletedDate: null);
+      if (q.frequency != QuestFrequency.daily) return q;
+      final last = q.lastCompletedDate;
+      if (last != null && isSameDay(last, now)) return q;
+      if (q.status == QuestStatus.completed) {
+        return q.copyWith(status: QuestStatus.todo);
       }
       return q;
     }).toList();
 
-    final dailyQuests = resetQuests.where((q) => q.frequency == QuestFrequency.daily).toList();
     int penalty = 0;
-    int streakFreezeLeft = state.user.streakFreezeDaysLeft;
-    bool usedFreeze = false;
+    for (final quest in state.quests.where((q) => q.frequency == QuestFrequency.daily)) {
+      // Une quête créée aujourd'hui n'a pas encore eu l'occasion d'être faite.
+      if (daysBetweenDates(quest.createdAt, now) < 1) continue;
+      final last = quest.lastCompletedDate;
+      // Faite aujourd'hui ou hier : rien à signaler.
+      if (last != null && daysBetweenDates(last, now) <= 1) continue;
+      if (streakFreezeLeft > 0) {
+        streakFreezeLeft--;
+        usedFreeze = true;
+      } else {
+        penalty += quest.xpRewardValue ~/ 2;
+      }
+    }
 
-    for (final quest in dailyQuests) {
-      if (quest.lastCompletedDate == null || !isSameDay(quest.lastCompletedDate!, now)) {
-        if (streakFreezeLeft > 0) {
-          streakFreezeLeft--;
-          usedFreeze = true;
-        } else {
-          penalty += quest.xpRewardValue ~/ 2;
-        }
+    // La série se casse après une journée entière sans récompense quotidienne.
+    bool streakBroken = false;
+    final lastReward = state.user.lastDailyRewardDate;
+    if (lastReward != null && daysBetweenDates(lastReward, now) >= 2) {
+      if (streakFreezeLeft > 0) {
+        streakFreezeLeft--;
+        usedFreeze = true;
+      } else {
+        streakBroken = true;
       }
     }
 
     final user = state.user;
+    // Un jour complet sans combo validé remet le compteur à zéro.
+    final comboExpired = isComboExpired(user.lastComboDate, now);
     int? newGlobalXp;
     int? newCoins;
-    double? newXpMultiplier;
 
     if (penalty > 0) {
       newGlobalXp = max(0, user.globalXp - penalty);
       newCoins = max(0, user.coins - (penalty ~/ 10));
-      newXpMultiplier = 1.0;
     }
 
     state = state.copyWith(
@@ -965,12 +1064,17 @@ class GameNotifier extends Notifier<GameState> {
         globalXp: newGlobalXp ?? user.globalXp,
         level: newGlobalXp != null ? _calculateLevel(newGlobalXp) : user.level,
         coins: newCoins ?? user.coins,
-        xpMultiplier: newXpMultiplier ?? user.xpMultiplier,
+        xpMultiplier: penalty > 0 ? 1.0 : user.xpMultiplier,
+        comboDays: comboExpired ? 0 : user.comboDays,
+        streak: streakBroken ? 0 : user.streak,
         streakFreezeDaysLeft: streakFreezeLeft,
       ),
       lastPenaltyDate: now,
     );
 
+    if (streakBroken) {
+      NotificationService.showFeedback("Série perdue", "Une journée sans activité a cassé votre série. Repartez de plus belle !");
+    }
     if (usedFreeze) {
       NotificationService.showFeedback("Gel de série utilisé !", "Votre série est protégée pour aujourd'hui.");
     }
@@ -991,6 +1095,75 @@ class GameNotifier extends Notifier<GameState> {
 
   // ====== COFFRES / LOOT BOXES ======
 
+  /// Quêtes à terminer dans la journée pour valider le combo.
+  static const int comboDailyTarget = 3;
+  /// Quêtes à terminer dans la semaine pour ouvrir le coffre hebdomadaire.
+  static const int weeklyChestTarget = 10;
+
+  /// Lundi 00:00 de la semaine en cours.
+  DateTime get _currentWeekStart => weekStartFor(DateTime.now());
+
+  /// Remet le coffre hebdomadaire à zéro si la semaine a changé.
+  GameState _refreshWeeklyChest(GameState s) {
+    if (shouldResetWeeklyChest(s.weeklyChestWeekStart, DateTime.now())) {
+      return s.copyWith(
+        weeklyChestProgress: 0,
+        weeklyChestWeekStart: weekStartFor(DateTime.now()),
+        weeklyChestClaimed: false,
+      );
+    }
+    return s;
+  }
+
+  /// Valide le combo du jour dès la 3e quête terminée.
+  void _updateDailyCombo(List<Quest> quests) {
+    final now = DateTime.now();
+    final completed = quests
+        .where((q) =>
+            q.status == QuestStatus.completed &&
+            isSameDay(q.lastCompletedDate, now))
+        .length;
+    final result = resolveDailyCombo(
+      completedToday: completed,
+      comboDays: state.user.comboDays,
+      lastComboDate: state.user.lastComboDate,
+      dailyTarget: comboDailyTarget,
+      now: now,
+    );
+    if (result == null) return;
+    state = state.copyWith(
+      user: state.user.copyWith(
+        comboDays: result.comboDays,
+        lastComboDate: now,
+        coins: state.user.coins + result.coinReward,
+      ),
+    );
+    NotificationService.showFeedback(
+      'Combo quotidien !',
+      '${result.comboDays} jour(s) de suite : +${result.coinReward} pièces. Continuez demain !',
+    );
+  }
+
+  /// Ouvre le coffre hebdomadaire si assez de quêtes ont été terminées.
+  String? openWeeklyChest() {
+    state = _refreshWeeklyChest(state);
+    if (state.weeklyChestClaimed ||
+        state.weeklyChestProgress < weeklyChestTarget) {
+      return null;
+    }
+    const coinReward = 100;
+    state = state.copyWith(
+      user: state.user.copyWith(
+        coins: state.user.coins + coinReward,
+        streakFreezeDaysLeft: state.user.streakFreezeDaysLeft + 1,
+      ),
+      weeklyChestClaimed: true,
+    );
+    _saveAllToHive();
+    final t = ref.read(translationsProvider);
+    return '+$coinReward ${t.coinsLabel.toLowerCase()} · +1 ${t.streakFreezeLabel}';
+  }
+
   void addLootBoxProgress({bool save = true}) {
     state = state.copyWith(lootBoxProgress: state.lootBoxProgress + 1);
     if (save) _saveAllToHive();
@@ -1001,12 +1174,21 @@ class GameNotifier extends Notifier<GameState> {
     if (save) _saveAllToHive();
   }
 
-  String? openLootBox() {
+  String? openLootBox({String? boxId}) {
     if (state.lootBoxes.isEmpty) return null;
-    final eligible = state.lootBoxes.where((b) => state.lootBoxProgress >= b.questsRequired).toList();
+    final eligible =
+        state.lootBoxes.where((b) => state.lootBoxProgress >= b.questsRequired).toList();
     if (eligible.isEmpty) return null;
 
-    final box = eligible.first;
+    LootBox? box;
+    if (boxId != null) {
+      box = eligible.where((b) => b.id == boxId).firstOrNull;
+    } else {
+      // Par défaut, ouvre le meilleur coffre accessible.
+      eligible.sort((a, b) => b.questsRequired.compareTo(a.questsRequired));
+      box = eligible.first;
+    }
+    if (box == null) return null;
     final coinReward = 20 + Random().nextInt(80);
 
     bool gotBadge = false;
@@ -1111,6 +1293,15 @@ class GameNotifier extends Notifier<GameState> {
     }
   }
 
+  /// Multiplicateur XP réellement appliqué (le boost ×2 expire après 24 h).
+  double get _activeXpMultiplier {
+    final until = state.user.xpBoostUntil;
+    if (until != null && DateTime.now().isBefore(until)) {
+      return max(state.user.xpMultiplier, 2.0);
+    }
+    return state.user.xpMultiplier;
+  }
+
   // ====== PALIERS DE STREAK ======
 
   void _checkStreakMilestones() {
@@ -1191,7 +1382,7 @@ class GameNotifier extends Notifier<GameState> {
 
   void addFocusXp(int minutes) {
     final bonus = levelBonusFactor(state.user.level);
-    final xpGain = (minutes * 5 * bonus * state.user.xpMultiplier).round();
+    final xpGain = (minutes * 5 * bonus * _activeXpMultiplier).round();
     final newGlobalXp = state.user.globalXp + xpGain;
     
     final currentBadgeIds = List<String>.from(state.user.badgeIds);
@@ -1543,14 +1734,48 @@ class GameNotifier extends Notifier<GameState> {
 
   Future<void> _syncAccountData(String mode, {String? password}) async {
     try {
-      final localData = {
+      final hasPassword = password != null && password.isNotEmpty;
+      final isFreshInstall = state.quests.isEmpty &&
+          state.user.globalXp == 0 &&
+          state.skills.every((s) => s.xp == 0);
+
+      // Nouvel appareil : le serveur conserve le blob chiffré complet. On le
+      // récupère avant de pousser pour ne pas écraser une sauvegarde existante.
+      if (hasPassword && isFreshInstall) {
+        final pull = await ServerService.syncData(
+          const <String, dynamic>{},
+          mode: 'pull',
+          password: password,
+        );
+        if (pull != null && pull['encrypted'] == true) {
+          final remote = await ServerService.decryptSyncResponse(pull, password);
+          if (remote != null &&
+              remote['quests'] is List &&
+              (remote['quests'] as List).isNotEmpty) {
+            final linked = state.isAccountLinked;
+            state = GameState.fromJson(remote).copyWith(isAccountLinked: linked);
+            _saveAllToHive(force: true);
+            await NotificationService.showFeedback(
+              'Sync', 'Sauvegarde restaurée depuis le serveur.');
+            return;
+          }
+        }
+      }
+
+      final publicStats = <String, dynamic>{
         'level': state.user.level,
         'globalXp': state.user.globalXp,
         'coins': state.user.coins,
         'streak': state.user.streak,
         'badgeIds': state.user.badgeIds,
-        'total_quests_completed': state.quests.where((q) => q.status == QuestStatus.completed).length,
+        'total_quests_completed':
+            state.quests.where((q) => q.status == QuestStatus.completed).length,
       };
+      // Chiffré : le blob contient tout l'état (quêtes, compétences, journal…).
+      // Non chiffré : on n'envoie que les statistiques publiques (vie privée).
+      final localData = hasPassword
+          ? <String, dynamic>{...state.toJson(), ...publicStats}
+          : publicStats;
       final res = await ServerService.syncData(localData, mode: mode, password: password);
       if (res == null) {
         await NotificationService.showFeedback('Sync', 'Échec sync : serveur inaccessible');
@@ -1720,9 +1945,10 @@ class GameNotifier extends Notifier<GameState> {
     updatedQuests[questIndex] = updatedQuest;
 
     final bonus = levelBonusFactor(state.user.level);
+    final multiplier = _activeXpMultiplier;
     final xpAdjustment = isNowCompleted
-        ? (quest.xpRewardValue * state.user.xpMultiplier * bonus).round()
-        : -(quest.xpRewardValue * state.user.xpMultiplier * bonus).round();
+        ? (quest.xpRewardValue * multiplier * bonus).round()
+        : -(quest.xpRewardValue * multiplier * bonus).round();
     final newGlobalXp = max(0, state.user.globalXp + xpAdjustment);
 
     final updatedSkills = List<Skill>.from(state.skills);
@@ -1743,6 +1969,13 @@ class GameNotifier extends Notifier<GameState> {
       }
       addCoins(quest.xpRewardValue ~/ 10 + 1, save: false);
       addLootBoxProgress(save: false);
+      state = _refreshWeeklyChest(state);
+      if (!state.weeklyChestClaimed) {
+        state = state.copyWith(
+          weeklyChestProgress:
+              min(weeklyChestTarget, state.weeklyChestProgress + 1),
+        );
+      }
       state = state.copyWith(celebrationPending: true);
       NotificationService.showFeedback("Bravo !", "Vous avez terminé : ${quest.title}. +$xpAdjustment XP !");
       // Cancel scheduled reminder for this quest
@@ -1751,6 +1984,15 @@ class GameNotifier extends Notifier<GameState> {
       final coinsReward = quest.xpRewardValue ~/ 10 + 1;
       addCoins(-coinsReward, save: false);
       removeLootBoxProgress(save: false);
+      final lastDone = quest.lastCompletedDate;
+      state = _refreshWeeklyChest(state);
+      if (!state.weeklyChestClaimed &&
+          lastDone != null &&
+          !lastDone.isBefore(_currentWeekStart)) {
+        state = state.copyWith(
+          weeklyChestProgress: max(0, state.weeklyChestProgress - 1),
+        );
+      }
     }
 
     state = state.copyWith(
@@ -1759,6 +2001,7 @@ class GameNotifier extends Notifier<GameState> {
       skills: updatedSkills,
     );
     if (xpAdjustment > 0) _addWeeklyXp(xpAdjustment);
+    if (isNowCompleted) _updateDailyCombo(updatedQuests);
     checkBets();
     checkBadges();
     _checkCharacterPartUnlocks();
@@ -2490,20 +2733,39 @@ enum ServerStatus {
   disconnected,
 }
 
-class ServerStatusNotifier extends Notifier<ServerStatus> {
+  class ServerStatusNotifier extends Notifier<ServerStatus> with WidgetsBindingObserver {
   Timer? _timer;
+  bool _paused = false;
 
   @override
   ServerStatus build() {
+    WidgetsBinding.instance.addObserver(this);
+    ref.onDispose(() {
+      WidgetsBinding.instance.removeObserver(this);
+      _timer?.cancel();
+    });
     _startPeriodicCheck();
     // Initial check
     _checkServer();
     return ServerStatus.unknown;
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _paused = state != AppLifecycleState.resumed;
+    if (_paused) {
+      _timer?.cancel();
+    } else {
+      _startPeriodicCheck();
+      _checkServer();
+    }
+  }
+
   void _startPeriodicCheck() {
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _checkServer());
+    if (_paused) return;
+    // 60 s suffisent pour un indicateur de statut et économisent la batterie.
+    _timer = Timer.periodic(const Duration(seconds: 60), (_) => _checkServer());
   }
 
   Future<void> _checkServer() async {

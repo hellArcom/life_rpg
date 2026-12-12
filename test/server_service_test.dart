@@ -16,7 +16,6 @@ import 'package:life_rpg_dev/services/server_service.dart';
 // (Life_RPG_serveur) plus live curl smoke tests.
 
 void main() {
-  late Box box;
   late Map<Uri, http.BaseRequest> captured;
   late List<http.BaseRequest> requests;
   late Future<http.Response> Function(http.BaseRequest) handler;
@@ -32,7 +31,7 @@ void main() {
     // Init Hive manually (initFlutter needs path_provider, unavailable in tests)
     final dir = await Directory.systemTemp.createTemp('hive_test');
     Hive.init(dir.path);
-    box = await Hive.openBox('game_data');
+    await Hive.openBox('game_data');
   });
 
   setUp(() {
