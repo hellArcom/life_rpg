@@ -14,6 +14,7 @@ import 'referral_screen.dart';
 import 'account_link_screen.dart';
 import 'leaderboard_screen.dart';
 import 'gdpr_screen.dart';
+import 'ai_screen.dart';
 
 
 import 'dart:io' as io;
@@ -156,6 +157,16 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
                 await launchUrl(uri, mode: LaunchMode.externalApplication);
               }
             },
+          ),
+          const SizedBox(height: 16),
+          _buildFeatureCard(
+            context,
+            '${t.aiAssistant} · ${t.aiBeta}',
+            t.aiAssistantDesc,
+            Icons.auto_awesome,
+            Colors.teal,
+            () => Navigator.push(context,
+                MaterialPageRoute(builder: (context) => const AiScreen())),
           ),
           const SizedBox(height: 16),
           _buildFeatureCard(
