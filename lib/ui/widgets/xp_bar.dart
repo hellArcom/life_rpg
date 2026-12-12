@@ -23,6 +23,8 @@ class XPBar extends ConsumerWidget {
     final xpInRange = currentXp - xpForCurrentLevel;
     final totalInRange = xpForNextLevel - xpForCurrentLevel;
     final progress = (xpInRange / totalInRange).clamp(0.0, 1.0);
+    // XP manquant pour le niveau suivant.
+    final remaining = (xpForNextLevel - currentXp).clamp(0, xpForNextLevel);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -43,6 +45,14 @@ class XPBar extends ConsumerWidget {
             minHeight: 12,
             backgroundColor: Colors.white10,
             valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          t.xpLeft(remaining),
+          style: TextStyle(
+            fontSize: 11,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
       ],

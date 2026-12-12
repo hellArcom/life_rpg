@@ -66,6 +66,24 @@ void main() {
       }
     });
 
+    test('les textes du résumé et de l\'export existent partout', () {
+      const keys = ['weekActiveDays', 'xpLeftLabel', 'savedToDocuments'];
+      for (final lang in Translations.allLanguages.keys) {
+        final data = Translations.allLanguages[lang]!;
+        final missing = [
+          for (final k in keys)
+            if ((data[k] ?? '').trim().isEmpty) k,
+        ];
+        expect(missing, isEmpty, reason: 'missing in $lang: $missing');
+      }
+    });
+
+    test('le texte de l\'export remplit le nom du fichier', () {
+      final t = Translations(Translations.fr);
+      expect(t.savedFile('a.json'), contains('a.json'));
+      expect(t.xpLeft(120), contains('120'));
+    });
+
     test('fr and en are not identical (real translations)', () {
       var differ = 0;
       for (final k in fr.keys) {
