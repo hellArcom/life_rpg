@@ -54,6 +54,7 @@ class LifeRPGApp extends ConsumerWidget {
 
     return MaterialApp(
       title: 'Life RPG',
+      scaffoldMessengerKey: NotificationService.messengerKey,
       theme: lightTheme,
       darkTheme: darkTheme,
       themeMode: settings.themeMode,
