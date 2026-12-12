@@ -46,3 +46,11 @@ DateTime weekStartFor(DateTime date) =>
 /// Le coffre hebdomadaire doit être réinitialisé quand la semaine a changé.
 bool shouldResetWeeklyChest(DateTime? weekStart, DateTime now) =>
     weekStart == null || !isSameDay(weekStart, weekStartFor(now));
+
+/// Temps restant au format mm:ss (jamais négatif).
+String formatTimerRemaining(Duration remaining) {
+  final seconds = remaining.inSeconds < 0 ? 0 : remaining.inSeconds;
+  final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
+  final secs = (seconds % 60).toString().padLeft(2, '0');
+  return '$minutes:$secs';
+}

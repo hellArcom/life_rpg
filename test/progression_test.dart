@@ -110,6 +110,15 @@ void main() {
     });
   });
 
+  group('Minuteur de quête', () {
+    test('affiche le temps restant en mm:ss', () {
+      expect(formatTimerRemaining(const Duration(minutes: 5, seconds: 7)), '05:07');
+      expect(formatTimerRemaining(Duration.zero), '00:00');
+      expect(formatTimerRemaining(const Duration(seconds: -3)), '00:00');
+      expect(formatTimerRemaining(const Duration(hours: 1, seconds: 2)), '60:02');
+    });
+  });
+
   group('Persistance de la progression', () {
     test('UserProfile conserve comboDays et lastComboDate', () {
       final user = UserProfile(

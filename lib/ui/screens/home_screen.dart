@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/game_models.dart';
 import '../../providers/game_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../core/translations.dart';
 import '../../core/utils.dart';
 import '../widgets/xp_bar.dart';
@@ -24,6 +25,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(translationsProvider);
+    final settings = ref.watch(settingsProvider);
     final user = ref.watch(gameProvider.select((s) => s.user));
     final celebrationPending = ref.watch(gameProvider.select((s) => s.celebrationPending));
     final allBadges = ref.watch(gameProvider.select((s) => s.availableBadges));
@@ -115,7 +117,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                 ),
-                CharacterPreview(parts: user.characterParts, size: 100),
+                CharacterPreview(
+                  parts: user.characterParts,
+                  size: 100,
+                  hue: settings.characterHue,
+                  mood: user.comboDays > 0
+                      ? CharacterMood.happy
+                      : CharacterMood.neutral,
+                ),
                 Positioned(
                   bottom: 0,
                   right: 0,
