@@ -608,14 +608,27 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
     }
   }
 
+  int _lastChatMessageCount = -1;
+
   Widget _buildChatList(List<ChatMessage> messages) {
     // With reverse:true, the newest message is at the bottom (offset 0).
-    // Scroll to bottom (newest) when messages change.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_chatScrollController.hasClients) {
-        _chatScrollController.jumpTo(_chatScrollController.position.minScrollExtent);
+    // On ne défile que lorsqu'un nouveau message arrive : sinon l'utilisateur
+    // ne peut jamais remonter lire l'historique.
+    if (messages.length != _lastChatMessageCount) {
+      final hasNewMessage = messages.length > _lastChatMessageCount;
+      _lastChatMessageCount = messages.length;
+      if (hasNewMessage) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_chatScrollController.hasClients) {
+            _chatScrollController.animateTo(
+              _chatScrollController.position.minScrollExtent,
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOut,
+            );
+          }
+        });
       }
-    });
+    }
     return ListView.builder(
       controller: _chatScrollController,
       padding: const EdgeInsets.all(16),
@@ -632,7 +645,10 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.05),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(msg.text),
@@ -871,7 +887,7 @@ class _CreateGuildInlineState extends ConsumerState<CreateGuildInline> {
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<GuildJoinType>(
-          value: _joinType,
+          initialValue: _joinType,
           decoration: InputDecoration(labelText: t.membershipType, border: OutlineInputBorder()),
           items: GuildJoinType.values.map((jt) => DropdownMenuItem(
                 value: jt,
