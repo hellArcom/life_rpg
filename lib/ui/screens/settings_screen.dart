@@ -136,38 +136,8 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  String _localeToString(Locale locale) {
-    switch (locale.languageCode) {
-      case 'fr':
-        return 'Français';
-      case 'en':
-        return 'English';
-      case 'es':
-        return 'Español';
-      case 'zh':
-        return '中文';
-      case 'hi':
-        return 'हिंदी';
-      case 'ar':
-        return 'العربية';
-      case 'pt':
-        return 'Português';
-      case 'ru':
-        return 'Русский';
-      case 'de':
-        return 'Deutsch';
-      case 'ja':
-        return '日本語';
-      case 'vi':
-        return 'Tiếng Việt';
-      case 'tr':
-        return 'Türkçe';
-      case 'id':
-        return 'Indonesia';
-      default:
-        return locale.languageCode;
-    }
-  }
+  String _localeToString(Locale locale) =>
+      kLanguageNames[locale.languageCode] ?? locale.languageCode;
 
   void _showThemeDialog(BuildContext context, SettingsNotifier notifier, ThemeMode currentMode, Translations t) {
     showDialog(
