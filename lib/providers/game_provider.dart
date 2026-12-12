@@ -10,6 +10,8 @@ import '../services/notification_service.dart';
 import '../services/server_service.dart';
 import '../services/chat_service.dart';
 import '../services/widget_service.dart';
+import '../services/auto_verify_service.dart';
+import '../core/auto_verify.dart';
 import '../core/offline_manager.dart';
 import '../core/data_migration.dart';
 import '../core/utils.dart';
@@ -607,6 +609,9 @@ class GameNotifier extends Notifier<GameState> {
   /// Minuteurs de quête optionnels, en mémoire pour la session en cours.
   final Map<String, Timer> _questTimers = {};
   final Map<String, DateTime> _questTimerEnds = {};
+  /// Sessions GPS en cours pour la vérification automatique.
+  final Map<String, DistanceSession> _distanceSessions = {};
+  DateTime? _lastAutoVerifyAt;
 
   @override
   GameState build() {
@@ -616,6 +621,10 @@ class GameNotifier extends Notifier<GameState> {
       }
       _questTimers.clear();
       _questTimerEnds.clear();
+      for (final session in _distanceSessions.values) {
+        session.cancel();
+      }
+      _distanceSessions.clear();
     });
     try {
       final savedData = OfflineManager.getData('game_data');
@@ -2080,6 +2089,116 @@ class GameNotifier extends Notifier<GameState> {
     _questTimers.remove(questId)?.cancel();
     _questTimerEnds.remove(questId);
     state = state.copyWith();
+  }
+
+  // ====== VALIDATION AUTOMATIQUE (facultative) ======
+
+  /// Quête du journal, ou `null`.
+  Quest? _questById(String questId) {
+    for (final quest in state.quests) {
+      if (quest.id == questId) return quest;
+    }
+    return null;
+  }
+
+  /// Vrai si une session GPS tourne (pour rafraîchir l'affichage).
+  bool get hasActiveDistanceSession => _distanceSessions.isNotEmpty;
+
+  /// Mètres parcourus depuis le début de la session GPS de [questId].
+  double distanceProgress(String questId) =>
+      _distanceSessions[questId]?.meters ?? 0;
+
+  bool hasDistanceSession(String questId) =>
+      _distanceSessions.containsKey(questId);
+
+  /// Contrôle une quête avec son capteur.
+  ///
+  /// L'autorisation n'est demandée qu'ici, quand l'utilisateur agit, jamais au
+  /// démarrage. Rien n'est bloquant : la validation manuelle reste possible.
+  Future<VerifyOutcome> verifyQuest(
+    String questId, {
+    bool requestPermission = true,
+  }) async {
+    final quest = _questById(questId);
+    if (quest == null || quest.verification == QuestVerification.none) {
+      return const VerifyOutcome(VerifyResult.unavailable);
+    }
+    if (quest.status == QuestStatus.completed) {
+      return VerifyOutcome(
+        VerifyResult.done,
+        current: quest.verifyTarget,
+        target: quest.verifyTarget,
+      );
+    }
+    if (quest.verification == QuestVerification.distance) {
+      return _startDistanceSession(quest, requestPermission: requestPermission);
+    }
+    final outcome = await AutoVerifyService.check(
+      quest,
+      requestPermission: requestPermission,
+    );
+    if (outcome.isDone) _completeVerifiedQuest(quest);
+    return outcome;
+  }
+
+  void _completeVerifiedQuest(Quest quest) {
+    final fresh = _questById(quest.id);
+    if (fresh == null || fresh.status == QuestStatus.completed) return;
+    toggleQuestStatus(fresh.id);
+    NotificationService.showFeedback(
+      'Quête validée',
+      '« ${fresh.title} » vérifiée automatiquement.',
+    );
+  }
+
+  Future<VerifyOutcome> _startDistanceSession(
+    Quest quest, {
+    required bool requestPermission,
+  }) async {
+    _distanceSessions.remove(quest.id)?.cancel();
+    final session = DistanceSession(
+      questId: quest.id,
+      targetMeters: quest.verifyTarget,
+      onUpdate: (_) => state = state.copyWith(),
+      onReached: (done) {
+        _distanceSessions.remove(done.questId);
+        _completeVerifiedQuest(quest);
+      },
+    );
+    _distanceSessions[quest.id] = session;
+    final outcome = await session.start(requestPermission: requestPermission);
+    if (!session.isActive) _distanceSessions.remove(quest.id);
+    state = state.copyWith();
+    return outcome;
+  }
+
+  void stopDistanceSession(String questId) {
+    _distanceSessions.remove(questId)?.cancel();
+    state = state.copyWith();
+  }
+
+  /// Contrôle silencieux de toutes les quêtes à capteur.
+  ///
+  /// Aucune fenêtre et aucune autorisation demandée : utile au lancement.
+  /// Limité à une passe toutes les 10 minutes.
+  Future<void> runAutoVerifications() async {
+    final last = _lastAutoVerifyAt;
+    if (last != null &&
+        DateTime.now().difference(last) < const Duration(minutes: 10)) {
+      return;
+    }
+    _lastAutoVerifyAt = DateTime.now();
+    final targets = state.quests
+        .where((q) =>
+            q.verification != QuestVerification.none &&
+            q.verification != QuestVerification.distance &&
+            q.status != QuestStatus.completed &&
+            q.verifyTarget > 0)
+        .take(12)
+        .toList();
+    for (final quest in targets) {
+      await verifyQuest(quest.id, requestPermission: false);
+    }
   }
 
   int _calculateLevel(int xp) => calculateLevelFromXp(xp);
