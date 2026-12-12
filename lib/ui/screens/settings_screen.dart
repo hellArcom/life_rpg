@@ -177,17 +177,14 @@ class SettingsScreen extends ConsumerWidget {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: ThemeMode.values.map((mode) {
-            return RadioListTile<ThemeMode>(
+            return ListTile(
               title: Text(_themeModeToString(mode, t)),
-              value: mode,
-              // ignore: deprecated_member_use
-              groupValue: currentMode,
-              // ignore: deprecated_member_use
-              onChanged: (val) {
-                if (val != null) {
-                  notifier.setThemeMode(val);
-                  Navigator.pop(context);
-                }
+              trailing: Icon(mode == currentMode
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked),
+              onTap: () {
+                notifier.setThemeMode(mode);
+                Navigator.pop(context);
               },
             );
           }).toList(),
@@ -223,17 +220,14 @@ class SettingsScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: languages.map((locale) {
-                return RadioListTile<Locale>(
+                return ListTile(
                   title: Text(_localeToString(locale)),
-                  value: locale,
-                  // ignore: deprecated_member_use
-                  groupValue: currentLocale,
-                  // ignore: deprecated_member_use
-                  onChanged: (val) {
-                    if (val != null) {
-                      notifier.setLocale(val);
-                      Navigator.pop(context);
-                    }
+                  trailing: Icon(locale == currentLocale
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked),
+                  onTap: () {
+                    notifier.setLocale(locale);
+                    Navigator.pop(context);
                   },
                 );
               }).toList(),
@@ -272,15 +266,14 @@ class SettingsScreen extends ConsumerWidget {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: modes.map((mode) {
-            return RadioListTile<ColorBlindMode>(
+            return ListTile(
               title: Text(modeToString(mode, t)),
-              value: mode,
-              groupValue: currentMode,
-              onChanged: (val) {
-                if (val != null) {
-                  notifier.setColorBlindMode(val);
-                  Navigator.pop(context);
-                }
+              trailing: Icon(mode == currentMode
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked),
+              onTap: () {
+                notifier.setColorBlindMode(mode);
+                Navigator.pop(context);
               },
             );
           }).toList(),

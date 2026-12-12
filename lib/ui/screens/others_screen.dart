@@ -46,7 +46,7 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
   }
 
   Future<void> _importData() async {
-    final t = ref.watch(translationsProvider);
+    final t = ref.read(translationsProvider);
     final result = await FilePicker.platform.pickFiles(
         type: FileType.custom, allowedExtensions: ['json']);
         

@@ -134,12 +134,12 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
     final newController = TextEditingController();
     final confirmController = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    bool isLoading = false;
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
-          bool isLoading = false;
           return AlertDialog(
             title: Text(t.changePassword),
             content: Form(
@@ -192,7 +192,7 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
                           currentPassword: currentController.text,
                           newPassword: newController.text,
                         );
-                        if (!mounted) return;
+                        if (!context.mounted) return;
                         setState(() => isLoading = false);
                         if (res != null && res['message'] != null) {
                           Navigator.pop(context);
@@ -235,12 +235,12 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
     final passwordController = TextEditingController();
     final emailController = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    bool isLoading = false;
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
-          bool isLoading = false;
           return AlertDialog(
             title: Text(t.changeEmail),
             content: Form(
@@ -284,7 +284,7 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
                           password: passwordController.text,
                           newEmail: emailController.text,
                         );
-                        if (!mounted) return;
+                        if (!context.mounted) return;
                         setState(() => isLoading = false);
                         if (res != null && res['message'] != null) {
                           Navigator.pop(context);
@@ -326,12 +326,12 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
     final passwordController = TextEditingController();
     final usernameController = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    bool isLoading = false;
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
-          bool isLoading = false;
           return AlertDialog(
             title: Text(t.changeUsername),
             content: Form(
@@ -373,7 +373,7 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
                           password: passwordController.text,
                           newUsername: usernameController.text,
                         );
-                        if (!mounted) return;
+                        if (!context.mounted) return;
                         setState(() => isLoading = false);
                         if (res != null && res['message'] != null) {
                           final game = ref.read(gameProvider.notifier);
@@ -430,18 +430,18 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
 
     try {
       final res = await ServerService.exportUserData();
-      if (!mounted) return;
+      if (!context.mounted) return;
       Navigator.pop(context, loadingDialog);
       if (res != null && !res.containsKey('error')) {
         final jsonData = const JsonEncoder.withIndent('  ').convert(res);
         await _shareJsonData(context, t, jsonData, 'liferpg_server_data.json');
-        if (mounted) {
+        if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(t.dataExported)),
           );
         }
       } else {
-        if (mounted) {
+        if (context.mounted) {
           final err = res?['error'];
           final msg = err is Map
               ? (err['message']?.toString() ?? t.exportError)
@@ -452,7 +452,7 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
         }
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!context.mounted) return;
       Navigator.pop(context, loadingDialog);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(t.exportError)),
@@ -478,14 +478,14 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
     try {
       final game = ref.read(gameProvider.notifier);
       final data = game.exportReadableData();
-      if (!mounted) return;
+      if (!context.mounted) return;
       Navigator.pop(context, loadingDialog);
       _shareJsonData(context, t, data, 'liferpg_my_data.json');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(t.dataExported)),
       );
     } catch (e) {
-      if (!mounted) return;
+      if (!context.mounted) return;
       Navigator.pop(context, loadingDialog);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(t.exportError)),
@@ -504,7 +504,7 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
         await file.writeAsString(jsonData);
         await Share.shareXFiles([XFile(path)], text: 'Life RPG - ${t.myData}');
       } catch (e) {
-        if (mounted) {
+        if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(t.exportError)),
           );
@@ -523,7 +523,7 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
     try {
       content = await rootBundle.loadString('assets/CGU.md');
     } catch (_) {}
-    if (content != null && mounted) {
+    if (content != null && context.mounted) {
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -533,7 +533,7 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
           ),
         ),
       );
-    } else if (mounted) {
+    } else if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(t.legalDocumentNotFound)),
       );
@@ -543,12 +543,12 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
   void _showDeleteDataDialog(BuildContext context, Translations t) {
     final passwordController = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    bool isLoading = false;
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
-          bool isLoading = false;
           return AlertDialog(
             title: Text(t.deleteDataConfirm),
             content: Form(
@@ -604,7 +604,7 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
                         final errorMsg = await game.deleteAllUserData(
                           password: passwordController.text,
                         );
-                        if (!mounted) return;
+                        if (!context.mounted) return;
                         setState(() => isLoading = false);
                         if (errorMsg == null) {
                           Navigator.pop(context);

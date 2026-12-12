@@ -32,7 +32,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
   }
 
   Future<void> _copyCode() async {
-    final t = ref.watch(translationsProvider);
+    final t = ref.read(translationsProvider);
     final code = ref.read(gameProvider.notifier).ensureReferralCode();
     await Clipboard.setData(ClipboardData(text: code));
     if (mounted) {
@@ -43,7 +43,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
   }
 
   Future<void> _share() async {
-    final t = ref.watch(translationsProvider);
+    final t = ref.read(translationsProvider);
     final code = ref.read(gameProvider.notifier).ensureReferralCode();
     await Share.share(
       '${t.referralShare}$code\nhttps://github.com/hellArcom/Life-RPG-release',

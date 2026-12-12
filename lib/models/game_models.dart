@@ -152,6 +152,12 @@ class UserProfile {
   final Map<String, String> characterParts;
   final List<String> unlockedCharacterParts;
   final double xpMultiplier;
+  /// Fin du boost XP ×2 acheté en boutique (null = aucun boost actif).
+  final DateTime? xpBoostUntil;
+  /// Jours consécutifs avec au moins 3 quêtes terminées (combo quotidien).
+  final int comboDays;
+  /// Dernier jour où le combo quotidien a été validé.
+  final DateTime? lastComboDate;
   final List<int> claimedStreakMilestones;
   final String referralCode;
   final String? referredBy;
@@ -193,6 +199,9 @@ class UserProfile {
       'hat_0', 'acc_0',
     ],
     this.xpMultiplier = 1.0,
+    this.xpBoostUntil,
+    this.comboDays = 0,
+    this.lastComboDate,
     this.claimedStreakMilestones = const [],
     this.referralCode = '',
     this.referredBy,
@@ -298,6 +307,9 @@ class UserProfile {
     Map<String, String>? characterParts,
     List<String>? unlockedCharacterParts,
     double? xpMultiplier,
+    DateTime? xpBoostUntil,
+    int? comboDays,
+    DateTime? lastComboDate,
     List<int>? claimedStreakMilestones,
     String? referralCode,
     String? referredBy,
@@ -322,6 +334,9 @@ class UserProfile {
       characterParts: characterParts ?? this.characterParts,
       unlockedCharacterParts: unlockedCharacterParts ?? this.unlockedCharacterParts,
       xpMultiplier: xpMultiplier ?? this.xpMultiplier,
+      xpBoostUntil: xpBoostUntil ?? this.xpBoostUntil,
+      comboDays: comboDays ?? this.comboDays,
+      lastComboDate: lastComboDate ?? this.lastComboDate,
       claimedStreakMilestones: claimedStreakMilestones ?? this.claimedStreakMilestones,
       referralCode: referralCode ?? this.referralCode,
       referredBy: referredBy ?? this.referredBy,
@@ -348,6 +363,9 @@ class UserProfile {
     'characterParts': characterParts,
     'unlockedCharacterParts': unlockedCharacterParts,
     'xpMultiplier': xpMultiplier,
+    'xpBoostUntil': xpBoostUntil?.toIso8601String(),
+    'comboDays': comboDays,
+    'lastComboDate': lastComboDate?.toIso8601String(),
     'claimedStreakMilestones': claimedStreakMilestones,
     'referralCode': referralCode,
     'referredBy': referredBy,
@@ -402,6 +420,9 @@ class UserProfile {
         return {...base, 'skin_1', 'skin_2', 'skin_3', 'skin_4', 'skin_5'}.toList();
       })(),
       xpMultiplier: _safeDouble(json['xpMultiplier'], 1.0),
+      xpBoostUntil: _safeDate(json['xpBoostUntil']),
+      comboDays: _safeInt(json['comboDays'], 0),
+      lastComboDate: _safeDate(json['lastComboDate']),
       claimedStreakMilestones: (() {
         final raw = json['claimedStreakMilestones'];
         if (raw is List) return raw.whereType<int>().toList();
