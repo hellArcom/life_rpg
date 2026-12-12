@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/auto_verify.dart';
 import '../../core/progression.dart';
 import '../../core/quest_templates.dart';
 import '../../core/translations.dart';
@@ -25,9 +26,15 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
     // Rafraîchit le temps restant des minuteurs, uniquement s'il y en a.
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      if (ref.read(gameProvider.notifier).hasActiveQuestTimers) {
+      final notifier = ref.read(gameProvider.notifier);
+      if (notifier.hasActiveQuestTimers || notifier.hasActiveDistanceSession) {
         setState(() {});
       }
+    });
+    // Contrôle silencieux des quêtes à capteur : rien à valider, aucun blocage.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(gameProvider.notifier).runAutoVerifications();
     });
   }
 
@@ -209,6 +216,32 @@ class _QuestCard extends ConsumerWidget {
     }
   }
 
+  /// Lance la vérification du capteur, ou arrête le suivi GPS en cours.
+  Future<void> _runVerification(BuildContext context, WidgetRef ref, Translations t) async {
+    final notifier = ref.read(gameProvider.notifier);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (notifier.hasDistanceSession(quest.id)) {
+      notifier.stopDistanceSession(quest.id);
+      messenger?.showSnackBar(SnackBar(content: Text(t.verifyStop)));
+      return;
+    }
+    final outcome = await notifier.verifyQuest(quest.id);
+    final String message;
+    switch (outcome.result) {
+      case VerifyResult.done:
+        message = t.verifyReached;
+      case VerifyResult.progress:
+        message = outcome.target > 0
+            ? verifyProgressText(outcome.current, outcome.target)
+            : t.verifyDistance;
+      case VerifyResult.needsPermission:
+        message = t.verifyNeedsPermission;
+      case VerifyResult.unavailable:
+        message = t.verifyUnavailable;
+    }
+    messenger?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   void _pickTimer(BuildContext context, WidgetRef ref, Translations t) {
     final notifier = ref.read(gameProvider.notifier);
     var minutes = 10;
@@ -291,6 +324,19 @@ class _QuestCard extends ConsumerWidget {
                   },
                   child: Text(t.delete, style: const TextStyle(color: Colors.red)),
                 ),
+                if (quest.verification != QuestVerification.none)
+                  TextButton(
+                    onPressed: () {
+                      // Le messenger est lu avant la fermeture du dialogue.
+                      _runVerification(context, ref, t);
+                      Navigator.pop(context);
+                    },
+                    child: Text(
+                      notifier.hasDistanceSession(quest.id)
+                          ? t.verifyStop
+                          : t.verifyNow,
+                    ),
+                  ),
                 TextButton(onPressed: () { Navigator.pop(context); onEdit(quest); }, child: Text(t.modify)),
                 TextButton(onPressed: () => Navigator.pop(context), child: Text(t.close)),
               ],
@@ -315,6 +361,16 @@ class _QuestCard extends ConsumerWidget {
               Text(
                 '${t.questTimer} : ${formatTimerRemaining(timerEnd.difference(DateTime.now()))}',
                 style: const TextStyle(color: Colors.orange, fontSize: 10),
+              ),
+            if (quest.verification != QuestVerification.none)
+              Text(
+                verifySummary(quest.verification, quest.verifyTarget, t),
+                style: const TextStyle(color: Colors.teal, fontSize: 10),
+              ),
+            if (notifier.hasDistanceSession(quest.id))
+              Text(
+                '${t.verifyDistance} : ${notifier.distanceProgress(quest.id).round()} / ${quest.verifyTarget}',
+                style: const TextStyle(color: Colors.teal, fontSize: 10),
               ),
           ],
         ),

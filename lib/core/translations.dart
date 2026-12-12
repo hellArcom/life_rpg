@@ -155,6 +155,21 @@ class Translations {
   String get advancedOptions => get('advancedOptions');
   String get questTimer => get('questTimer');
   String get characterColor => get('characterColor');
+
+  // Vérification automatique
+  String get autoVerify => get('autoVerify');
+  String get verifyNone => get('verifyNone');
+  String get verifySteps => get('verifySteps');
+  String get verifyDistance => get('verifyDistance');
+  String get verifyScreenTime => get('verifyScreenTime');
+  String get verifyAppStreak => get('verifyAppStreak');
+  String get verifyTarget => get('verifyTarget');
+  String get verifyAppPackage => get('verifyAppPackage');
+  String get verifyNow => get('verifyNow');
+  String get verifyNeedsPermission => get('verifyNeedsPermission');
+  String get verifyUnavailable => get('verifyUnavailable');
+  String get verifyReached => get('verifyReached');
+  String get verifyStop => get('verifyStop');
   String get coinsLabel => get('coinsLabel');
   String get lootBox => get('lootBox');
   String get soundVolume => get('soundVolume');
@@ -455,7 +470,7 @@ class Translations {
   }
 }
 
-final Map<String, Map<String, String>> _translationsData = {
+final Map<String, Map<String, String>> _baseTranslationsData = {
   'fr': {
     'profile': 'Profil',
     'level': 'Niveau',
@@ -6342,6 +6357,226 @@ final Map<String, Map<String, String>> _translationsData = {
     'cat_Général': 'Umum',
     'lootBoxBadgeUnlocked': 'Lencana khusus terbuka!'}
 };
+
+/// Clés de la vérification automatique des quêtes.
+///
+/// Gardées à part pour ne pas alourdir les blocs de langue existants ; elles
+/// sont fusionnées dans [_translationsData] au chargement.
+const Map<String, Map<String, String>> _autoVerifyTranslations = {
+  'fr': {
+    'autoVerify': 'Vérification auto',
+    'verifyNone': 'Manuelle',
+    'verifySteps': 'Podomètre (pas)',
+    'verifyDistance': 'GPS (mètres)',
+    'verifyScreenTime': "Temps d'écran (minutes)",
+    'verifyAppStreak': 'Série sur une app (jours)',
+    'verifyTarget': 'Objectif',
+    'verifyAppPackage': "Paquet de l'appli",
+    'verifyNow': 'Vérifier',
+    'verifyNeedsPermission': 'Autorisation nécessaire pour la vérification',
+    'verifyUnavailable': 'Vérification auto indisponible sur cet appareil',
+    'verifyReached': 'Objectif atteint : quête validée',
+    'verifyStop': 'Arrêter le suivi',
+  },
+  'en': {
+    'autoVerify': 'Auto check',
+    'verifyNone': 'Manual',
+    'verifySteps': 'Pedometer (steps)',
+    'verifyDistance': 'GPS (meters)',
+    'verifyScreenTime': 'Screen time (minutes)',
+    'verifyAppStreak': 'App streak (days)',
+    'verifyTarget': 'Target',
+    'verifyAppPackage': 'App package',
+    'verifyNow': 'Check',
+    'verifyNeedsPermission': 'Permission needed for the check',
+    'verifyUnavailable': 'Auto check is not available on this device',
+    'verifyReached': 'Target reached: quest completed',
+    'verifyStop': 'Stop tracking',
+  },
+  'es': {
+    'autoVerify': 'Verificación automática',
+    'verifyNone': 'Manual',
+    'verifySteps': 'Podómetro (pasos)',
+    'verifyDistance': 'GPS (metros)',
+    'verifyScreenTime': 'Tiempo de pantalla (minutos)',
+    'verifyAppStreak': 'Racha en una app (días)',
+    'verifyTarget': 'Objetivo',
+    'verifyAppPackage': 'Paquete de la app',
+    'verifyNow': 'Verificar',
+    'verifyNeedsPermission': 'Se necesita permiso para la verificación',
+    'verifyUnavailable': 'Verificación no disponible en este dispositivo',
+    'verifyReached': 'Objetivo alcanzado: misión validada',
+    'verifyStop': 'Detener el seguimiento',
+  },
+  'zh': {
+    'autoVerify': '自动验证',
+    'verifyNone': '手动',
+    'verifySteps': '计步器（步）',
+    'verifyDistance': 'GPS（米）',
+    'verifyScreenTime': '屏幕时间（分钟）',
+    'verifyAppStreak': '应用连续天数',
+    'verifyTarget': '目标',
+    'verifyAppPackage': '应用包名',
+    'verifyNow': '验证',
+    'verifyNeedsPermission': '自动验证需要授权',
+    'verifyUnavailable': '此设备不支持自动验证',
+    'verifyReached': '已达标：任务完成',
+    'verifyStop': '停止追踪',
+  },
+  'hi': {
+    'autoVerify': 'स्वचालित जाँच',
+    'verifyNone': 'मैनुअल',
+    'verifySteps': 'पेडोमीटर (कदम)',
+    'verifyDistance': 'GPS (मीटर)',
+    'verifyScreenTime': 'स्क्रीन समय (मिनट)',
+    'verifyAppStreak': 'ऐप स्ट्रीक (दिन)',
+    'verifyTarget': 'लक्ष्य',
+    'verifyAppPackage': 'ऐप पैकेज',
+    'verifyNow': 'जाँचें',
+    'verifyNeedsPermission': 'जाँच के लिए अनुमति चाहिए',
+    'verifyUnavailable': 'इस डिवाइस पर स्वचालित जाँच उपलब्ध नहीं है',
+    'verifyReached': 'लक्ष्य पूरा: क्वेस्ट पूरी',
+    'verifyStop': 'ट्रैकिंग बंद करें',
+  },
+  'ar': {
+    'autoVerify': 'تحقق تلقائي',
+    'verifyNone': 'يدوي',
+    'verifySteps': 'عداد الخطوات (خطوات)',
+    'verifyDistance': 'GPS (أمتار)',
+    'verifyScreenTime': 'وقت الشاشة (دقائق)',
+    'verifyAppStreak': 'تتابع أيام التطبيق',
+    'verifyTarget': 'الهدف',
+    'verifyAppPackage': 'حزمة التطبيق',
+    'verifyNow': 'تحقق',
+    'verifyNeedsPermission': 'يلزم إذن للتحقق',
+    'verifyUnavailable': 'التحقق التلقائي غير متاح على هذا الجهاز',
+    'verifyReached': 'تم بلوغ الهدف: تم إنجاز المهمة',
+    'verifyStop': 'إيقاف التتبع',
+  },
+  'pt': {
+    'autoVerify': 'Verificação automática',
+    'verifyNone': 'Manual',
+    'verifySteps': 'Pedómetro (passos)',
+    'verifyDistance': 'GPS (metros)',
+    'verifyScreenTime': 'Tempo de ecrã (minutos)',
+    'verifyAppStreak': 'Sequência na app (dias)',
+    'verifyTarget': 'Objetivo',
+    'verifyAppPackage': 'Pacote da app',
+    'verifyNow': 'Verificar',
+    'verifyNeedsPermission': 'É preciso autorização para a verificação',
+    'verifyUnavailable': 'Verificação indisponível neste dispositivo',
+    'verifyReached': 'Objetivo alcançado: missão validada',
+    'verifyStop': 'Parar o seguimento',
+  },
+  'ru': {
+    'autoVerify': 'Автопроверка',
+    'verifyNone': 'Вручную',
+    'verifySteps': 'Шагомер (шаги)',
+    'verifyDistance': 'GPS (метры)',
+    'verifyScreenTime': 'Экранное время (минуты)',
+    'verifyAppStreak': 'Серия дней в приложении',
+    'verifyTarget': 'Цель',
+    'verifyAppPackage': 'Пакет приложения',
+    'verifyNow': 'Проверить',
+    'verifyNeedsPermission': 'Нужно разрешение для проверки',
+    'verifyUnavailable': 'Автопроверка недоступна на этом устройстве',
+    'verifyReached': 'Цель достигнута: квест выполнен',
+    'verifyStop': 'Остановить отслеживание',
+  },
+  'de': {
+    'autoVerify': 'Auto-Prüfung',
+    'verifyNone': 'Manuell',
+    'verifySteps': 'Schrittzähler (Schritte)',
+    'verifyDistance': 'GPS (Meter)',
+    'verifyScreenTime': 'Bildschirmzeit (Minuten)',
+    'verifyAppStreak': 'App-Serie (Tage)',
+    'verifyTarget': 'Ziel',
+    'verifyAppPackage': 'App-Paket',
+    'verifyNow': 'Prüfen',
+    'verifyNeedsPermission': 'Berechtigung für die Prüfung nötig',
+    'verifyUnavailable': 'Auto-Prüfung auf diesem Gerät nicht verfügbar',
+    'verifyReached': 'Ziel erreicht: Quest abgeschlossen',
+    'verifyStop': 'Verfolgung stoppen',
+  },
+  'ja': {
+    'autoVerify': '自動チェック',
+    'verifyNone': '手動',
+    'verifySteps': '歩数計（歩）',
+    'verifyDistance': 'GPS（メートル）',
+    'verifyScreenTime': 'スクリーン時間（分）',
+    'verifyAppStreak': 'アプリ連続日数',
+    'verifyTarget': '目標',
+    'verifyAppPackage': 'アプリのパッケージ',
+    'verifyNow': '確認',
+    'verifyNeedsPermission': 'チェックには許可が必要です',
+    'verifyUnavailable': 'この端末では自動チェックを使えません',
+    'verifyReached': '目標達成：クエスト完了',
+    'verifyStop': '追跡を停止',
+  },
+  'vi': {
+    'autoVerify': 'Kiểm tra tự động',
+    'verifyNone': 'Thủ công',
+    'verifySteps': 'Máy đếm bước (bước)',
+    'verifyDistance': 'GPS (mét)',
+    'verifyScreenTime': 'Thời gian màn hình (phút)',
+    'verifyAppStreak': 'Chuỗi ngày dùng ứng dụng',
+    'verifyTarget': 'Mục tiêu',
+    'verifyAppPackage': 'Gói ứng dụng',
+    'verifyNow': 'Kiểm tra',
+    'verifyNeedsPermission': 'Cần quyền để kiểm tra',
+    'verifyUnavailable': 'Thiết bị này không hỗ trợ kiểm tra tự động',
+    'verifyReached': 'Đạt mục tiêu: nhiệm vụ hoàn thành',
+    'verifyStop': 'Dừng theo dõi',
+  },
+  'tr': {
+    'autoVerify': 'Otomatik kontrol',
+    'verifyNone': 'Manuel',
+    'verifySteps': 'Adımsayar (adım)',
+    'verifyDistance': 'GPS (metre)',
+    'verifyScreenTime': 'Ekran süresi (dakika)',
+    'verifyAppStreak': 'Uygulama serisi (gün)',
+    'verifyTarget': 'Hedef',
+    'verifyAppPackage': 'Uygulama paketi',
+    'verifyNow': 'Kontrol et',
+    'verifyNeedsPermission': 'Kontrol için izin gerekli',
+    'verifyUnavailable': 'Bu cihazda otomatik kontrol yok',
+    'verifyReached': 'Hedefe ulaşıldı: görev tamam',
+    'verifyStop': 'Takibi durdur',
+  },
+  'id': {
+    'autoVerify': 'Cek otomatis',
+    'verifyNone': 'Manual',
+    'verifySteps': 'Pedometer (langkah)',
+    'verifyDistance': 'GPS (meter)',
+    'verifyScreenTime': 'Waktu layar (menit)',
+    'verifyAppStreak': 'Rentetan hari di aplikasi',
+    'verifyTarget': 'Target',
+    'verifyAppPackage': 'Paket aplikasi',
+    'verifyNow': 'Periksa',
+    'verifyNeedsPermission': 'Izin diperlukan untuk cek otomatis',
+    'verifyUnavailable': 'Cek otomatis tidak tersedia di perangkat ini',
+    'verifyReached': 'Target tercapai: misi selesai',
+    'verifyStop': 'Hentikan pelacakan',
+  },
+};
+
+/// Fusionne les clés ajoutées dans chaque langue.
+Map<String, Map<String, String>> _mergeTranslations(
+  Map<String, Map<String, String>> base,
+) {
+  final merged = <String, Map<String, String>>{};
+  for (final entry in base.entries) {
+    final extra = _autoVerifyTranslations[entry.key];
+    merged[entry.key] = <String, String>{
+      ...entry.value,
+      if (extra != null) ...extra,
+    };
+  }
+  return merged;
+}
+
+final Map<String, Map<String, String>> _translationsData =
+    _mergeTranslations(_baseTranslationsData);
 
 final translationsProvider = Provider<Translations>((ref) {
   final locale = ref.watch(settingsProvider).locale;
