@@ -371,6 +371,15 @@ class Translations {
   String get xpThisWeek => get('xpThisWeek');
   String get xpPerDay => get('xpPerDay');
 
+  // Résumé de la semaine
+  String get weekActiveDays => get('weekActiveDays');
+
+  /// « Reste 120 XP ». [xp] est le nombre de points manquants.
+  String xpLeft(int xp) => notif('xpLeftLabel', {'xp': xp});
+
+  /// « Fichier enregistré : nom.json ». [name] est le nom du fichier.
+  String savedFile(String name) => notif('savedToDocuments', {'path': name});
+
   // Home
   String get questComplete => get('questComplete');
   String get opening => get('opening');
@@ -7641,6 +7650,9 @@ const Map<String, Map<String, String>> _systemTranslations = {
         "Ta journée s'est bien passée ? Note-la et gagne 10 pièces !",
     'verifyTargetRequired':
         'Indique un objectif supérieur à 0 pour la vérification auto.',
+    'weekActiveDays': 'Jours actifs',
+    'xpLeftLabel': 'Reste {xp} XP',
+    'savedToDocuments': 'Fichier enregistré : {path}',
   },
   'en': {
     'questReminderTitle': 'Quest reminder',
@@ -7653,6 +7665,9 @@ const Map<String, Map<String, String>> _systemTranslations = {
         'How was your day? Log it and earn 10 coins!',
     'verifyTargetRequired':
         'Set a target above 0 for the auto check.',
+    'weekActiveDays': 'Active days',
+    'xpLeftLabel': '{xp} XP left',
+    'savedToDocuments': 'File saved: {path}',
   },
   'es': {
     'questReminderTitle': 'Recordatorio de misión',
@@ -7665,6 +7680,9 @@ const Map<String, Map<String, String>> _systemTranslations = {
         '¿Cómo fue tu día? Anótalo y gana 10 monedas.',
     'verifyTargetRequired':
         'Indica un objetivo mayor que 0 para la verificación automática.',
+    'weekActiveDays': 'Días activos',
+    'xpLeftLabel': 'Quedan {xp} XP',
+    'savedToDocuments': 'Archivo guardado: {path}',
   },
   'zh': {
     'questReminderTitle': '任务提醒',
@@ -7674,6 +7692,9 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'eveningReminderTitle': '晚间总结 📝',
     'eveningReminderBody': '今天过得怎么样？记录一下，获得 10 枚金币！',
     'verifyTargetRequired': '请设置大于 0 的自动验证目标。',
+    'weekActiveDays': '活跃天数',
+    'xpLeftLabel': '还差 {xp} XP',
+    'savedToDocuments': '文件已保存：{path}',
   },
   'hi': {
     'questReminderTitle': 'कार्य अनुस्मारक',
@@ -7683,6 +7704,9 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'eveningReminderTitle': 'शाम का सारांश 📝',
     'eveningReminderBody': 'दिन कैसा रहा? लिखें और 10 सिक्के कमाएँ!',
     'verifyTargetRequired': 'स्वचालित जाँच के लिए 0 से बड़ा लक्ष्य दें।',
+    'weekActiveDays': 'सक्रिय दिन',
+    'xpLeftLabel': 'शेष {xp} XP',
+    'savedToDocuments': 'फ़ाइल सहेजी गई: {path}',
   },
   'ar': {
     'questReminderTitle': 'تذكير بالمهمة',
@@ -7692,6 +7716,9 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'eveningReminderTitle': 'ملخص المساء 📝',
     'eveningReminderBody': 'كيف كان يومك؟ سجّله واربح 10 عملات!',
     'verifyTargetRequired': 'حدّد هدفًا أكبر من 0 للتحقق التلقائي.',
+    'weekActiveDays': 'أيام النشاط',
+    'xpLeftLabel': 'يتبقى {xp} XP',
+    'savedToDocuments': 'تم حفظ الملف: {path}',
   },
   'pt': {
     'questReminderTitle': 'Lembrete de missão',
@@ -7704,6 +7731,9 @@ const Map<String, Map<String, String>> _systemTranslations = {
         'Como foi o seu dia? Registre e ganhe 10 moedas!',
     'verifyTargetRequired':
         'Indique um objetivo maior que 0 para a verificação automática.',
+    'weekActiveDays': 'Dias ativos',
+    'xpLeftLabel': 'Faltam {xp} XP',
+    'savedToDocuments': 'Arquivo salvo: {path}',
   },
   'ru': {
     'questReminderTitle': 'Напоминание о задании',
@@ -7715,6 +7745,9 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'eveningReminderBody': 'Как прошёл день? Запишите и получите 10 монет!',
     'verifyTargetRequired':
         'Укажите цель больше 0 для автопроверки.',
+    'weekActiveDays': 'Активные дни',
+    'xpLeftLabel': 'Осталось {xp} XP',
+    'savedToDocuments': 'Файл сохранён: {path}',
   },
   'de': {
     'questReminderTitle': 'Quest-Erinnerung',
@@ -7727,6 +7760,9 @@ const Map<String, Map<String, String>> _systemTranslations = {
         'Wie war dein Tag? Trag ihn ein und erhalte 10 Münzen!',
     'verifyTargetRequired':
         'Gib ein Ziel größer als 0 für die Auto-Prüfung an.',
+    'weekActiveDays': 'Aktive Tage',
+    'xpLeftLabel': 'Noch {xp} XP',
+    'savedToDocuments': 'Datei gespeichert: {path}',
   },
   'ja': {
     'questReminderTitle': 'クエストのリマインド',
@@ -7736,6 +7772,9 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'eveningReminderTitle': '夜のまとめ 📝',
     'eveningReminderBody': '今日はどうでしたか？記録して 10 コインを獲得！',
     'verifyTargetRequired': '自動チェックには 0 より大きい目標を入力してください。',
+    'weekActiveDays': '活動した日',
+    'xpLeftLabel': '残り {xp} XP',
+    'savedToDocuments': 'ファイルを保存しました: {path}',
   },
   'vi': {
     'questReminderTitle': 'Nhắc nhở nhiệm vụ',
@@ -7748,6 +7787,9 @@ const Map<String, Map<String, String>> _systemTranslations = {
         'Ngày hôm nay thế nào? Ghi lại và nhận 10 xu!',
     'verifyTargetRequired':
         'Nhập mục tiêu lớn hơn 0 cho kiểm tra tự động.',
+    'weekActiveDays': 'Ngày hoạt động',
+    'xpLeftLabel': 'Còn {xp} XP',
+    'savedToDocuments': 'Đã lưu tệp: {path}',
   },
   'tr': {
     'questReminderTitle': 'Görev hatırlatması',
@@ -7760,6 +7802,9 @@ const Map<String, Map<String, String>> _systemTranslations = {
         'Günün nasıl geçti? Not al ve 10 jeton kazan!',
     'verifyTargetRequired':
         'Otomatik kontrol için 0\'dan büyük bir hedef gir.',
+    'weekActiveDays': 'Aktif gün',
+    'xpLeftLabel': 'Kalan {xp} XP',
+    'savedToDocuments': 'Dosya kaydedildi: {path}',
   },
   'id': {
     'questReminderTitle': 'Pengingat misi',
@@ -7772,6 +7817,9 @@ const Map<String, Map<String, String>> _systemTranslations = {
         'Bagaimana harimu? Catat dan dapatkan 10 koin!',
     'verifyTargetRequired':
         'Isi target lebih dari 0 untuk pemeriksaan otomatis.',
+    'weekActiveDays': 'Hari aktif',
+    'xpLeftLabel': 'Sisa {xp} XP',
+    'savedToDocuments': 'File disimpan: {path}',
   },
 };
 
