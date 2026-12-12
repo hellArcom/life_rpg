@@ -76,7 +76,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.add),
-            onPressed: () => showAddQuestDialog(context, ref),
+            onPressed: () => showAddQuestDialog(context),
           ),
         ],
       ),
@@ -160,7 +160,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         isThreeLine: true,
         trailing: Text("+${quest.xpRewardValue} ${t.xpShort}", style: const TextStyle(color: Colors.cyan, fontWeight: FontWeight.bold)),
         onTap: () => ref.read(gameProvider.notifier).toggleQuestStatus(quest.id),
-        onLongPress: () => showAddQuestDialog(context, ref, existingQuest: quest),
+        onLongPress: () => showAddQuestDialog(context, existingQuest: quest),
       ),
     );
   }

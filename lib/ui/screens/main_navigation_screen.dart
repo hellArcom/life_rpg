@@ -95,7 +95,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
 
   void _handleQuickAdd(Difficulty? difficulty) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      showAddQuestDialog(context, ref, initialDifficulty: difficulty);
+      showAddQuestDialog(context, initialDifficulty: difficulty);
     });
   }
 

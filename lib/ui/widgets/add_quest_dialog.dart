@@ -5,9 +5,24 @@ import '../../providers/game_provider.dart';
 import '../../core/auto_verify.dart';
 import '../../core/translations.dart';
 
-void showAddQuestDialog(BuildContext context, WidgetRef ref, {SkillCategory? initialCategory, Quest? existingQuest, Difficulty? initialDifficulty}) {
-  final t = ref.read(translationsProvider);
-  final gameState = ref.read(gameProvider);
+/// Ouvre le dialogue d'ajout ou d'édition de quête.
+///
+/// Aucun `WidgetRef` n'est demandé : on lit le conteneur Riverpod depuis le
+/// `context`. Un `ref` d'écran meurt quand cet écran est démonté, et le
+/// dialogue survit à l'écran qui l'a ouvert (feuille rapide, par exemple).
+/// L'utiliser encore levait « Bad state: Using "ref" when a widget is about
+/// to or has been unmounted is unsafe » et le bouton « Créer » ne faisait
+/// plus rien.
+void showAddQuestDialog(
+  BuildContext context, {
+  SkillCategory? initialCategory,
+  Quest? existingQuest,
+  Difficulty? initialDifficulty,
+}) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final t = container.read(translationsProvider);
+  final gameState = container.read(gameProvider);
+  final notifier = container.read(gameProvider.notifier);
   final categories = gameState.categories;
   
   if (categories.isEmpty) {
@@ -172,7 +187,7 @@ void showAddQuestDialog(BuildContext context, WidgetRef ref, {SkillCategory? ini
               onPressed: () {
                 if (title.isNotEmpty) {
                   if (existingQuest == null) {
-                    ref.read(gameProvider.notifier).addQuest(Quest(
+                    notifier.addQuest(Quest(
                       id: DateTime.now().toString(),
                       title: title,
                       description: description,
@@ -187,7 +202,7 @@ void showAddQuestDialog(BuildContext context, WidgetRef ref, {SkillCategory? ini
                       verifyApp: verifyApp,
                     ));
                   } else {
-                    ref.read(gameProvider.notifier).updateQuest(existingQuest.copyWith(
+                    notifier.updateQuest(existingQuest.copyWith(
                       title: title,
                       description: description,
                       difficulty: difficulty,
