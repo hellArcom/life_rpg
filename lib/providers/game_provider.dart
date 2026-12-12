@@ -2007,17 +2007,24 @@ class GameNotifier extends Notifier<GameState> {
     return const [];
   }
 
-  void toggleQuestStatus(String questId) {
+  /// Coche ou décoche une quête. Rend `true` si l'état a vraiment changé.
+  ///
+  /// [skipCooldown] saute le délai anti-triche de 3 minutes après la création.
+  /// La validation automatique l'utilise : le capteur est la preuve, et sans
+  /// ça la quête affichait « validée » sans être cochée ni donner d'XP.
+  bool toggleQuestStatus(String questId, {bool skipCooldown = false}) {
     final questIndex = state.quests.indexWhere((q) => q.id == questId);
-    if (questIndex == -1) return;
+    if (questIndex == -1) return false;
 
     final quest = state.quests[questIndex];
     final isNowCompleted = quest.status != QuestStatus.completed;
 
-    if (isNowCompleted && DateTime.now().difference(quest.createdAt).inMinutes < 3) {
+    if (isNowCompleted &&
+        !skipCooldown &&
+        DateTime.now().difference(quest.createdAt).inMinutes < 3) {
       NotificationService.showFeedback(
         _t.notif('tooEarlyTitle'), _t.notif('tooEarlyBody'));
-      return;
+      return false;
     }
 
     final updatedQuest = quest.copyWith(
@@ -2096,6 +2103,7 @@ class GameNotifier extends Notifier<GameState> {
     checkBadges();
     _checkCharacterPartUnlocks();
     _saveAllToHive();
+    return true;
   }
 
   void deleteQuest(String questId) {
@@ -2211,14 +2219,16 @@ class GameNotifier extends Notifier<GameState> {
     return outcome;
   }
 
+  /// Termine une quête dont le capteur a atteint la cible.
+  ///
+  /// Le retour de [toggleQuestStatus] sert de garde : sinon on annonçait
+  /// « quête validée » alors que rien n'avait été coché. Le message vient de
+  /// [toggleQuestStatus] lui-même (il contient l'XP gagné), donc plus de
+  /// doublon.
   void _completeVerifiedQuest(Quest quest) {
     final fresh = _questById(quest.id);
     if (fresh == null || fresh.status == QuestStatus.completed) return;
-    toggleQuestStatus(fresh.id);
-    NotificationService.showFeedback(
-      _t.notif('timerTitle'),
-      _t.notif('autoBody', {'title': fresh.title}),
-    );
+    toggleQuestStatus(fresh.id, skipCooldown: true);
   }
 
   Future<VerifyOutcome> _startDistanceSession(
