@@ -58,21 +58,16 @@ Fichiers :
 4. **Lecture de la raison de l'IA** : un chiffre collé au verdict
    (« VALIDE 5 km ») était mangé. Corrigé et couvert par un test.
 5. **Échec de test** sur cette raison : corrigé, 12/12 tests IA passent.
+6. **Notifications en français uniquement** : les 75 textes (titres et
+   corps) des `NotificationService.showFeedback(...)` de `game_provider.dart` sont
+   maintenant des clés de traduction (`notif(...)`) disponibles dans les
+   13 langues, avec les mêmes jetons (`{coins}`, `{xp}`, `{title}`…).
+   Un test vérifie la présence des clés, les jetons et l'absence de texte
+   français en dur.
 
 ## 4. Problèmes restants (non corrigés dans cette passe)
 
 Classés par priorité.
-
-### P1 — Messages de notification en français uniquement
-
-Environ 45 messages de `NotificationService.showFeedback(...)` sont écrits en
-français dans `lib/providers/game_provider.dart` (boutique, pénalités, série,
-synchronisation, guildes, quêtes de guilde). Ils s'affichent tels quels pour
-tous les utilisateurs, quelle que soit la langue choisie.
-
-Correctif prévu : ajouter des clés de traduction (comme `_aiTranslations`) et
-lire `ref.read(translationsProvider)` dans ces méthodes. C'est un travail
-mécanique mais long (≈45 phrases × 13 langues).
 
 ### P1 — Fonctions non testées sur un vrai appareil
 
@@ -124,9 +119,9 @@ sans gain fonctionnel. À faire lors d'un nettoyage dédié.
 L'assistant IA (bêta) est en place : connexion OpenAI compatible ou Gemini,
 clé chiffrée sur le téléphone et jamais envoyée au serveur Life RPG, 5 requêtes
 par minute par défaut (réglable), suggestions de quêtes et validation par
-texte avec confirmation de l'utilisateur. Deux vraies lacunes de traduction
-ont été trouvées et corrigées (46 clés × 10 langues + 13 en espagnol, plus un
-« TODO » espagnol). L'analyse ne signale plus rien sur le nouveau code et les
-tests passent. Restent surtout les ≈45 notifications en français codées en dur,
-les fonctions capteurs non vérifiées sur appareil et le canal natif absent sur
-iOS.
+texte avec confirmation de l'utilisateur. Trois vraies lacunes de traduction
+ont été trouvées et corrigées (46 clés × 10 langues + 13 en espagnol, un
+« TODO » espagnol, et les 75 textes de notification désormais traduits dans
+les 13 langues). L'analyse ne signale plus rien sur le nouveau code et les
+tests passent. Restent surtout les fonctions capteurs non vérifiées sur
+appareil et le canal natif absent sur iOS.
