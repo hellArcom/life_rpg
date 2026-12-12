@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/game_models.dart';
 import '../../providers/game_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../core/translations.dart';
 import '../widgets/character_preview.dart';
 
@@ -15,6 +16,8 @@ class CharacterCustomizationScreen extends ConsumerWidget {
     final t = ref.watch(translationsProvider);
     final user = ref.watch(gameProvider).user;
     final notifier = ref.read(gameProvider.notifier);
+    final settings = ref.watch(settingsProvider);
+    final settingsNotifier = ref.read(settingsProvider.notifier);
 
     return DefaultTabController(
       length: _categoryTabs.length,
@@ -30,8 +33,33 @@ class CharacterCustomizationScreen extends ConsumerWidget {
         body: Column(
           children: [
             const SizedBox(height: 24),
-            CharacterPreview(parts: user.characterParts, size: 140),
-            const SizedBox(height: 24),
+            CharacterPreview(
+              parts: user.characterParts,
+              size: 140,
+              hue: settings.characterHue,
+              mood: user.comboDays > 0
+                  ? CharacterMood.happy
+                  : CharacterMood.neutral,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  const Icon(Icons.palette, size: 18),
+                  const SizedBox(width: 8),
+                  Text(t.characterColor, style: const TextStyle(fontSize: 12)),
+                  Expanded(
+                    child: Slider(
+                      value: settings.characterHue,
+                      min: 0,
+                      max: 360,
+                      onChanged: settingsNotifier.setCharacterHue,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
             Expanded(
               child: TabBarView(
                 children: _categoryTabs.map((cat) {

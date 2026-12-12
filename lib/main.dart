@@ -8,6 +8,7 @@ import 'core/color_blind_filter.dart';
 import 'core/offline_manager.dart';
 import 'services/notification_service.dart';
 import 'ui/screens/main_navigation_screen.dart';
+import 'ui/screens/language_onboarding_screen.dart';
 import 'providers/settings_provider.dart';
 
 void main() async {
@@ -86,7 +87,9 @@ class LifeRPGApp extends ConsumerWidget {
         );
         return ColorBlindFilter.wrap(settings.colorBlindMode, content);
       },
-      home: const MainNavigationScreen(),
+      home: settings.languageChosen
+          ? const MainNavigationScreen()
+          : const LanguageOnboardingScreen(),
       debugShowCheckedModeBanner: false,
     );
   }

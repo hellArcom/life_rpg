@@ -604,8 +604,19 @@ void _validateImportedList(
 }
 
 class GameNotifier extends Notifier<GameState> {
+  /// Minuteurs de quête optionnels, en mémoire pour la session en cours.
+  final Map<String, Timer> _questTimers = {};
+  final Map<String, DateTime> _questTimerEnds = {};
+
   @override
   GameState build() {
+    ref.onDispose(() {
+      for (final timer in _questTimers.values) {
+        timer.cancel();
+      }
+      _questTimers.clear();
+      _questTimerEnds.clear();
+    });
     try {
       final savedData = OfflineManager.getData('game_data');
       if (savedData != null && savedData is Map<String, dynamic>) {
@@ -2034,6 +2045,41 @@ class GameNotifier extends Notifier<GameState> {
     if (quest.reminderDate != null) {
       NotificationService.scheduleQuestReminder(quest.id, quest.title, quest.reminderDate!);
     }
+  }
+
+  /// Fin du minuteur en cours d'une quête, ou `null`.
+  DateTime? questTimerEndsAt(String questId) => _questTimerEnds[questId];
+
+  /// Vrai si au moins un minuteur tourne (pour rafraîchir l'affichage).
+  bool get hasActiveQuestTimers => _questTimerEnds.isNotEmpty;
+
+  /// Démarre un minuteur facultatif : la quête se valide seule à la fin.
+  /// Rien n'est bloquant : l'utilisateur peut annuler à tout moment.
+  void startQuestTimer(String questId, int minutes) {
+    cancelQuestTimer(questId);
+    if (minutes <= 0 || !state.quests.any((q) => q.id == questId)) return;
+    final delay = Duration(minutes: minutes);
+    _questTimerEnds[questId] = DateTime.now().add(delay);
+    _questTimers[questId] = Timer(delay, () {
+      _questTimers.remove(questId);
+      _questTimerEnds.remove(questId);
+      final quest = state.quests.where((q) => q.id == questId).toList();
+      if (quest.isNotEmpty && quest.first.status != QuestStatus.completed) {
+        toggleQuestStatus(questId);
+        NotificationService.showFeedback(
+          'Quête validée',
+          'Le minuteur est terminé : « ${quest.first.title} » est validée.',
+        );
+      }
+      state = state.copyWith();
+    });
+    state = state.copyWith();
+  }
+
+  void cancelQuestTimer(String questId) {
+    _questTimers.remove(questId)?.cancel();
+    _questTimerEnds.remove(questId);
+    state = state.copyWith();
   }
 
   int _calculateLevel(int xp) => calculateLevelFromXp(xp);
