@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../models/game_models.dart';
 import 'utils.dart';
 
 /// Résultat d'une validation de combo quotidien.
@@ -42,6 +43,36 @@ bool isComboExpired(DateTime? lastComboDate, DateTime now) =>
 /// Lundi 00:00 de la semaine contenant [date].
 DateTime weekStartFor(DateTime date) =>
     DateTime(date.year, date.month, date.day - (date.weekday - 1));
+
+/// Vrai si une quête terminée doit repasser « à faire ».
+///
+/// Une quête terminée sur la période en cours reste cochée ; sur une période
+/// passée (jour, semaine ou mois selon la fréquence), elle repart à zéro.
+/// Les quêtes uniques ne se réinitialisent jamais.
+bool shouldResetCompletedQuest(
+  QuestFrequency frequency,
+  DateTime? lastCompleted,
+  DateTime now,
+) {
+  switch (frequency) {
+    case QuestFrequency.once:
+      return false;
+    case QuestFrequency.daily:
+      return !(lastCompleted != null && isSameDay(lastCompleted, now));
+    case QuestFrequency.weekly:
+      return !(lastCompleted != null && isSameWeek(lastCompleted, now));
+    case QuestFrequency.monthly:
+      return !(lastCompleted != null && isSameMonth(lastCompleted, now));
+  }
+}
+
+/// Vrai si [date] tombe dans la semaine de [now].
+bool isSameWeek(DateTime? date, DateTime now) =>
+    date != null && isSameDay(weekStartFor(date), weekStartFor(now));
+
+/// Vrai si [date] tombe dans le mois de [now].
+bool isSameMonth(DateTime? date, DateTime now) =>
+    date != null && date.year == now.year && date.month == now.month;
 
 /// Le coffre hebdomadaire doit être réinitialisé quand la semaine a changé.
 bool shouldResetWeeklyChest(DateTime? weekStart, DateTime now) =>

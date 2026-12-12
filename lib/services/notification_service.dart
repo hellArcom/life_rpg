@@ -1,6 +1,7 @@
 import 'package:awesome_notifications/awesome_notifications.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../core/translations.dart';
 
 class NotificationService {
   /// Clé du ScaffoldMessenger global, branchée dans `MaterialApp`.
@@ -58,15 +59,20 @@ class NotificationService {
     });
   }
 
-  static Future<void> scheduleQuestReminder(String id, String title, DateTime scheduledDate) async {
+  static Future<void> scheduleQuestReminder(
+    String id,
+    String title,
+    DateTime scheduledDate,
+    Translations t,
+  ) async {
     if (kIsWeb) return;
     if (scheduledDate.isBefore(DateTime.now())) return;
-    
+
     await AwesomeNotifications().createNotification(
       content: NotificationContent(
         id: id.hashCode & 0x7FFFFFFF,
         channelKey: 'quests',
-        title: 'Rappel de quête',
+        title: t.notif('questReminderTitle'),
         body: title,
         notificationLayout: NotificationLayout.Default,
       ),
@@ -133,9 +139,15 @@ class NotificationService {
   }
 
   /// Vrai quand l'application est visible par l'utilisateur.
+  ///
+  /// Au démarrage, l'état passe brièvement par `inactive` : le traiter comme
+  /// « fermée » faisait partir les messages de feedback en notification
+  /// système juste après l'ouverture de l'app.
   static bool get _isAppOpen {
     final lifecycle = WidgetsBinding.instance.lifecycleState;
-    return lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    return lifecycle == null ||
+        lifecycle == AppLifecycleState.resumed ||
+        lifecycle == AppLifecycleState.inactive;
   }
 
   static Future<void> cancelReminder(String id) async {
@@ -143,7 +155,7 @@ class NotificationService {
     await AwesomeNotifications().cancel(id.hashCode & 0x7FFFFFFF);
   }
 
-  static Future<void> scheduleDailyProactiveReminder() async {
+  static Future<void> scheduleDailyProactiveReminder(Translations t) async {
     if (kIsWeb) return;
     // Récurrent : sans "repeats", le rappel du soir n'existe que le jour où
     // l'application est ouverte.
@@ -151,8 +163,8 @@ class NotificationService {
       content: NotificationContent(
         id: 9999,
         channelKey: 'quests',
-        title: 'Rappel du soir',
-        body: 'Tu n\'as pas fini toutes tes quêtes aujourd\'hui ? Il est encore temps !',
+        title: t.notif('proactiveTitle'),
+        body: t.notif('proactiveBody'),
         notificationLayout: NotificationLayout.Default,
       ),
       schedule: NotificationCalendar(
@@ -161,14 +173,14 @@ class NotificationService {
     );
   }
 
-  static Future<void> scheduleEveningEntryReminder() async {
+  static Future<void> scheduleEveningEntryReminder(Translations t) async {
     if (kIsWeb) return;
     await AwesomeNotifications().createNotification(
       content: NotificationContent(
         id: 8888,
         channelKey: 'feedback',
-        title: 'Bilan du soir 📝',
-        body: 'Ta journée s\'est bien passée ? Note-la et gagne 10 pièces !',
+        title: t.notif('eveningReminderTitle'),
+        body: t.notif('eveningReminderBody'),
         notificationLayout: NotificationLayout.Default,
       ),
       schedule: NotificationCalendar(

@@ -57,6 +57,60 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('une vérification auto sans objectif bloque la création',
+      (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final before = container.read(gameProvider).quests.length;
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => showAddQuestDialog(context),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Marcher');
+    await tester.tap(find.text('Auto check').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<QuestVerification>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pedometer (steps)').last);
+    await tester.pumpAndSettle();
+
+    // Sans objectif : rien n'est créé, un message explique pourquoi.
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    expect(container.read(gameProvider).quests.length, before);
+    expect(
+      find.text('Set a target above 0 for the auto check.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+
+    // Avec un objectif : la quête est créée.
+    await tester.enterText(find.byType(TextFormField).last, '500');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    expect(container.read(gameProvider).quests.length, before + 1);
+    expect(container.read(gameProvider).quests.first.verifyTarget, 500);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('Créer marche quand l\'écran qui a ouvert le dialogue est démonté',
       (tester) async {
     final container = ProviderContainer();

@@ -754,7 +754,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             crossAxisCount: 2,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 2.2,
+            // 2.2 débordait de 2 px : la description du badge ne tenait pas.
+            childAspectRatio: 1.9,
           ),
           itemCount: unlockedBadges.length,
           itemBuilder: (context, index) {

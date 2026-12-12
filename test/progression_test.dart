@@ -155,4 +155,52 @@ void main() {
       expect(restored.weeklyChestClaimed, isFalse);
     });
   });
+
+  group('Remise à zéro des quêtes terminées', () {
+    test('quotidienne : remise à zéro le lendemain seulement', () {
+      expect(
+        shouldResetCompletedQuest(QuestFrequency.daily, now, now),
+        isFalse,
+      );
+      expect(
+        shouldResetCompletedQuest(QuestFrequency.daily, yesterday, now),
+        isTrue,
+      );
+    });
+
+    test('hebdomadaire : reste cochée dans la même semaine', () {
+      // Lundi 7 décembre : même semaine que le vendredi 11.
+      expect(
+        shouldResetCompletedQuest(
+            QuestFrequency.weekly, DateTime(2026, 12, 7, 8), now),
+        isFalse,
+      );
+      // Dimanche 6 décembre : semaine précédente.
+      expect(
+        shouldResetCompletedQuest(
+            QuestFrequency.weekly, DateTime(2026, 12, 6, 23), now),
+        isTrue,
+      );
+    });
+
+    test('mensuelle : reste cochée dans le même mois', () {
+      expect(
+        shouldResetCompletedQuest(
+            QuestFrequency.monthly, DateTime(2026, 12, 1), now),
+        isFalse,
+      );
+      expect(
+        shouldResetCompletedQuest(
+            QuestFrequency.monthly, DateTime(2026, 11, 30, 23), now),
+        isTrue,
+      );
+    });
+
+    test('unique : jamais remise à zéro', () {
+      expect(
+        shouldResetCompletedQuest(QuestFrequency.once, DateTime(2020, 1, 1), now),
+        isFalse,
+      );
+    });
+  });
 }
