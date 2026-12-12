@@ -136,7 +136,7 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     final errorText = _errorText(t, ai);
 
     return Scaffold(
-      appBar: AppBar(title: Text(t.aiAssistant)),
+      appBar: AppBar(title: Text('${t.aiAssistant} · ${t.aiBeta}')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -326,9 +326,6 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                       await ref
                           .read(aiProvider.notifier)
                           .validateQuest(quest.first, _validationText.text);
-                      if (mounted) {
-                        FocusScope.of(context).unfocus();
-                      }
                     },
               child: Text(t.aiValidate),
             ),
