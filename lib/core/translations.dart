@@ -216,6 +216,11 @@ class Translations {
   String get aiErrorNetwork => get('aiErrorNetwork');
   String get aiErrorProvider => get('aiErrorProvider');
   String get aiBusy => get('aiBusy');
+
+  // Aperçu du personnage
+  String get previewLocked => get('previewLocked');
+  String get previewHint => get('previewHint');
+  String get previewClose => get('previewClose');
   String get coinsLabel => get('coinsLabel');
   String get lootBox => get('lootBox');
   String get soundVolume => get('soundVolume');
@@ -7081,7 +7086,20 @@ const Map<String, Map<String, String>> _aiTranslations = {
 /// Traductions manquantes dans certaines langues (compte, RGPD, documents
 /// légaux). Ajoutées ici pour ne pas toucher aux blocs existants.
 const Map<String, Map<String, String>> _extraTranslations = {
+  'fr': {
+    'previewLocked': 'Aperçu — verrouillé',
+    'previewHint': 'Vous pouvez regarder. Débloquez la pièce pour l\'équiper.',
+    'previewClose': 'Fermer l\'aperçu',
+  },
+  'en': {
+    'previewLocked': 'Preview — locked',
+    'previewHint': 'You can look. Unlock the item to equip it.',
+    'previewClose': 'Close preview',
+  },
   'es': {
+    'previewLocked': 'Vista previa — bloqueado',
+    'previewHint': 'Puedes mirar. Desbloquea la pieza para equiparla.',
+    'previewClose': 'Cerrar vista previa',
     'donate': 'Hacer una donación',
     'donateDesc': 'Apoya el desarrollo de la aplicación',
     'guildOffline': 'Sin conexión — datos en caché',
@@ -7097,6 +7115,9 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'loading': 'Cargando...',
   },
   'zh': {
+    'previewLocked': '预览 — 未解锁',
+    'previewHint': '可以预览。解锁后即可装备。',
+    'previewClose': '关闭预览',
     'donate': '捐赠',
     'donateDesc': '支持应用开发',
     'guildOffline': '离线 — 使用缓存数据',
@@ -7145,6 +7166,9 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'loading': '加载中...',
   },
   'hi': {
+    'previewLocked': 'पूर्वावलोकन — लॉक',
+    'previewHint': 'देख सकते हैं। पहनने के लिए अनलॉक करें।',
+    'previewClose': 'पूर्वावलोकन बंद करें',
     'donate': 'दान करें',
     'donateDesc': 'ऐप के विकास का समर्थन करें',
     'guildOffline': 'ऑफ़लाइन — कैश डेटा',
@@ -7193,6 +7217,9 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'loading': 'लोड हो रहा है...',
   },
   'ar': {
+    'previewLocked': 'معاينة — مقفل',
+    'previewHint': 'يمكنك المشاهدة. افتح العنصر للارتداء.',
+    'previewClose': 'إغلاق المعاينة',
     'donate': 'تبرّع',
     'donateDesc': 'ادعم تطوير التطبيق',
     'guildOffline': 'غير متصل — بيانات مخزنة',
@@ -7241,6 +7268,9 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'loading': 'جارٍ التحميل...',
   },
   'pt': {
+    'previewLocked': 'Pré-visualização — bloqueado',
+    'previewHint': 'Pode ver. Desbloqueie a peça para equipar.',
+    'previewClose': 'Fechar pré-visualização',
     'donate': 'Fazer uma doação',
     'donateDesc': 'Apoie o desenvolvimento da aplicação',
     'guildOffline': 'Sem ligação — dados em cache',
@@ -7289,6 +7319,9 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'loading': 'A carregar...',
   },
   'ru': {
+    'previewLocked': 'Просмотр — закрыто',
+    'previewHint': 'Можно посмотреть. Откройте предмет, чтобы надеть.',
+    'previewClose': 'Закрыть просмотр',
     'donate': 'Поддержать',
     'donateDesc': 'Поддержите развитие приложения',
     'guildOffline': 'Не в сети — данные из кэша',
@@ -7337,6 +7370,9 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'loading': 'Загрузка...',
   },
   'de': {
+    'previewLocked': 'Vorschau — gesperrt',
+    'previewHint': 'Du kannst schauen. Schalte das Teil frei, um es anzulegen.',
+    'previewClose': 'Vorschau schließen',
     'donate': 'Spenden',
     'donateDesc': 'Unterstütze die Entwicklung der App',
     'guildOffline': 'Offline — Daten aus dem Cache',
@@ -7385,6 +7421,9 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'loading': 'Lädt...',
   },
   'ja': {
+    'previewLocked': 'プレビュー — ロック中',
+    'previewHint': '見ることはできます。解除すると装備できます。',
+    'previewClose': 'プレビューを閉じる',
     'donate': '寄付する',
     'donateDesc': 'アプリの開発を支援する',
     'guildOffline': 'オフライン — キャッシュデータ',
@@ -7433,6 +7472,9 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'loading': '読み込み中...',
   },
   'vi': {
+    'previewLocked': 'Xem trước — đã khóa',
+    'previewHint': 'Bạn có thể xem. Mở khóa để trang bị.',
+    'previewClose': 'Đóng xem trước',
     'donate': 'Quyên góp',
     'donateDesc': 'Ủng hộ phát triển ứng dụng',
     'guildOffline': 'Ngoại tuyến — dữ liệu trong bộ nhớ tạm',
@@ -7481,6 +7523,9 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'loading': 'Đang tải...',
   },
   'tr': {
+    'previewLocked': 'Önizleme — kilitli',
+    'previewHint': 'Bakabilirsin. Kuşanmak için parçayı aç.',
+    'previewClose': 'Önizlemeyi kapat',
     'donate': 'Bağış yap',
     'donateDesc': 'Uygulama geliştirmesini destekle',
     'guildOffline': 'Çevrimdışı — önbellek verileri',
@@ -7529,6 +7574,9 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'loading': 'Yükleniyor...',
   },
   'id': {
+    'previewLocked': 'Pratinjau — terkunci',
+    'previewHint': 'Anda bisa melihat. Buka bagian ini untuk memakainya.',
+    'previewClose': 'Tutup pratinjau',
     'donate': 'Beri donasi',
     'donateDesc': 'Dukung pengembangan aplikasi',
     'guildOffline': 'Luring — data tembolok',
