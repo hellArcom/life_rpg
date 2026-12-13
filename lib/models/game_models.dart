@@ -152,6 +152,12 @@ class UserProfile {
   final Map<String, String> characterParts;
   final List<String> unlockedCharacterParts;
   final double xpMultiplier;
+  /// Fin du boost XP ×2 acheté en boutique (null = aucun boost actif).
+  final DateTime? xpBoostUntil;
+  /// Jours consécutifs avec au moins 3 quêtes terminées (combo quotidien).
+  final int comboDays;
+  /// Dernier jour où le combo quotidien a été validé.
+  final DateTime? lastComboDate;
   final List<int> claimedStreakMilestones;
   final String referralCode;
   final String? referredBy;
@@ -193,6 +199,9 @@ class UserProfile {
       'hat_0', 'acc_0',
     ],
     this.xpMultiplier = 1.0,
+    this.xpBoostUntil,
+    this.comboDays = 0,
+    this.lastComboDate,
     this.claimedStreakMilestones = const [],
     this.referralCode = '',
     this.referredBy,
@@ -298,6 +307,9 @@ class UserProfile {
     Map<String, String>? characterParts,
     List<String>? unlockedCharacterParts,
     double? xpMultiplier,
+    DateTime? xpBoostUntil,
+    int? comboDays,
+    DateTime? lastComboDate,
     List<int>? claimedStreakMilestones,
     String? referralCode,
     String? referredBy,
@@ -322,6 +334,9 @@ class UserProfile {
       characterParts: characterParts ?? this.characterParts,
       unlockedCharacterParts: unlockedCharacterParts ?? this.unlockedCharacterParts,
       xpMultiplier: xpMultiplier ?? this.xpMultiplier,
+      xpBoostUntil: xpBoostUntil ?? this.xpBoostUntil,
+      comboDays: comboDays ?? this.comboDays,
+      lastComboDate: lastComboDate ?? this.lastComboDate,
       claimedStreakMilestones: claimedStreakMilestones ?? this.claimedStreakMilestones,
       referralCode: referralCode ?? this.referralCode,
       referredBy: referredBy ?? this.referredBy,
@@ -348,6 +363,9 @@ class UserProfile {
     'characterParts': characterParts,
     'unlockedCharacterParts': unlockedCharacterParts,
     'xpMultiplier': xpMultiplier,
+    'xpBoostUntil': xpBoostUntil?.toIso8601String(),
+    'comboDays': comboDays,
+    'lastComboDate': lastComboDate?.toIso8601String(),
     'claimedStreakMilestones': claimedStreakMilestones,
     'referralCode': referralCode,
     'referredBy': referredBy,
@@ -402,6 +420,9 @@ class UserProfile {
         return {...base, 'skin_1', 'skin_2', 'skin_3', 'skin_4', 'skin_5'}.toList();
       })(),
       xpMultiplier: _safeDouble(json['xpMultiplier'], 1.0),
+      xpBoostUntil: _safeDate(json['xpBoostUntil']),
+      comboDays: _safeInt(json['comboDays'], 0),
+      lastComboDate: _safeDate(json['lastComboDate']),
       claimedStreakMilestones: (() {
         final raw = json['claimedStreakMilestones'];
         if (raw is List) return raw.whereType<int>().toList();
@@ -458,6 +479,10 @@ class Skill {
 
 enum QuestStatus { todo, completed, failed }
 enum QuestFrequency { once, daily, weekly, monthly }
+
+/// Source optionnelle de validation automatique d'une quête.
+/// [none] : validation manuelle classique (comportement par défaut).
+enum QuestVerification { none, steps, distance, screenTime, appStreak }
 
 enum BetStatus { active, won, lost }
 
@@ -539,6 +564,15 @@ class Quest {
   final DateTime? dueDate;
   final DateTime createdAt;
   final int xpReward; 
+  /// Capteur facultatif qui peut valider la quête tout seul.
+  final QuestVerification verification;
+  /// Objectif du capteur : pas, mètres, minutes ou jours.
+  final int verifyTarget;
+  /// Paquet de l'appli surveillée (temps d'écran, série de jours).
+  final String verifyApp;
+  /// Objectif parent : `null` pour une quête normale, sinon l'identifiant de
+  /// l'objectif dont cette quête est une étape.
+  final String? parentId;
 
   Quest({
     required this.id,
@@ -554,9 +588,16 @@ class Quest {
     this.dueDate,
     DateTime? createdAt,
     this.xpReward = 0, 
+    this.verification = QuestVerification.none,
+    this.verifyTarget = 0,
+    this.verifyApp = '',
+    this.parentId,
   }) : createdAt = createdAt ?? DateTime.now();
 
   int get xpRewardValue => difficulty.xpBase + xpReward; 
+
+  /// Vrai si cette quête est une étape d'un objectif.
+  bool get isStep => parentId != null;
 
   Quest copyWith({
     String? title,
@@ -571,6 +612,11 @@ class Quest {
     DateTime? dueDate,
     DateTime? createdAt,
     int? xpReward, 
+    QuestVerification? verification,
+    int? verifyTarget,
+    String? verifyApp,
+    String? parentId,
+    bool clearParent = false,
   }) {
     return Quest(
       id: id,
@@ -586,6 +632,10 @@ class Quest {
       dueDate: dueDate ?? this.dueDate,
       createdAt: createdAt ?? this.createdAt,
       xpReward: xpReward ?? this.xpReward, 
+      verification: verification ?? this.verification,
+      verifyTarget: verifyTarget ?? this.verifyTarget,
+      verifyApp: verifyApp ?? this.verifyApp,
+      parentId: clearParent ? null : (parentId ?? this.parentId),
     );
   }
   
@@ -603,6 +653,10 @@ class Quest {
     'dueDate': dueDate?.toIso8601String(),
     'createdAt': createdAt.toIso8601String(),
     'xpReward': xpReward, 
+    'verification': verification.name,
+    'verifyTarget': verifyTarget,
+    'verifyApp': verifyApp,
+    'parentId': parentId,
   };
 
   factory Quest.fromJson(Map<String, dynamic> json) => Quest(
@@ -619,6 +673,13 @@ class Quest {
     dueDate: json['dueDate'] != null ? DateTime.parse(json['dueDate']) : null,
     createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt']) : null,
     xpReward: json['xpReward'] ?? 0, 
+    verification: enumFromString(
+        QuestVerification.values, json['verification'], QuestVerification.none),
+    verifyTarget: json['verifyTarget'] is num
+        ? (json['verifyTarget'] as num).toInt()
+        : 0,
+    verifyApp: json['verifyApp'] is String ? json['verifyApp'] as String : '',
+    parentId: json['parentId'] is String ? json['parentId'] as String : null,
   );
 }
 

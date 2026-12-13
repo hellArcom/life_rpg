@@ -37,7 +37,10 @@ class _EveningEntryScreenState extends ConsumerState<EveningEntryScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(t.eveningEntrySubtitle, style: const TextStyle(fontSize: 14, color: Colors.grey)),
+            Text(t.eveningEntrySubtitle,
+                style: TextStyle(
+                    fontSize: 14,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 24),
             Text(t.howAreYou, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),

@@ -4,18 +4,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'core/app_theme.dart';
+import 'core/color_blind_filter.dart';
 import 'core/offline_manager.dart';
 import 'services/notification_service.dart';
 import 'ui/screens/main_navigation_screen.dart';
+import 'ui/screens/language_onboarding_screen.dart';
+import 'ui/screens/intro_screen.dart';
 import 'providers/settings_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await initializeDateFormatting('fr');
-  await initializeDateFormatting('en');
+  // Toutes les langues proposées dans les réglages doivent être initialisées,
+  // sinon un changement de locale casse les formats de date.
+  for (final code in supportedLanguageCodes) {
+    try {
+      await initializeDateFormatting(code);
+    } catch (_) {}
+  }
   final systemLang = ui.PlatformDispatcher.instance.locale.languageCode;
-  if (systemLang != 'fr' && systemLang != 'en') {
+  if (!supportedLanguageCodes.contains(systemLang)) {
     try {
       await initializeDateFormatting(systemLang);
     } catch (_) {}
@@ -47,39 +55,34 @@ class LifeRPGApp extends ConsumerWidget {
 
     return MaterialApp(
       title: 'Life RPG',
+      scaffoldMessengerKey: NotificationService.messengerKey,
       theme: lightTheme,
       darkTheme: darkTheme,
       themeMode: settings.themeMode,
       locale: settings.locale,
-      supportedLocales: const [
-        Locale('fr'),
-        Locale('en'),
-        Locale('es'),
-        Locale('zh'),
-        Locale('hi'),
-        Locale('ar'),
-        Locale('pt'),
-        Locale('ru'),
-        Locale('de'),
-        Locale('ja'),
-        Locale('vi'),
-        Locale('tr'),
-        Locale('id'),
-      ],
+      // Une seule liste de langues : celle des réglages.
+      supportedLocales:
+          supportedLanguageCodes.map((code) => Locale(code)).toList(),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
       builder: (context, child) {
-        return MediaQuery(
+        final content = MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(settings.textScale),
           ),
           child: child!,
         );
+        return ColorBlindFilter.wrap(settings.colorBlindMode, content);
       },
-      home: const MainNavigationScreen(),
+      // Langue, puis trois écrans d'explication, puis l'app.
+      home: !settings.languageChosen
+          ? const LanguageOnboardingScreen()
+          : settings.introSeen
+              ? const MainNavigationScreen()
+              : const IntroScreen(),
       debugShowCheckedModeBanner: false,
     );
   }

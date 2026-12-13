@@ -11,6 +11,18 @@ void main() {
   late Directory tmpDir;
   late Box box;
 
+  // La fixture historique vit à la racine du dépôt, pas dans life_rpg/.
+  File? findBackupFile() {
+    for (final path in const [
+      'life_rpg_backup.json',
+      '../Life_RPG_serveur/life_rpg_backup.json',
+    ]) {
+      final file = File(path);
+      if (file.existsSync()) return file;
+    }
+    return null;
+  }
+
   setUpAll(() async {
     tmpDir = await Directory.systemTemp.createTemp('hive_sauvegarde_test');
     Hive.init(tmpDir.path);
@@ -121,7 +133,12 @@ void main() {
     });
 
     test('handles corrupted skill xpHistory longer than 7', () {
-      final json = File('life_rpg_backup.json').readAsStringSync();
+      final backup = findBackupFile();
+      if (backup == null) {
+        markTestSkipped('backup absent');
+        return;
+      }
+      final json = backup.readAsStringSync();
       final raw = jsonDecode(json) as Map<String, dynamic>;
       // backup has xpHistory of length 8+ for skills
       final migrated = migrateData(raw);
@@ -133,8 +150,8 @@ void main() {
 
   group('Migration de sauvegarde', () {
     test('ancienne backup life_rpg_backup.json migre sans perte', () {
-      final file = File('life_rpg_backup.json');
-      if (!file.existsSync()) {
+      final file = findBackupFile();
+      if (file == null) {
         markTestSkipped('backup absent');
         return;
       }
@@ -151,7 +168,12 @@ void main() {
     });
 
     test('idempotence sur backup déjà migré', () {
-      final raw = jsonDecode(File('life_rpg_backup.json').readAsStringSync()) as Map<String, dynamic>;
+      final backup = findBackupFile();
+      if (backup == null) {
+        markTestSkipped('backup absent');
+        return;
+      }
+      final raw = jsonDecode(backup.readAsStringSync()) as Map<String, dynamic>;
       final once = migrateData(raw);
       final twice = migrateData(once);
       expect(jsonEncode(twice), jsonEncode(once));
@@ -192,11 +214,32 @@ void main() {
       expect(importedState.user.streak, 3);
     });
 
+    test("ancien export 0.6.0 s'importe par le chemin d'import reel", () {
+      final file = findBackupFile();
+      if (file == null) {
+        markTestSkipped('backup absent');
+        return;
+      }
+      final raw = file.readAsStringSync();
+      final source = jsonDecode(raw) as Map<String, dynamic>;
+      // Même chemin que le bouton Importer : validation + migration.
+      final migrated = normalizeImportedGameData(raw);
+      expect(migrated['dataVersion'], currentDataVersion);
+      final state = GameState.fromJson(migrated);
+      expect(state.quests.length, (source['quests'] as List).length);
+      expect(state.user.pseudo, (source['user'] as Map)['pseudo']);
+      expect(state.user.globalXp, (source['user'] as Map)['globalXp']);
+      // Champs apparus après la 0.6.0 : valeurs par défaut, pas de plantage.
+      expect(state.weeklyChestClaimed, isFalse);
+      expect(state.user.comboDays, 0);
+      expect(state.user.referralCode, isEmpty);
+    });
+
     test('import corrupted JSON ne crash pas', () async {
       // GameNotifier.importData should handle gracefully (we simulate)
       try {
-        final bad = 'not json at all';
-        final data = jsonDecode(bad);
+        const bad = 'not json at all';
+        jsonDecode(bad);
         fail('should throw');
       } catch (e) {
         expect(e, isA<FormatException>());

@@ -1,7 +1,7 @@
 name: life_rpg_dev
 description: "Life RPG Dev , https://liferpg.dpdns.org/"
 publish_to: 'none'
-version: 0.6.0+10
+version: 1.0.0+11
 
 environment:
   sdk: ">=3.2.0 <4.0.0"
@@ -17,6 +17,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_riverpod: ^3.3.1
+  geolocator: ^14.0.2
   hive: ^2.2.3
   hive_flutter: ^1.1.0
   http: ^1.6.0

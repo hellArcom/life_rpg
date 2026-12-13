@@ -66,6 +66,39 @@ void main() {
       }
     });
 
+    test('les textes du résumé, de l\'export et des objectifs existent partout',
+        () {
+      const keys = [
+        'weekActiveDays',
+        'xpLeftLabel',
+        'savedToDocuments',
+        'goals',
+        'linkedGoal',
+        'addStep',
+        'goalSteps',
+      ];
+      for (final lang in Translations.allLanguages.keys) {
+        final data = Translations.allLanguages[lang]!;
+        final missing = [
+          for (final k in keys)
+            if ((data[k] ?? '').trim().isEmpty) k,
+        ];
+        expect(missing, isEmpty, reason: 'missing in $lang: $missing');
+      }
+    });
+
+    test('le texte de l\'export remplit le nom du fichier', () {
+      final t = Translations(Translations.fr);
+      expect(t.savedFile('a.json'), contains('a.json'));
+      expect(t.xpLeft(120), contains('120'));
+    });
+
+    test('la progression d\'un objectif affiche les deux nombres', () {
+      final t = Translations(Translations.fr);
+      expect(t.goalSteps(2, 4), contains('2'));
+      expect(t.goalSteps(2, 4), contains('4'));
+    });
+
     test('fr and en are not identical (real translations)', () {
       var differ = 0;
       for (final k in fr.keys) {

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/game_provider.dart';
 import '../../core/translations.dart';
+import '../../services/notification_service.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -99,15 +101,152 @@ class SettingsScreen extends ConsumerWidget {
               constraints: const BoxConstraints(minWidth: 48, minHeight: 36),
               children: [
                 const Icon(Icons.vibration, size: 18),
-                Text(t.hapticLow, style: TextStyle(fontSize: 10)),
-                Text(t.hapticMedium, style: TextStyle(fontSize: 10)),
-                Text(t.hapticHigh, style: TextStyle(fontSize: 10)),
+                Text(t.hapticLow, style: const TextStyle(fontSize: 12)),
+                Text(t.hapticMedium, style: const TextStyle(fontSize: 12)),
+                Text(t.hapticHigh, style: const TextStyle(fontSize: 12)),
               ],
             ),
             leading: const Icon(Icons.vibration),
           ),
+          const Divider(),
+          _buildSectionHeader(t.reminders),
+          ListTile(
+            title: Text(t.questReminderLabel),
+            subtitle: Text(_timeLabel(
+                settings.questReminderHour, settings.questReminderMinute)),
+            leading: const Icon(Icons.alarm),
+            trailing: Switch(
+              value: settings.questReminderEnabled,
+              onChanged: (v) {
+                settingsNotifier.setQuestReminder(enabled: v);
+                _applyReminders(ref, t);
+              },
+            ),
+            onTap: settings.questReminderEnabled
+                ? () => _pickReminderTime(
+                      context,
+                      ref,
+                      t,
+                      hour: settings.questReminderHour,
+                      minute: settings.questReminderMinute,
+                      evening: false,
+                    )
+                : null,
+          ),
+          ListTile(
+            title: Text(t.eveningReminderLabel),
+            subtitle: Text(_timeLabel(
+                settings.eveningReminderHour, settings.eveningReminderMinute)),
+            leading: const Icon(Icons.nightlight_round),
+            trailing: Switch(
+              value: settings.eveningReminderEnabled,
+              onChanged: (v) {
+                settingsNotifier.setEveningReminder(enabled: v);
+                _applyReminders(ref, t);
+              },
+            ),
+            onTap: settings.eveningReminderEnabled
+                ? () => _pickReminderTime(
+                      context,
+                      ref,
+                      t,
+                      hour: settings.eveningReminderHour,
+                      minute: settings.eveningReminderMinute,
+                      evening: true,
+                    )
+                : null,
+          ),
+          const Divider(),
+          _buildSectionHeader(t.myData),
+          ListTile(
+            title: Text(t.resetData),
+            leading: const Icon(Icons.restart_alt),
+            onTap: () => _confirmReset(context, ref, t),
+          ),
+          FutureBuilder<PackageInfo>(
+            future: PackageInfo.fromPlatform(),
+            builder: (context, snapshot) {
+              final info = snapshot.data;
+              return ListTile(
+                title: Text(t.appVersion),
+                subtitle: Text(info == null
+                    ? t.loading
+                    : '${info.version} (${info.buildNumber})'),
+                leading: const Icon(Icons.info_outline),
+              );
+            },
+          ),
         ],
       ),
+    );
+  }
+
+  String _timeLabel(int hour, int minute) =>
+      '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+
+  /// Replanifie les deux rappels (heure et activation).
+  void _applyReminders(WidgetRef ref, Translations t) {
+    final s = ref.read(settingsProvider);
+    NotificationService.scheduleDailyProactiveReminder(
+      t,
+      enabled: s.questReminderEnabled,
+      hour: s.questReminderHour,
+      minute: s.questReminderMinute,
+    );
+    NotificationService.scheduleEveningEntryReminder(
+      t,
+      enabled: s.eveningReminderEnabled,
+      hour: s.eveningReminderHour,
+      minute: s.eveningReminderMinute,
+    );
+  }
+
+  Future<void> _pickReminderTime(
+    BuildContext context,
+    WidgetRef ref,
+    Translations t, {
+    required int hour,
+    required int minute,
+    required bool evening,
+  }) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: hour, minute: minute),
+    );
+    if (picked == null) return;
+    final notifier = ref.read(settingsProvider.notifier);
+    if (evening) {
+      notifier.setEveningReminder(hour: picked.hour, minute: picked.minute);
+    } else {
+      notifier.setQuestReminder(hour: picked.hour, minute: picked.minute);
+    }
+    _applyReminders(ref, t);
+  }
+
+  Future<void> _confirmReset(
+      BuildContext context, WidgetRef ref, Translations t) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t.resetData),
+        content: Text(t.resetDataConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(t.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(t.resetData, style: const TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    ref.read(gameProvider.notifier).resetLocalData();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(t.resetDataDone)),
     );
   }
 
@@ -136,38 +275,8 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  String _localeToString(Locale locale) {
-    switch (locale.languageCode) {
-      case 'fr':
-        return 'Français';
-      case 'en':
-        return 'English';
-      case 'es':
-        return 'Español';
-      case 'zh':
-        return '中文';
-      case 'hi':
-        return 'हिंदी';
-      case 'ar':
-        return 'العربية';
-      case 'pt':
-        return 'Português';
-      case 'ru':
-        return 'Русский';
-      case 'de':
-        return 'Deutsch';
-      case 'ja':
-        return '日本語';
-      case 'vi':
-        return 'Tiếng Việt';
-      case 'tr':
-        return 'Türkçe';
-      case 'id':
-        return 'Indonesia';
-      default:
-        return locale.languageCode;
-    }
-  }
+  String _localeToString(Locale locale) =>
+      kLanguageNames[locale.languageCode] ?? locale.languageCode;
 
   void _showThemeDialog(BuildContext context, SettingsNotifier notifier, ThemeMode currentMode, Translations t) {
     showDialog(
@@ -177,17 +286,14 @@ class SettingsScreen extends ConsumerWidget {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: ThemeMode.values.map((mode) {
-            return RadioListTile<ThemeMode>(
+            return ListTile(
               title: Text(_themeModeToString(mode, t)),
-              value: mode,
-              // ignore: deprecated_member_use
-              groupValue: currentMode,
-              // ignore: deprecated_member_use
-              onChanged: (val) {
-                if (val != null) {
-                  notifier.setThemeMode(val);
-                  Navigator.pop(context);
-                }
+              trailing: Icon(mode == currentMode
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked),
+              onTap: () {
+                notifier.setThemeMode(mode);
+                Navigator.pop(context);
               },
             );
           }).toList(),
@@ -197,21 +303,9 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   void _showLanguageDialog(BuildContext context, SettingsNotifier notifier, Locale currentLocale, Translations t) {
-    final languages = [
-      const Locale('fr'),
-      const Locale('en'),
-      const Locale('es'),
-      const Locale('zh'),
-      const Locale('hi'),
-      const Locale('ar'),
-      const Locale('pt'),
-      const Locale('ru'),
-      const Locale('de'),
-      const Locale('ja'),
-      const Locale('vi'),
-      const Locale('tr'),
-      const Locale('id'),
-    ];
+    // Une seule liste de langues : celle de `settings_provider`.
+    final languages =
+        supportedLanguageCodes.map((code) => Locale(code)).toList();
 
     showDialog(
       context: context,
@@ -223,17 +317,14 @@ class SettingsScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: languages.map((locale) {
-                return RadioListTile<Locale>(
+                return ListTile(
                   title: Text(_localeToString(locale)),
-                  value: locale,
-                  // ignore: deprecated_member_use
-                  groupValue: currentLocale,
-                  // ignore: deprecated_member_use
-                  onChanged: (val) {
-                    if (val != null) {
-                      notifier.setLocale(val);
-                      Navigator.pop(context);
-                    }
+                  trailing: Icon(locale == currentLocale
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked),
+                  onTap: () {
+                    notifier.setLocale(locale);
+                    Navigator.pop(context);
                   },
                 );
               }).toList(),
@@ -272,15 +363,14 @@ class SettingsScreen extends ConsumerWidget {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: modes.map((mode) {
-            return RadioListTile<ColorBlindMode>(
+            return ListTile(
               title: Text(modeToString(mode, t)),
-              value: mode,
-              groupValue: currentMode,
-              onChanged: (val) {
-                if (val != null) {
-                  notifier.setColorBlindMode(val);
-                  Navigator.pop(context);
-                }
+              trailing: Icon(mode == currentMode
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked),
+              onTap: () {
+                notifier.setColorBlindMode(mode);
+                Navigator.pop(context);
               },
             );
           }).toList(),
