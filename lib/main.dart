@@ -59,21 +59,9 @@ class LifeRPGApp extends ConsumerWidget {
       darkTheme: darkTheme,
       themeMode: settings.themeMode,
       locale: settings.locale,
-      supportedLocales: const [
-        Locale('fr'),
-        Locale('en'),
-        Locale('es'),
-        Locale('zh'),
-        Locale('hi'),
-        Locale('ar'),
-        Locale('pt'),
-        Locale('ru'),
-        Locale('de'),
-        Locale('ja'),
-        Locale('vi'),
-        Locale('tr'),
-        Locale('id'),
-      ],
+      // Une seule liste de langues : celle des réglages.
+      supportedLocales:
+          supportedLanguageCodes.map((code) => Locale(code)).toList(),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
