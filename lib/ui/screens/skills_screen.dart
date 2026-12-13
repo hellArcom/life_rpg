@@ -1,7 +1,9 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/tab_request.dart';
 import '../../core/translations.dart';
+import '../../models/game_models.dart';
 import '../../providers/game_provider.dart';
 import '../widgets/xp_bar.dart';
 
@@ -26,6 +28,7 @@ class SkillsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translationsProvider);
     final skills = ref.watch(gameProvider.select((s) => s.skills));
+    final quests = ref.watch(gameProvider.select((s) => s.quests));
 
     return Scaffold(
       appBar: AppBar(
@@ -90,6 +93,7 @@ class SkillsScreen extends ConsumerWidget {
                   level: skill.level,
                   label: '',
                 ),
+                ..._goalSection(context, t, skill, quests),
                 const SizedBox(height: 24),
                 Text(t.recentProgression, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 12),
@@ -122,6 +126,91 @@ class SkillsScreen extends ConsumerWidget {
         },
       ),
     );
+  }
+
+  /// Objectifs de cette compétence : nom, étapes faites et barre.
+  ///
+  /// Un tap ouvre le journal des quêtes, où les étapes se cochent. On ne les
+  /// coche pas ici : un seul endroit pour valider évite les doublons.
+  List<Widget> _goalSection(
+    BuildContext context,
+    Translations t,
+    Skill skill,
+    List<Quest> quests,
+  ) {
+    final goals = quests
+        .where((q) =>
+            q.parentId == null &&
+            q.category.id == skill.category.id &&
+            quests.any((s) => s.parentId == q.id))
+        .toList();
+    if (goals.isEmpty) return const [];
+
+    return [
+      const SizedBox(height: 20),
+      Text(
+        t.goals.toUpperCase(),
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+      const SizedBox(height: 8),
+      ...goals.map((goal) {
+        final steps = quests.where((s) => s.parentId == goal.id).toList();
+        final done =
+            steps.where((s) => s.status == QuestStatus.completed).length;
+        final isDone = goal.status == QuestStatus.completed;
+        return InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => openMainTab(questsTabIndex),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  isDone ? Icons.check_circle : Icons.flag_outlined,
+                  size: 20,
+                  color: isDone ? Colors.green : Colors.amber,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        goal.title,
+                        style: TextStyle(
+                          fontSize: 13,
+                          decoration:
+                              isDone ? TextDecoration.lineThrough : null,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(
+                        value: done / steps.length,
+                        minHeight: 4,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        t.goalSteps(done, steps.length),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }),
+    ];
   }
 
   void _confirmDeleteCategory(
