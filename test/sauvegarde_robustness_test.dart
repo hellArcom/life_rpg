@@ -214,6 +214,27 @@ void main() {
       expect(importedState.user.streak, 3);
     });
 
+    test("ancien export 0.6.0 s'importe par le chemin d'import reel", () {
+      final file = findBackupFile();
+      if (file == null) {
+        markTestSkipped('backup absent');
+        return;
+      }
+      final raw = file.readAsStringSync();
+      final source = jsonDecode(raw) as Map<String, dynamic>;
+      // Même chemin que le bouton Importer : validation + migration.
+      final migrated = normalizeImportedGameData(raw);
+      expect(migrated['dataVersion'], currentDataVersion);
+      final state = GameState.fromJson(migrated);
+      expect(state.quests.length, (source['quests'] as List).length);
+      expect(state.user.pseudo, (source['user'] as Map)['pseudo']);
+      expect(state.user.globalXp, (source['user'] as Map)['globalXp']);
+      // Champs apparus après la 0.6.0 : valeurs par défaut, pas de plantage.
+      expect(state.weeklyChestClaimed, isFalse);
+      expect(state.user.comboDays, 0);
+      expect(state.user.referralCode, isEmpty);
+    });
+
     test('import corrupted JSON ne crash pas', () async {
       // GameNotifier.importData should handle gracefully (we simulate)
       try {
