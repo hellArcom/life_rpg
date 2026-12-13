@@ -102,6 +102,9 @@ class _QuestList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translationsProvider);
+    // Toutes les quêtes : la progression d'un objectif compte aussi les étapes
+    // rangées dans un autre onglet.
+    final allQuests = ref.watch(gameProvider.select((s) => s.quests));
 
     if (quests.isEmpty) {
       if (!showSuggestions) {
@@ -111,25 +114,42 @@ class _QuestList extends ConsumerWidget {
     }
 
     // Quêtes non terminées en haut, terminées en bas (ordre relatif conservé).
-    final sortedQuests = [
-      ...quests.where((q) => q.status != QuestStatus.completed),
-      ...quests.where((q) => q.status == QuestStatus.completed),
-    ];
+    List<Quest> sortDone(Iterable<Quest> list) => [
+          ...list.where((q) => q.status != QuestStatus.completed),
+          ...list.where((q) => q.status == QuestStatus.completed),
+        ];
+
+    // Les étapes viennent juste sous leur objectif. Une étape dont l'objectif
+    // n'est pas dans cet onglet reste une quête normale.
+    final ids = quests.map((q) => q.id).toSet();
+    final topLevel = quests
+        .where((q) => q.parentId == null || !ids.contains(q.parentId))
+        .toList();
+    final ordered = <Quest>[];
+    for (final quest in sortDone(topLevel)) {
+      ordered.add(quest);
+      ordered.addAll(sortDone(allQuests.where((s) => s.parentId == quest.id)));
+    }
 
     return ReorderableListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: sortedQuests.length,
+      itemCount: ordered.length,
       onReorderItem: (oldIndex, newIndex) {
-        final questId = sortedQuests[oldIndex].id;
-        final beforeQuestId = newIndex < sortedQuests.length ? sortedQuests[newIndex].id : null;
+        final questId = ordered[oldIndex].id;
+        final beforeQuestId = newIndex < ordered.length ? ordered[newIndex].id : null;
         ref.read(gameProvider.notifier).reorderQuests(questId, beforeQuestId);
       },
       itemBuilder: (context, index) {
-        final quest = sortedQuests[index];
+        final quest = ordered[index];
+        final steps = allQuests.where((s) => s.parentId == quest.id).toList();
         return _QuestCard(
           key: ValueKey(quest.id),
           quest: quest,
           onEdit: onEdit,
+          stepCount: steps.length,
+          doneStepCount: steps
+              .where((s) => s.status == QuestStatus.completed)
+              .length,
         );
       },
     );
@@ -199,8 +219,17 @@ class _SuggestionsPanel extends ConsumerWidget {
 class _QuestCard extends ConsumerWidget {
   final Quest quest;
   final Function(Quest) onEdit;
+  /// Nombre d'étapes de l'objectif (0 = quête normale).
+  final int stepCount;
+  final int doneStepCount;
 
-  const _QuestCard({super.key, required this.quest, required this.onEdit});
+  const _QuestCard({
+    super.key,
+    required this.quest,
+    required this.onEdit,
+    this.stepCount = 0,
+    this.doneStepCount = 0,
+  });
 
   IconData _getIconByName(String iconName) {
     switch (iconName) {
@@ -286,7 +315,9 @@ class _QuestCard extends ConsumerWidget {
     final timerEnd = isCompleted ? null : notifier.questTimerEndsAt(quest.id);
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      // Une étape est décalée : on voit tout de suite qu'elle fait partie
+      // de l'objectif au-dessus.
+      margin: EdgeInsets.only(bottom: 12, left: quest.isStep ? 20 : 0),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       color: isCompleted ? Colors.green.withValues(alpha: 0.1) : null,
       child: ListTile(
@@ -337,6 +368,16 @@ class _QuestCard extends ConsumerWidget {
                           : t.verifyNow,
                     ),
                   ),
+                if (quest.parentId == null)
+                  TextButton(
+                    onPressed: () {
+                      // Le contexte du menu survit à la fermeture du dialogue.
+                      final navigatorContext = Navigator.of(context).context;
+                      Navigator.pop(context);
+                      showAddQuestDialog(navigatorContext, parentGoal: quest);
+                    },
+                    child: Text(t.addStep),
+                  ),
                 TextButton(onPressed: () { Navigator.pop(context); onEdit(quest); }, child: Text(t.modify)),
                 TextButton(onPressed: () => Navigator.pop(context), child: Text(t.close)),
               ],
@@ -355,6 +396,19 @@ class _QuestCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('${t.translateDifficulty(quest.difficulty.name).toUpperCase()} • +${quest.xpRewardValue} ${t.xpShort}'),
+            if (stepCount > 0) ...[
+              const SizedBox(height: 4),
+              Text(
+                t.goalSteps(doneStepCount, stepCount),
+                style: const TextStyle(color: Colors.amber, fontSize: 10),
+              ),
+              const SizedBox(height: 4),
+              LinearProgressIndicator(
+                value: doneStepCount / stepCount,
+                minHeight: 4,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ],
             if (quest.reminderDate != null)
               Text('${t.reminder}: ${quest.reminderDate!.day}/${quest.reminderDate!.month} ${quest.reminderDate!.hour.toString().padLeft(2, '0')}:${quest.reminderDate!.minute.toString().padLeft(2, '0')}', style: const TextStyle(color: Colors.blue, fontSize: 10)),
             if (timerEnd != null)

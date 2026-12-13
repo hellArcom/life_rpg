@@ -18,6 +18,8 @@ void showAddQuestDialog(
   SkillCategory? initialCategory,
   Quest? existingQuest,
   Difficulty? initialDifficulty,
+  /// Objectif auquel rattacher la nouvelle quête : elle devient une étape.
+  Quest? parentGoal,
 }) {
   final container = ProviderScope.containerOf(context, listen: false);
   final t = container.read(translationsProvider);
@@ -32,13 +34,25 @@ void showAddQuestDialog(
     return;
   }
 
+  // Un objectif ne peut pas devenir une étape (un seul niveau). Une étape
+  // existante ne peut pas non plus être transformée en objectif.
+  final hasSteps =
+      existingQuest != null && gameState.isGoal(existingQuest.id);
+  final canBeStep = existingQuest == null ||
+      (existingQuest.parentId == null && !hasSteps);
+  final possibleGoals = canBeStep
+      ? gameState.quests
+          .where((q) => q.parentId == null && q.id != existingQuest?.id)
+          .toList()
+      : const <Quest>[];
+
   showDialog(
     context: context,
     builder: (context) {
       String title = existingQuest?.title ?? '';
       String description = existingQuest?.description ?? '';
       Difficulty difficulty = existingQuest?.difficulty ?? initialDifficulty ?? Difficulty.easy;
-      SkillCategory category = existingQuest?.category ?? initialCategory ?? categories.first;
+      SkillCategory category = existingQuest?.category ?? initialCategory ?? parentGoal?.category ?? categories.first;
       QuestFrequency frequency = existingQuest?.frequency ?? QuestFrequency.once;
       DateTime? reminderDate = existingQuest?.reminderDate;
       DateTime? startTime = existingQuest?.startTime;
@@ -47,6 +61,7 @@ void showAddQuestDialog(
           existingQuest?.verification ?? QuestVerification.none;
       int verifyTarget = existingQuest?.verifyTarget ?? 0;
       String verifyApp = existingQuest?.verifyApp ?? '';
+      String? parentId = existingQuest?.parentId ?? parentGoal?.id;
       // Message d'erreur affiché dans le dialogue : un bandeau en bas d'écran
       // passait derrière le dialogue et restait illisible.
       String? formError;
@@ -194,6 +209,25 @@ void showAddQuestDialog(
                   onChanged: (v) => setState(() => category = v!),
                   decoration: InputDecoration(labelText: t.skill),
                 ),
+                if (canBeStep)
+                  DropdownButtonFormField<String?>(
+                    initialValue: parentId,
+                    items: [
+                      DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text(t.none),
+                      ),
+                      ...possibleGoals.map((g) => DropdownMenuItem<String?>(
+                            value: g.id,
+                            child: Text(
+                              g.title,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          )),
+                    ],
+                    onChanged: (v) => setState(() => parentId = v),
+                    decoration: InputDecoration(labelText: t.linkedGoal),
+                  ),
               ],
             ),
           ),
@@ -223,6 +257,7 @@ void showAddQuestDialog(
                       verification: verification,
                       verifyTarget: verifyTarget,
                       verifyApp: verifyApp,
+                      parentId: parentId,
                     ));
                   } else {
                     notifier.updateQuest(existingQuest.copyWith(
@@ -237,6 +272,8 @@ void showAddQuestDialog(
                       verification: verification,
                       verifyTarget: verifyTarget,
                       verifyApp: verifyApp,
+                      parentId: parentId,
+                      clearParent: parentId == null,
                     ));
                   }
                   Navigator.pop(context);

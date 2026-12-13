@@ -380,6 +380,15 @@ class Translations {
   /// « Fichier enregistré : nom.json ». [name] est le nom du fichier.
   String savedFile(String name) => notif('savedToDocuments', {'path': name});
 
+  // Objectifs (une quête peut contenir des étapes)
+  String get goals => get('goals');
+  String get linkedGoal => get('linkedGoal');
+  String get addStep => get('addStep');
+
+  /// « 2 / 4 étapes ». [done] étapes finies sur [total].
+  String goalSteps(int done, int total) =>
+      notif('goalSteps', {'done': done, 'total': total});
+
   // Home
   String get questComplete => get('questComplete');
   String get opening => get('opening');
@@ -7653,6 +7662,10 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'weekActiveDays': 'Jours actifs',
     'xpLeftLabel': 'Reste {xp} XP',
     'savedToDocuments': 'Fichier enregistré : {path}',
+    'goals': 'Objectifs',
+    'linkedGoal': 'Objectif lié',
+    'addStep': 'Ajouter une étape',
+    'goalSteps': '{done} / {total} étapes',
   },
   'en': {
     'questReminderTitle': 'Quest reminder',
@@ -7668,6 +7681,10 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'weekActiveDays': 'Active days',
     'xpLeftLabel': '{xp} XP left',
     'savedToDocuments': 'File saved: {path}',
+    'goals': 'Goals',
+    'linkedGoal': 'Linked goal',
+    'addStep': 'Add a step',
+    'goalSteps': '{done} / {total} steps',
   },
   'es': {
     'questReminderTitle': 'Recordatorio de misión',
@@ -7683,6 +7700,10 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'weekActiveDays': 'Días activos',
     'xpLeftLabel': 'Quedan {xp} XP',
     'savedToDocuments': 'Archivo guardado: {path}',
+    'goals': 'Objetivos',
+    'linkedGoal': 'Objetivo vinculado',
+    'addStep': 'Añadir un paso',
+    'goalSteps': '{done} / {total} pasos',
   },
   'zh': {
     'questReminderTitle': '任务提醒',
@@ -7695,6 +7716,10 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'weekActiveDays': '活跃天数',
     'xpLeftLabel': '还差 {xp} XP',
     'savedToDocuments': '文件已保存：{path}',
+    'goals': '目标',
+    'linkedGoal': '关联目标',
+    'addStep': '添加步骤',
+    'goalSteps': '{done} / {total} 个步骤',
   },
   'hi': {
     'questReminderTitle': 'कार्य अनुस्मारक',
@@ -7707,6 +7732,10 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'weekActiveDays': 'सक्रिय दिन',
     'xpLeftLabel': 'शेष {xp} XP',
     'savedToDocuments': 'फ़ाइल सहेजी गई: {path}',
+    'goals': 'लक्ष्य',
+    'linkedGoal': 'जुड़ा लक्ष्य',
+    'addStep': 'चरण जोड़ें',
+    'goalSteps': '{done} / {total} चरण',
   },
   'ar': {
     'questReminderTitle': 'تذكير بالمهمة',
@@ -7719,6 +7748,10 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'weekActiveDays': 'أيام النشاط',
     'xpLeftLabel': 'يتبقى {xp} XP',
     'savedToDocuments': 'تم حفظ الملف: {path}',
+    'goals': 'الأهداف',
+    'linkedGoal': 'هدف مرتبط',
+    'addStep': 'إضافة خطوة',
+    'goalSteps': '{done} / {total} خطوات',
   },
   'pt': {
     'questReminderTitle': 'Lembrete de missão',
@@ -7734,6 +7767,10 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'weekActiveDays': 'Dias ativos',
     'xpLeftLabel': 'Faltam {xp} XP',
     'savedToDocuments': 'Arquivo salvo: {path}',
+    'goals': 'Objetivos',
+    'linkedGoal': 'Objetivo ligado',
+    'addStep': 'Adicionar uma etapa',
+    'goalSteps': '{done} / {total} etapas',
   },
   'ru': {
     'questReminderTitle': 'Напоминание о задании',
@@ -7748,6 +7785,10 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'weekActiveDays': 'Активные дни',
     'xpLeftLabel': 'Осталось {xp} XP',
     'savedToDocuments': 'Файл сохранён: {path}',
+    'goals': 'Цели',
+    'linkedGoal': 'Связанная цель',
+    'addStep': 'Добавить шаг',
+    'goalSteps': '{done} / {total} шагов',
   },
   'de': {
     'questReminderTitle': 'Quest-Erinnerung',
@@ -7763,6 +7804,10 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'weekActiveDays': 'Aktive Tage',
     'xpLeftLabel': 'Noch {xp} XP',
     'savedToDocuments': 'Datei gespeichert: {path}',
+    'goals': 'Ziele',
+    'linkedGoal': 'Verknüpftes Ziel',
+    'addStep': 'Schritt hinzufügen',
+    'goalSteps': '{done} / {total} Schritte',
   },
   'ja': {
     'questReminderTitle': 'クエストのリマインド',
@@ -7775,6 +7820,10 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'weekActiveDays': '活動した日',
     'xpLeftLabel': '残り {xp} XP',
     'savedToDocuments': 'ファイルを保存しました: {path}',
+    'goals': '目標',
+    'linkedGoal': 'リンクした目標',
+    'addStep': 'ステップを追加',
+    'goalSteps': '{done} / {total} ステップ',
   },
   'vi': {
     'questReminderTitle': 'Nhắc nhở nhiệm vụ',
@@ -7790,6 +7839,10 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'weekActiveDays': 'Ngày hoạt động',
     'xpLeftLabel': 'Còn {xp} XP',
     'savedToDocuments': 'Đã lưu tệp: {path}',
+    'goals': 'Mục tiêu',
+    'linkedGoal': 'Mục tiêu liên kết',
+    'addStep': 'Thêm bước',
+    'goalSteps': '{done} / {total} bước',
   },
   'tr': {
     'questReminderTitle': 'Görev hatırlatması',
@@ -7805,6 +7858,10 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'weekActiveDays': 'Aktif gün',
     'xpLeftLabel': 'Kalan {xp} XP',
     'savedToDocuments': 'Dosya kaydedildi: {path}',
+    'goals': 'Hedefler',
+    'linkedGoal': 'Bağlı hedef',
+    'addStep': 'Adım ekle',
+    'goalSteps': '{done} / {total} adım',
   },
   'id': {
     'questReminderTitle': 'Pengingat misi',
@@ -7820,6 +7877,10 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'weekActiveDays': 'Hari aktif',
     'xpLeftLabel': 'Sisa {xp} XP',
     'savedToDocuments': 'File disimpan: {path}',
+    'goals': 'Tujuan',
+    'linkedGoal': 'Tujuan terkait',
+    'addStep': 'Tambah langkah',
+    'goalSteps': '{done} / {total} langkah',
   },
 };
 
