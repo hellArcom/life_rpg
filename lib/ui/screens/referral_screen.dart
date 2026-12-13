@@ -195,7 +195,9 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
             if (_result == null)
               Text(
                 t.referralOfflineHint,
-                style: const TextStyle(fontSize: 11, color: Colors.grey),
+                style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
               )
             else if (_result == 'ok')
               _resultBanner(Icons.check_circle, Colors.green, t.referralOk)
@@ -220,7 +222,9 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white10),
+        border: Border.all(
+            color:
+                theme.colorScheme.onSurface.withValues(alpha: 0.12)),
       ),
       child: Row(
         children: [
@@ -231,7 +235,10 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                Text(detail, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                Text(detail,
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant)),
               ],
             ),
           ),

@@ -14,6 +14,8 @@ import 'account_link_screen.dart';
 import 'leaderboard_screen.dart';
 import 'gdpr_screen.dart';
 import 'ai_screen.dart';
+import 'bets_screen.dart';
+import 'guilds_screen.dart';
 
 
 import 'dart:io' as io;
@@ -26,12 +28,16 @@ class OthersScreen extends ConsumerStatefulWidget {
 }
 
 class _OthersScreenState extends ConsumerState<OthersScreen> {
+  /// Vrai pendant un export ou un import : on montre un indicateur.
+  bool _busy = false;
+
   Future<void> _exportData() async {
     final t = ref.read(translationsProvider);
     final game = ref.read(gameProvider.notifier);
     final data = game.exportData();
 
     final fileName = datedFileName('life_rpg_backup');
+    setState(() => _busy = true);
     try {
       final path = await saveJsonToDocuments(data, fileName);
       if (!mounted) return;
@@ -47,6 +53,8 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(t.exportError)),
       );
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -56,6 +64,7 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
         type: FileType.custom, allowedExtensions: ['json']);
         
     if (result != null) {
+      setState(() => _busy = true);
       try {
         String content;
         if (kIsWeb) {
@@ -100,6 +109,8 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text('${t.importError}: $details')));
         }
+      } finally {
+        if (mounted) setState(() => _busy = false);
       }
     }
   }
@@ -113,6 +124,31 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (_busy)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: LinearProgressIndicator(),
+            ),
+          _buildFeatureCard(
+            context,
+            t.bets.toUpperCase(),
+            t.inProgress,
+            Icons.casino,
+            Colors.amber,
+            () => Navigator.push(context,
+                MaterialPageRoute(builder: (context) => const BetsScreen())),
+          ),
+          const SizedBox(height: 16),
+          _buildFeatureCard(
+            context,
+            t.guilds.toUpperCase(),
+            t.joinOrCreateGuild,
+            Icons.shield,
+            Colors.green,
+            () => Navigator.push(context,
+                MaterialPageRoute(builder: (context) => const GuildsScreen())),
+          ),
+          const SizedBox(height: 16),
           _buildFeatureCard(
             context,
             t.focusMode,
@@ -123,13 +159,14 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
                 MaterialPageRoute(builder: (context) => const FocusModeScreen())),
           ),
           const SizedBox(height: 16),
+          // Export, import et gestion RGPD au même endroit.
           _buildFeatureCard(
             context,
-            t.backup,
-            t.backupDesc,
+            t.dataAndPrivacy,
+            t.dataAndPrivacyDesc,
             Icons.import_export,
             Colors.amber,
-            () => _showBackupDialog(context, t),
+            () => _showDataDialog(context, t),
           ),
           const SizedBox(height: 16),
           _buildFeatureCard(
@@ -160,16 +197,6 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
             Colors.blue,
             () => Navigator.push(context,
                 MaterialPageRoute(builder: (context) => const AccountLinkScreen())),
-          ),
-          const SizedBox(height: 16),
-          _buildFeatureCard(
-            context,
-            t.gdpr,
-            t.gdprDesc,
-            Icons.shield,
-            Colors.deepOrange,
-            () => Navigator.push(context,
-                MaterialPageRoute(builder: (context) => const GdprScreen())),
           ),
           const SizedBox(height: 16),
           _buildFeatureCard(
@@ -210,11 +237,11 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
     );
   }
 
-  void _showBackupDialog(BuildContext context, Translations t) {
+  void _showDataDialog(BuildContext context, Translations t) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(t.backup),
+        title: Text(t.dataAndPrivacy),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -231,6 +258,15 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
                 onTap: () {
                   Navigator.pop(context);
                   _importData();
+                }),
+            ListTile(
+                leading: const Icon(Icons.shield),
+                title: Text(t.gdpr),
+                subtitle: Text(t.gdprDesc, style: const TextStyle(fontSize: 12)),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const GdprScreen()));
                 }),
           ],
         ),

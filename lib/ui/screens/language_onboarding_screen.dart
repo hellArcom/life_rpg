@@ -34,7 +34,8 @@ class LanguageOnboardingScreen extends ConsumerWidget {
                 Text(
                   t.chooseLanguage,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.grey),
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 24),
                 ...supportedLanguageCodes.map((code) {
@@ -45,7 +46,12 @@ class LanguageOnboardingScreen extends ConsumerWidget {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                         side: BorderSide(
-                          color: isSelected ? Colors.cyan : Colors.white24,
+                          color: isSelected
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context)
+                                  .colorScheme
+                                  .onSurface
+                                  .withValues(alpha: 0.24),
                         ),
                       ),
                       title: Text(kLanguageNames[code] ?? code),

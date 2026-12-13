@@ -140,6 +140,12 @@ class _AiScreenState extends ConsumerState<AiScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Un appel peut prendre plusieurs secondes : on montre qu'il tourne.
+          if (ai.busy)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: LinearProgressIndicator(),
+            ),
           _sectionHeader(t.aiSetup),
           Card(
             child: Padding(
@@ -226,7 +232,9 @@ class _AiScreenState extends ConsumerState<AiScreen> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               t.aiPrivacy,
-              style: const TextStyle(fontSize: 11, color: Colors.grey),
+              style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
           if (errorText.isNotEmpty)
@@ -240,7 +248,9 @@ class _AiScreenState extends ConsumerState<AiScreen> {
           if (ai.errorDetail.isNotEmpty)
             Text(
               ai.errorDetail,
-              style: const TextStyle(fontSize: 10, color: Colors.grey),
+              style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           const SizedBox(height: 16),
           _sectionHeader(t.aiSuggest),
@@ -281,7 +291,9 @@ class _AiScreenState extends ConsumerState<AiScreen> {
           if (!ai.busy && ai.suggestions.isEmpty)
             Text(
               t.aiNoSuggestion,
-              style: const TextStyle(fontSize: 11, color: Colors.grey),
+              style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           const SizedBox(height: 16),
           _sectionHeader(t.aiValidate),
@@ -289,7 +301,9 @@ class _AiScreenState extends ConsumerState<AiScreen> {
           Text(t.aiValidateHint, style: const TextStyle(fontSize: 11)),
           const SizedBox(height: 8),
           if (openQuests.isEmpty)
-            Text(t.noQuestsInCategory, style: const TextStyle(color: Colors.grey))
+            Text(t.noQuestsInCategory,
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant))
           else
             DropdownButtonFormField<String>(
               initialValue: _selectedQuestId,

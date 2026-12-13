@@ -144,8 +144,14 @@ class _CharacterCustomizationScreenState
                                     : isPreviewed
                                         ? Colors.tealAccent
                                         : isUnlocked
-                                            ? Colors.white24
-                                            : Colors.white10,
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .onSurface
+                                                .withValues(alpha: 0.24)
+                                            : Theme.of(context)
+                                                .colorScheme
+                                                .onSurface
+                                                .withValues(alpha: 0.10),
                                 width: isSelected || isPreviewed ? 2 : 1,
                               ),
                             ),
@@ -178,29 +184,33 @@ class _CharacterCustomizationScreenState
                                         ),
                                         child: Text(
                                           t.equipped,
-                                          style: const TextStyle(fontSize: 9, color: Colors.amber),
+                                          style: const TextStyle(fontSize: 11, color: Colors.amber),
                                         ),
                                       )
                                     else if (isPreviewed)
                                       Text(
                                         t.previewLocked,
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(fontSize: 9, color: Colors.tealAccent),
+                                        style: const TextStyle(fontSize: 11, color: Colors.tealAccent),
                                       )
                                     else if (isUnlocked)
                                       Text(
                                         t.equip,
-                                        style: const TextStyle(fontSize: 10, color: Colors.cyan),
+                                        style: const TextStyle(fontSize: 11, color: Colors.cyan),
                                       )
                                     else if (part.cost > 0)
                                       Text(
                                         '${part.cost} 🪙',
-                                        style: const TextStyle(fontSize: 9, color: Colors.amber),
+                                        style: const TextStyle(fontSize: 11, color: Colors.amber),
                                       )
                                     else
                                       Text(
                                         '${t.levelRequired} ${part.unlockLevel}',
-                                        style: const TextStyle(fontSize: 9, color: Colors.white38),
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant),
                                       ),
                                   ],
                                 ),
