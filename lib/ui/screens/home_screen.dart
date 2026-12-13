@@ -91,6 +91,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.edit),
+            tooltip: t.changePseudo,
             onPressed: () => _showEditPseudoDialog(context, ref, user.pseudo, t),
           ),
         ],
@@ -128,15 +129,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 Positioned(
                   bottom: 0,
                   right: 0,
-                  child: GestureDetector(
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CharacterCustomizationScreen())),
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary,
-                        shape: BoxShape.circle,
+                  child: Semantics(
+                    button: true,
+                    label: t.customize,
+                    child: Tooltip(
+                      message: t.customize,
+                      child: GestureDetector(
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CharacterCustomizationScreen())),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.edit, size: 16, color: Colors.white),
+                        ),
                       ),
-                      child: const Icon(Icons.edit, size: 16, color: Colors.white),
                     ),
                   ),
                 ),
@@ -166,70 +174,78 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             _buildComboCard(context, user, completedToday, t),
             const SizedBox(height: 24),
 
-            // Daily reward & streak freeze
-            Row(
-              children: [
-                Expanded(
-                  child: _buildActionCard(
-                    context, '🎁', t.dailyReward,
-                    user.lastDailyRewardDate != null && isSameDay(user.lastDailyRewardDate!, DateTime.now())
-                        ? '${t.dayLabel} ${user.dailyRewardDay} ✓' : '${t.dayLabel} ${(user.dailyRewardDay % 7) + 1}',
-                    () => notifier.claimDailyReward(),
+            // Une seule carte pour les quatre actions : moins de défilement.
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withValues(alpha: 0.1)),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildActionCard(
+                          context, '🎁', t.dailyReward,
+                          user.lastDailyRewardDate != null && isSameDay(user.lastDailyRewardDate!, DateTime.now())
+                              ? '${t.dayLabel} ${user.dailyRewardDay} ✓' : '${t.dayLabel} ${(user.dailyRewardDay % 7) + 1}',
+                          () => notifier.claimDailyReward(),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildActionCard(
+                          context, '🧊', t.streakFreezeLabel,
+                          user.streakFreezeDaysLeft > 0 ? '${user.streakFreezeDaysLeft} ${t.days} ⛵' : '-50💰',
+                          () => _confirmStreakFreeze(context, t, notifier),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildActionCard(
-                    context, '🧊', t.streakFreezeLabel,
-                    user.streakFreezeDaysLeft > 0 ? '${user.streakFreezeDaysLeft} ${t.days} ⛵' : '-50💰',
-                    () => _confirmStreakFreeze(context, t, notifier),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildActionCard(
+                          context, '🏆', t.milestones,
+                          user.streak > 0 ? '${user.streak} / ${UserProfile.streakMilestones.firstWhere((m) => m > user.streak, orElse: () => user.streak)} ${t.days}' : t.start,
+                          () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StreakMilestonesScreen())),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildActionCard(
+                          context, '🌙', t.eveningEntryTitle,
+                          notifier.canSubmitEveningEntry() ? '+10💰' : '✓ ${t.eveningDone}',
+                          () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const EveningHistoryScreen()),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 24),
 
-            // Stats
+            // Stats : les pièces sont déjà dans la barre du haut.
             Row(
               children: [
                 Expanded(child: _buildStatCard(context, t.streak, '${user.streak} ${t.days}', Icons.fireplace, Colors.orange)),
                 const SizedBox(width: 12),
                 Expanded(child: _buildStatCard(context, t.multiplier, 'x${user.xpMultiplier.toStringAsFixed(1)}', Icons.trending_up, Colors.cyan)),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
+                const SizedBox(width: 12),
                 Expanded(child: _buildStatCard(context, t.quests,
                     '${gameState.quests.where((q) => q.status == QuestStatus.completed).length}',
                     Icons.check_circle, Colors.green)),
-                const SizedBox(width: 12),
-                Expanded(child: _buildStatCard(context, t.coinsLabel, '${user.coins}💰', Icons.monetization_on, Colors.amber)),
-              ],
-            ),
-            const SizedBox(height: 24),
-
-            // Streak milestones & Evening entry
-            Row(
-              children: [
-                Expanded(
-                  child: _buildActionCard(
-                    context, '🏆', t.milestones,
-                    user.streak > 0 ? '${user.streak} / ${UserProfile.streakMilestones.firstWhere((m) => m > user.streak, orElse: () => user.streak)} ${t.days}' : t.start,
-                    () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StreakMilestonesScreen())),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildActionCard(
-                    context, '🌙', t.eveningEntryTitle,
-                    notifier.canSubmitEveningEntry() ? '+10💰' : '✓ ${t.eveningDone}',
-                    () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const EveningHistoryScreen()),
-                    ),
-                  ),
-                ),
               ],
             ),
             const SizedBox(height: 24),
@@ -265,8 +281,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             Text(emoji, style: const TextStyle(fontSize: 28)),
             const SizedBox(height: 4),
-            Text(title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
-            Text(subtitle, style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                          Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+            Text(subtitle, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ],
         ),
       ),
@@ -287,9 +303,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .toList()
       ..sort((a, b) => a.questsRequired.compareTo(b.questsRequired));
     final nextBox = openBoxes.isEmpty ? null : openBoxes.first;
-    final nextMilestone = UserProfile.streakMilestones
-        .where((m) => m > user.streak)
-        .firstOrNull;
     final rows = <Widget>[
       _buildGoalRow(
         context,
@@ -313,16 +326,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   .clamp(0.0, 1.0),
           color: Colors.amber,
         ),
-      if (nextMilestone != null)
-        _buildGoalRow(
-          context,
-          icon: Icons.local_fire_department,
-          title: t.streakMilestones,
-          value:
-              '${user.streak} / $nextMilestone ${t.days} · +${UserProfile.milestoneCoins[nextMilestone] ?? 0} 💰',
-          progress: (user.streak / nextMilestone).clamp(0.0, 1.0),
-          color: Colors.orange,
-        ),
+      // Les jalons de série ont leur propre carte plus bas : pas de doublon.
     ];
     return Container(
       padding: const EdgeInsets.all(16),
@@ -379,7 +383,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             const SizedBox(width: 8),
             Text(value,
                 style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 12,
                     color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ],
         ),
@@ -444,7 +448,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           const SizedBox(height: 6),
           Text('$completedToday / $target · ${t.comboHint}',
               style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 12,
                   color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ],
       ),
@@ -524,7 +528,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             const SizedBox(height: 6),
             Text(t.weeklyChestHint,
                 style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 12,
                     color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ],
         ),
@@ -781,8 +785,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(t.translateBadgeTitle(badge.id), style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface)),
-                        Text(t.translateBadgeDesc(badge.id), style: TextStyle(fontSize: 8, color: Theme.of(context).colorScheme.onSurfaceVariant), maxLines: 2),
+                        Text(t.translateBadgeTitle(badge.id), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface)),
+                        Text(t.translateBadgeDesc(badge.id), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant), maxLines: 2, overflow: TextOverflow.ellipsis),
                       ],
                     ),
                   ),

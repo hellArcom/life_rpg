@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/game_provider.dart';
 import '../../core/translations.dart';
+import '../../services/notification_service.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -99,15 +101,152 @@ class SettingsScreen extends ConsumerWidget {
               constraints: const BoxConstraints(minWidth: 48, minHeight: 36),
               children: [
                 const Icon(Icons.vibration, size: 18),
-                Text(t.hapticLow, style: TextStyle(fontSize: 10)),
-                Text(t.hapticMedium, style: TextStyle(fontSize: 10)),
-                Text(t.hapticHigh, style: TextStyle(fontSize: 10)),
+                Text(t.hapticLow, style: const TextStyle(fontSize: 12)),
+                Text(t.hapticMedium, style: const TextStyle(fontSize: 12)),
+                Text(t.hapticHigh, style: const TextStyle(fontSize: 12)),
               ],
             ),
             leading: const Icon(Icons.vibration),
           ),
+          const Divider(),
+          _buildSectionHeader(t.reminders),
+          ListTile(
+            title: Text(t.questReminderLabel),
+            subtitle: Text(_timeLabel(
+                settings.questReminderHour, settings.questReminderMinute)),
+            leading: const Icon(Icons.alarm),
+            trailing: Switch(
+              value: settings.questReminderEnabled,
+              onChanged: (v) {
+                settingsNotifier.setQuestReminder(enabled: v);
+                _applyReminders(ref, t);
+              },
+            ),
+            onTap: settings.questReminderEnabled
+                ? () => _pickReminderTime(
+                      context,
+                      ref,
+                      t,
+                      hour: settings.questReminderHour,
+                      minute: settings.questReminderMinute,
+                      evening: false,
+                    )
+                : null,
+          ),
+          ListTile(
+            title: Text(t.eveningReminderLabel),
+            subtitle: Text(_timeLabel(
+                settings.eveningReminderHour, settings.eveningReminderMinute)),
+            leading: const Icon(Icons.nightlight_round),
+            trailing: Switch(
+              value: settings.eveningReminderEnabled,
+              onChanged: (v) {
+                settingsNotifier.setEveningReminder(enabled: v);
+                _applyReminders(ref, t);
+              },
+            ),
+            onTap: settings.eveningReminderEnabled
+                ? () => _pickReminderTime(
+                      context,
+                      ref,
+                      t,
+                      hour: settings.eveningReminderHour,
+                      minute: settings.eveningReminderMinute,
+                      evening: true,
+                    )
+                : null,
+          ),
+          const Divider(),
+          _buildSectionHeader(t.myData),
+          ListTile(
+            title: Text(t.resetData),
+            leading: const Icon(Icons.restart_alt),
+            onTap: () => _confirmReset(context, ref, t),
+          ),
+          FutureBuilder<PackageInfo>(
+            future: PackageInfo.fromPlatform(),
+            builder: (context, snapshot) {
+              final info = snapshot.data;
+              return ListTile(
+                title: Text(t.appVersion),
+                subtitle: Text(info == null
+                    ? t.loading
+                    : '${info.version} (${info.buildNumber})'),
+                leading: const Icon(Icons.info_outline),
+              );
+            },
+          ),
         ],
       ),
+    );
+  }
+
+  String _timeLabel(int hour, int minute) =>
+      '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+
+  /// Replanifie les deux rappels (heure et activation).
+  void _applyReminders(WidgetRef ref, Translations t) {
+    final s = ref.read(settingsProvider);
+    NotificationService.scheduleDailyProactiveReminder(
+      t,
+      enabled: s.questReminderEnabled,
+      hour: s.questReminderHour,
+      minute: s.questReminderMinute,
+    );
+    NotificationService.scheduleEveningEntryReminder(
+      t,
+      enabled: s.eveningReminderEnabled,
+      hour: s.eveningReminderHour,
+      minute: s.eveningReminderMinute,
+    );
+  }
+
+  Future<void> _pickReminderTime(
+    BuildContext context,
+    WidgetRef ref,
+    Translations t, {
+    required int hour,
+    required int minute,
+    required bool evening,
+  }) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: hour, minute: minute),
+    );
+    if (picked == null) return;
+    final notifier = ref.read(settingsProvider.notifier);
+    if (evening) {
+      notifier.setEveningReminder(hour: picked.hour, minute: picked.minute);
+    } else {
+      notifier.setQuestReminder(hour: picked.hour, minute: picked.minute);
+    }
+    _applyReminders(ref, t);
+  }
+
+  Future<void> _confirmReset(
+      BuildContext context, WidgetRef ref, Translations t) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t.resetData),
+        content: Text(t.resetDataConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(t.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(t.resetData, style: const TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    ref.read(gameProvider.notifier).resetLocalData();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(t.resetDataDone)),
     );
   }
 

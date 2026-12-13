@@ -49,11 +49,24 @@ class _GuildLeaderboardScreenState extends ConsumerState<GuildLeaderboardScreen>
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.shield_outlined, size: 64, color: Colors.grey),
+                        Icon(Icons.shield_outlined,
+                            size: 64,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant),
                         SizedBox(height: 16),
-                        Text(t.noGuildShort, style: TextStyle(color: Colors.grey, fontSize: 16)),
+                        Text(t.noGuildShort,
+                            style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontSize: 16)),
                         SizedBox(height: 8),
-                        Text(t.guildsAppearHere, style: TextStyle(color: Colors.grey, fontSize: 13)),
+                        Text(t.guildsAppearHere,
+                            style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontSize: 13)),
                       ],
                     ),
                   ),
@@ -75,7 +88,7 @@ class _GuildLeaderboardScreenState extends ConsumerState<GuildLeaderboardScreen>
                       padding: const EdgeInsets.all(16),
                       child: Row(
                         children: [
-                          _buildRankCircle(index + 1),
+                          _buildRankCircle(context, index + 1),
                           const SizedBox(width: 16),
                           CircleAvatar(
                             radius: 24,
@@ -94,7 +107,11 @@ class _GuildLeaderboardScreenState extends ConsumerState<GuildLeaderboardScreen>
                                 const SizedBox(height: 4),
                                 Text(
                                   '${g.memberCount}/${g.maxMembers} ${t.membersWord} • ${g.totalXp} ${t.totalXp}',
-                                  style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                                  style: TextStyle(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                      fontSize: 12),
                                 ),
                               ],
                             ),
@@ -108,7 +125,11 @@ class _GuildLeaderboardScreenState extends ConsumerState<GuildLeaderboardScreen>
                               ),
                               Text(
                                 '${t.avgLevel} ${g.avgLevel.toStringAsFixed(1)}',
-                                style: TextStyle(color: Colors.grey[500], fontSize: 11),
+                                style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                    fontSize: 12),
                               ),
                             ],
                           ),
@@ -123,7 +144,7 @@ class _GuildLeaderboardScreenState extends ConsumerState<GuildLeaderboardScreen>
     );
   }
 
-  Widget _buildRankCircle(int rank) {
+  Widget _buildRankCircle(BuildContext context, int rank) {
     if (rank == 1) {
       return Container(
         width: 40,
@@ -173,8 +194,13 @@ class _GuildLeaderboardScreenState extends ConsumerState<GuildLeaderboardScreen>
       width: 32,
       height: 32,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white10),
-      child: Text(rank.toString(), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
+      decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12)),
+      child: Text(rank.toString(),
+          style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).colorScheme.onSurfaceVariant)),
     );
   }
 }
