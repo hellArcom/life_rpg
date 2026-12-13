@@ -4,16 +4,18 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../providers/game_provider.dart';
+import '../../core/data_export.dart';
 import '../../core/translations.dart';
 import 'settings_screen.dart';
 import 'referral_screen.dart';
 import 'account_link_screen.dart';
 import 'leaderboard_screen.dart';
 import 'gdpr_screen.dart';
+import 'ai_screen.dart';
+import 'bets_screen.dart';
+import 'guilds_screen.dart';
 
 
 import 'dart:io' as io;
@@ -26,31 +28,43 @@ class OthersScreen extends ConsumerStatefulWidget {
 }
 
 class _OthersScreenState extends ConsumerState<OthersScreen> {
+  /// Vrai pendant un export ou un import : on montre un indicateur.
+  bool _busy = false;
+
   Future<void> _exportData() async {
+    final t = ref.read(translationsProvider);
     final game = ref.read(gameProvider.notifier);
     final data = game.exportData();
-    
-    if (kIsWeb) {
-      await Share.share(data, subject: 'Ma sauvegarde Life RPG');
-    } else {
-      try {
-        final directory = await getApplicationDocumentsDirectory();
-        final path = '${directory.path}/life_rpg_backup.json';
-        final file = io.File(path);
-        await file.writeAsString(data);
-        await Share.shareXFiles([XFile(path)], text: 'Ma sauvegarde Life RPG');
-      } catch (e) {
-        debugPrint('Export error: $e');
-      }
+
+    final fileName = datedFileName('life_rpg_backup');
+    setState(() => _busy = true);
+    try {
+      final path = await saveJsonToDocuments(data, fileName);
+      if (!mounted) return;
+      // `null` : l'utilisateur a annulé, on ne dit rien.
+      if (path == null) return;
+      // Le chemin rendu par Android n'est pas fiable : on donne le nom.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.savedFile(fileName))),
+      );
+    } catch (e) {
+      debugPrint('Export error: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.exportError)),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _importData() async {
-    final t = ref.watch(translationsProvider);
+    final t = ref.read(translationsProvider);
     final result = await FilePicker.platform.pickFiles(
         type: FileType.custom, allowedExtensions: ['json']);
         
     if (result != null) {
+      setState(() => _busy = true);
       try {
         String content;
         if (kIsWeb) {
@@ -59,7 +73,30 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
           final file = io.File(result.files.single.path!);
           content = await file.readAsString();
         }
-        
+
+        // L'import remplace tout : on demande l'accord, un mauvais fichier
+        // ferait perdre les données sans retour possible.
+        if (!mounted) return;
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(t.importConfirmTitle),
+            content: Text(t.importConfirmBody),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(t.cancel),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(t.importConfirmAction,
+                    style: const TextStyle(color: Colors.red)),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+
         ref.read(gameProvider.notifier).importData(content);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -72,6 +109,8 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text('${t.importError}: $details')));
         }
+      } finally {
+        if (mounted) setState(() => _busy = false);
       }
     }
   }
@@ -85,6 +124,31 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (_busy)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: LinearProgressIndicator(),
+            ),
+          _buildFeatureCard(
+            context,
+            t.bets.toUpperCase(),
+            t.inProgress,
+            Icons.casino,
+            Colors.amber,
+            () => Navigator.push(context,
+                MaterialPageRoute(builder: (context) => const BetsScreen())),
+          ),
+          const SizedBox(height: 16),
+          _buildFeatureCard(
+            context,
+            t.guilds.toUpperCase(),
+            t.joinOrCreateGuild,
+            Icons.shield,
+            Colors.green,
+            () => Navigator.push(context,
+                MaterialPageRoute(builder: (context) => const GuildsScreen())),
+          ),
+          const SizedBox(height: 16),
           _buildFeatureCard(
             context,
             t.focusMode,
@@ -95,13 +159,14 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
                 MaterialPageRoute(builder: (context) => const FocusModeScreen())),
           ),
           const SizedBox(height: 16),
+          // Export, import et gestion RGPD au même endroit.
           _buildFeatureCard(
             context,
-            t.backup,
-            t.backupDesc,
+            t.dataAndPrivacy,
+            t.dataAndPrivacyDesc,
             Icons.import_export,
             Colors.amber,
-            () => _showBackupDialog(context, t),
+            () => _showDataDialog(context, t),
           ),
           const SizedBox(height: 16),
           _buildFeatureCard(
@@ -136,16 +201,6 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
           const SizedBox(height: 16),
           _buildFeatureCard(
             context,
-            t.gdpr,
-            t.gdprDesc,
-            Icons.shield,
-            Colors.deepOrange,
-            () => Navigator.push(context,
-                MaterialPageRoute(builder: (context) => const GdprScreen())),
-          ),
-          const SizedBox(height: 16),
-          _buildFeatureCard(
-            context,
             t.donate,
             t.donateDesc,
             Icons.favorite,
@@ -156,6 +211,16 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
                 await launchUrl(uri, mode: LaunchMode.externalApplication);
               }
             },
+          ),
+          const SizedBox(height: 16),
+          _buildFeatureCard(
+            context,
+            '${t.aiAssistant} · ${t.aiBeta}',
+            t.aiAssistantDesc,
+            Icons.auto_awesome,
+            Colors.teal,
+            () => Navigator.push(context,
+                MaterialPageRoute(builder: (context) => const AiScreen())),
           ),
           const SizedBox(height: 16),
           _buildFeatureCard(
@@ -172,11 +237,11 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
     );
   }
 
-  void _showBackupDialog(BuildContext context, Translations t) {
+  void _showDataDialog(BuildContext context, Translations t) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(t.backup),
+        title: Text(t.dataAndPrivacy),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -193,6 +258,15 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
                 onTap: () {
                   Navigator.pop(context);
                   _importData();
+                }),
+            ListTile(
+                leading: const Icon(Icons.shield),
+                title: Text(t.gdpr),
+                subtitle: Text(t.gdprDesc, style: const TextStyle(fontSize: 12)),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const GdprScreen()));
                 }),
           ],
         ),

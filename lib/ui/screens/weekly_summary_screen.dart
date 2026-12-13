@@ -5,6 +5,7 @@ import '../../models/game_models.dart';
 import '../../providers/game_provider.dart';
 import '../../core/translations.dart';
 
+/// Trois chiffres de la semaine, puis un petit graphique jour par jour.
 class WeeklySummaryScreen extends ConsumerWidget {
   const WeeklySummaryScreen({super.key});
 
@@ -15,67 +16,165 @@ class WeeklySummaryScreen extends ConsumerWidget {
     final notifier = ref.read(gameProvider.notifier);
     final xpLog = notifier.getWeeklyXpLog();
     final totalXp = notifier.totalWeeklyXp;
-    final completedQuests = gameState.quests.where((q) => q.status == QuestStatus.completed).length;
+    // Quêtes terminées cette semaine uniquement (pas le total à vie).
+    final now = DateTime.now();
+    final weekStart =
+        DateTime(now.year, now.month, now.day - (now.weekday - 1));
+    final completedQuests = gameState.quests
+        .where((q) =>
+            q.status == QuestStatus.completed &&
+            q.lastCompletedDate != null &&
+            !q.lastCompletedDate!.isBefore(weekStart))
+        .length;
+    // Jours où au moins une quête a donné de l'XP.
+    final activeDays = xpLog.where((xp) => xp > 0).length;
 
     final days = [t.dayMon, t.dayTue, t.dayWed, t.dayThu, t.dayFri, t.daySat, t.daySun];
+    final grey = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Scaffold(
       appBar: AppBar(title: Text(t.weeklySummary)),
-      body: Padding(
+      body: ListView(
         padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    Text('$totalXp', style: const TextStyle(fontSize: 48, fontWeight: FontWeight.bold, color: Colors.cyan)),
-                    Text(t.xpThisWeek, style: const TextStyle(color: Colors.grey)),
-                    const SizedBox(height: 12),
-                    Text('$completedQuests ${t.questsCompletedLabel}', style: TextStyle(color: Colors.amber)),
-                  ],
-                ),
+        children: [
+          Text(
+            '${weekStart.day}/${weekStart.month} → ${now.day}/${now.month}',
+            style: TextStyle(color: grey, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Number(
+                    value: '$totalXp',
+                    label: t.xpThisWeek,
+                    color: Colors.cyan,
+                    grey: grey,
+                  ),
+                  _divider(context),
+                  _Number(
+                    value: '$completedQuests',
+                    label: t.questsCompletedLabel,
+                    color: Colors.amber,
+                    grey: grey,
+                  ),
+                  _divider(context),
+                  _Number(
+                    value: '$activeDays / 7',
+                    label: t.weekActiveDays,
+                    color: Colors.green,
+                    grey: grey,
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 24),
-            Text(t.xpPerDay, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            const SizedBox(height: 16),
-            Expanded(
-              child: BarChart(
-                BarChartData(
-                  alignment: BarChartAlignment.spaceAround,
-                  maxY: xpLog.isEmpty ? 100 : xpLog.reduce((a, b) => a > b ? a : b).toDouble().clamp(100, double.infinity),
-                  barGroups: xpLog.asMap().entries.map((e) => BarChartGroupData(
-                    x: e.key,
-                    barRods: [BarChartRodData(
+          ),
+          const SizedBox(height: 24),
+          Text(
+            t.xpPerDay,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 220,
+            child: BarChart(
+              BarChartData(
+                alignment: BarChartAlignment.spaceAround,
+                maxY: xpLog.isEmpty
+                    ? 100
+                    : xpLog
+                        .reduce((a, b) => a > b ? a : b)
+                        .toDouble()
+                        .clamp(100, double.infinity),
+                barGroups: xpLog.asMap().entries.map((e) => BarChartGroupData(
+                  x: e.key,
+                  barRods: [
+                    BarChartRodData(
                       toY: e.value.toDouble().clamp(0, double.infinity),
                       color: Colors.cyan,
                       width: 20,
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
-                    )],
-                  )).toList(),
-                  titlesData: FlTitlesData(
-                    leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    bottomTitles: AxisTitles(sideTitles: SideTitles(
+                      borderRadius:
+                          const BorderRadius.vertical(top: Radius.circular(6)),
+                    )
+                  ],
+                )).toList(),
+                titlesData: FlTitlesData(
+                  leftTitles:
+                      const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  rightTitles:
+                      const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  topTitles:
+                      const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
                       showTitles: true,
                       getTitlesWidget: (value, meta) {
                         final idx = value.toInt();
-                        if (idx < 0 || idx >= days.length) return const SizedBox.shrink();
-                        return Text(days[idx], style: const TextStyle(fontSize: 10));
+                        if (idx < 0 || idx >= days.length) {
+                          return const SizedBox.shrink();
+                        }
+                        return Text(days[idx],
+                            style: const TextStyle(fontSize: 12));
                       },
-                    )),
+                    ),
                   ),
-                  borderData: FlBorderData(show: false),
-                  gridData: const FlGridData(show: false),
                 ),
+                borderData: FlBorderData(show: false),
+                gridData: const FlGridData(show: false),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _divider(BuildContext context) => Container(
+        width: 1,
+        height: 40,
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
+      );
+}
+
+class _Number extends StatelessWidget {
+  final String value;
+  final String label;
+  final Color color;
+  final Color grey;
+
+  const _Number({
+    required this.value,
+    required this.label,
+    required this.color,
+    required this.grey,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 30,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11, color: grey),
+          ),
+        ],
       ),
     );
   }

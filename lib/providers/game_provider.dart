@@ -10,9 +10,12 @@ import '../services/notification_service.dart';
 import '../services/server_service.dart';
 import '../services/chat_service.dart';
 import '../services/widget_service.dart';
+import '../services/auto_verify_service.dart';
+import '../core/auto_verify.dart';
 import '../core/offline_manager.dart';
 import '../core/data_migration.dart';
 import '../core/utils.dart';
+import '../core/progression.dart';
 import '../core/translations.dart';
 
 Object _unset = Object();
@@ -89,6 +92,12 @@ class GameState {
   final List<ShopItem> shopItems;
   final List<LootBox> lootBoxes;
   final int lootBoxProgress;
+  /// Quêtes terminées depuis le début de la semaine (coffre hebdomadaire).
+  final int weeklyChestProgress;
+  /// Lundi 00:00 de la semaine du coffre en cours.
+  final DateTime? weeklyChestWeekStart;
+  /// Coffre hebdomadaire déjà ouvert cette semaine.
+  final bool weeklyChestClaimed;
   final List<int> weeklyXpLog;
   final DateTime? lastWeeklyLogWeekStart;
   final DateTime? lastPenaltyDate;
@@ -119,6 +128,9 @@ class GameState {
     this.shopItems = const [],
     this.lootBoxes = const [],
     this.lootBoxProgress = 0,
+    this.weeklyChestProgress = 0,
+    this.weeklyChestWeekStart,
+    this.weeklyChestClaimed = false,
     this.weeklyXpLog = const [],
     this.lastWeeklyLogWeekStart,
     this.lastPenaltyDate,
@@ -130,6 +142,18 @@ class GameState {
     this.guildOffline = false,
     this.guildEncryptionKeys = const {},
   }) : currentGuild = currentGuild;
+
+  /// Étapes d'un objectif, dans l'ordre du journal.
+  List<Quest> stepsOf(String goalId) =>
+      quests.where((q) => q.parentId == goalId).toList();
+
+  /// Vrai si [questId] contient au moins une étape : c'est un objectif.
+  bool isGoal(String questId) => quests.any((q) => q.parentId == questId);
+
+  /// Nombre d'étapes terminées de cet objectif.
+  int doneStepsOf(String goalId) => quests
+      .where((q) => q.parentId == goalId && q.status == QuestStatus.completed)
+      .length;
 
 GameState copyWith({
     UserProfile? user,
@@ -153,6 +177,9 @@ GameState copyWith({
     List<ShopItem>? shopItems,
     List<LootBox>? lootBoxes,
     int? lootBoxProgress,
+    int? weeklyChestProgress,
+    DateTime? weeklyChestWeekStart,
+    bool? weeklyChestClaimed,
     List<int>? weeklyXpLog,
     DateTime? lastWeeklyLogWeekStart,
     DateTime? lastPenaltyDate,
@@ -184,6 +211,9 @@ GameState copyWith({
       shopItems: shopItems ?? this.shopItems,
       lootBoxes: lootBoxes ?? this.lootBoxes,
       lootBoxProgress: lootBoxProgress ?? this.lootBoxProgress,
+      weeklyChestProgress: weeklyChestProgress ?? this.weeklyChestProgress,
+      weeklyChestWeekStart: weeklyChestWeekStart ?? this.weeklyChestWeekStart,
+      weeklyChestClaimed: weeklyChestClaimed ?? this.weeklyChestClaimed,
       weeklyXpLog: weeklyXpLog ?? this.weeklyXpLog,
       lastWeeklyLogWeekStart: lastWeeklyLogWeekStart ?? this.lastWeeklyLogWeekStart,
       lastPenaltyDate: lastPenaltyDate ?? this.lastPenaltyDate,
@@ -207,6 +237,9 @@ GameState copyWith({
     'shopItems': shopItems.map((s) => s.toJson()).toList(),
     'lootBoxes': lootBoxes.map((l) => l.toJson()).toList(),
     'lootBoxProgress': lootBoxProgress,
+    'weeklyChestProgress': weeklyChestProgress,
+    'weeklyChestWeekStart': weeklyChestWeekStart?.toIso8601String(),
+    'weeklyChestClaimed': weeklyChestClaimed,
     'weeklyXpLog': weeklyXpLog,
     'lastWeeklyLogWeekStart': lastWeeklyLogWeekStart?.toIso8601String(),
     'lastPenaltyDate': lastPenaltyDate?.toIso8601String(),
@@ -288,6 +321,9 @@ GameState copyWith({
       shopItems: _safeList<ShopItem>(json['shopItems'], (s) => ShopItem.fromJson(s as Map<String, dynamic>)),
       lootBoxes: _safeList<LootBox>(json['lootBoxes'], (l) => LootBox.fromJson(l as Map<String, dynamic>)),
       lootBoxProgress: max(0, safeInt(json['lootBoxProgress'], 0)),
+      weeklyChestProgress: max(0, safeInt(json['weeklyChestProgress'], 0)),
+      weeklyChestWeekStart: _safeDate(json['weeklyChestWeekStart']),
+      weeklyChestClaimed: json['weeklyChestClaimed'] == true,
       weeklyXpLog: _parseWeeklyXpLog(json['weeklyXpLog']),
       lastWeeklyLogWeekStart: _safeDate(json['lastWeeklyLogWeekStart']),
       lastPenaltyDate: _safeDate(json['lastPenaltyDate']),
@@ -353,12 +389,14 @@ Map<String, dynamic> normalizeImportedGameData(String jsonString) {
     'lastCheckIn', 'badgeIds', 'badges', 'coins', 'soundVolume', 'soundEnabled',
     'hapticLevel', 'streakFreezeDaysLeft', 'streakFreezeActive', 'dailyRewardDay',
     'lastDailyRewardDate', 'characterParts', 'unlockedCharacterParts',
-    'xpMultiplier', 'claimedStreakMilestones', 'referralCode', 'referredBy',
-    'referralSubmitted',
+    'xpMultiplier', 'xpBoostUntil', 'comboDays', 'lastComboDate',
+    'claimedStreakMilestones', 'referralCode',
+    'referredBy', 'referralSubmitted',
   };
   const knownDataKeys = {
     'user', 'skills', 'quests', 'rewards', 'categories', 'bets',
     'availableBadges', 'shopItems', 'lootBoxes', 'lootBoxProgress',
+    'weeklyChestProgress', 'weeklyChestWeekStart', 'weeklyChestClaimed',
     'weeklyXpLog', 'lastWeeklyLogWeekStart', 'lastPenaltyDate',
     'eveningLog', 'currentGuild', 'availableGuilds', 'myGuilds',
     'guildLeaderboard', 'guildMembers', 'guildInvitations', 'guildQuests',
@@ -384,6 +422,7 @@ Map<String, dynamic> normalizeImportedGameData(String jsonString) {
     data['user'] = _normalizeImportedNumericFields(user, {
       'globalXp', 'level', 'streak', 'coins', 'hapticLevel',
       'streakFreezeDaysLeft', 'dailyRewardDay', 'xpMultiplier', 'soundVolume',
+      'comboDays',
     });
     final importedUser = data['user'] as Map<String, dynamic>;
     for (final key in {'badgeIds', 'badges', 'unlockedCharacterParts', 'claimedStreakMilestones'}) {
@@ -427,6 +466,10 @@ Map<String, dynamic> normalizeImportedGameData(String jsonString) {
     {'lootBoxProgress': data['lootBoxProgress'] ?? 0},
     {'lootBoxProgress'},
   )['lootBoxProgress'];
+  data['weeklyChestProgress'] = _normalizeImportedNumericFields(
+    {'weeklyChestProgress': data['weeklyChestProgress'] ?? 0},
+    {'weeklyChestProgress'},
+  )['weeklyChestProgress'];
   const listKeys = {
     'skills', 'quests', 'rewards', 'categories', 'bets', 'availableBadges',
     'shopItems', 'lootBoxes', 'eveningLog', 'availableGuilds', 'myGuilds',
@@ -575,8 +618,31 @@ void _validateImportedList(
 }
 
 class GameNotifier extends Notifier<GameState> {
+  /// Minuteurs de quête optionnels, en mémoire pour la session en cours.
+  final Map<String, Timer> _questTimers = {};
+  final Map<String, DateTime> _questTimerEnds = {};
+  /// Sessions GPS en cours pour la vérification automatique.
+  final Map<String, DistanceSession> _distanceSessions = {};
+  DateTime? _lastAutoVerifyAt;
+  /// Dernier rafraîchissement de la clé de chat par guilde (anti-rafale).
+  final Map<String, DateTime> _lastKeyRefreshAt = {};
+
+  /// Textes des notifications, dans la langue choisie par l'utilisateur.
+  Translations get _t => ref.read(translationsProvider);
+
   @override
   GameState build() {
+    ref.onDispose(() {
+      for (final timer in _questTimers.values) {
+        timer.cancel();
+      }
+      _questTimers.clear();
+      _questTimerEnds.clear();
+      for (final session in _distanceSessions.values) {
+        session.cancel();
+      }
+      _distanceSessions.clear();
+    });
     try {
       final savedData = OfflineManager.getData('game_data');
       if (savedData != null && savedData is Map<String, dynamic>) {
@@ -602,11 +668,41 @@ class GameNotifier extends Notifier<GameState> {
           loaded = loaded.copyWith(skills: fixedSkills);
           OfflineManager.saveData('game_data', loaded.toJson());
         }
+        // Nettoie un boost XP ×2 arrivé à expiration.
+        final boostUntil = loaded.user.xpBoostUntil;
+        if (boostUntil != null && DateTime.now().isAfter(boostUntil)) {
+          loaded = loaded.copyWith(
+            user: loaded.user.copyWith(
+              xpMultiplier: 1.0,
+              xpBoostUntil: DateTime.fromMillisecondsSinceEpoch(0),
+            ),
+          );
+          OfflineManager.saveData('game_data', loaded.toJson());
+        }
+        final refreshedChest = _refreshWeeklyChest(loaded);
+        if (!identical(refreshedChest, loaded)) {
+          loaded = refreshedChest;
+          OfflineManager.saveData('game_data', loaded.toJson());
+        }
         Future.microtask(() { try { checkBadges(); } catch (_) {} });
         return loaded;
       }
     } catch (e, stacktrace) {
       debugPrint("Erreur critique lors du chargement des données: $e\n$stacktrace");
+      // Sauvegarde illisible : on tente la copie de secours avant de repartir
+      // sur un état vide, pour ne pas effacer la progression en silence.
+      try {
+        final backup = OfflineManager.getData('game_data_backup');
+        if (backup is Map<String, dynamic>) {
+          final restored = GameState.fromJson(migrateData(backup));
+          debugPrint('Sauvegarde principale illisible : restauration du backup.');
+          OfflineManager.saveData('game_data', restored.toJson());
+          Future.microtask(() { try { checkBadges(); } catch (_) {} });
+          return restored;
+        }
+      } catch (backupError) {
+        debugPrint("Restauration du backup impossible: $backupError");
+      }
     }
     return _buildDefaultState();
   }
@@ -673,6 +769,7 @@ class GameNotifier extends Notifier<GameState> {
 
   Timer? _saveTimer;
   int _saveCounter = 0;
+  String? _lastWidgetFingerprint;
   Timer? _statsPushTimer;
   String? _lastPushedStats;
   DateTime? _lastStatsPushAt;
@@ -687,24 +784,6 @@ class GameNotifier extends Notifier<GameState> {
         OfflineManager.saveData('game_data', state.toJson());
 
         final user = state.user;
-        WidgetService.updateWidget(
-          level: user.level,
-          streak: user.streak,
-          coins: user.coins,
-        );
-
-        final xpForCurrent = xpForLevel(user.level);
-        final xpForNext = xpForLevel(user.level + 1);
-        WidgetService.updateProgressWidget(
-          level: user.level,
-          xp: user.globalXp,
-          xpForCurrent: xpForCurrent,
-          xpForNext: xpForNext,
-          streak: user.streak,
-          coins: user.coins,
-          title: user.currentTitle,
-        );
-
         final now = DateTime.now();
         final todayQuests = state.quests.where((q) {
           if (q.frequency == QuestFrequency.daily) return true;
@@ -717,13 +796,36 @@ class GameNotifier extends Notifier<GameState> {
           return false;
         }).toList();
         final dailyQuests = todayQuests.where((q) => q.frequency == QuestFrequency.daily).take(5).toList();
-        WidgetService.updateDailyQuestsWidget(dailyQuests);
-        WidgetService.updateCalendarWidget(
-          year: now.year,
-          month: now.month,
-          todayDay: now.day,
-          quests: todayQuests,
-        );
+
+        // Les widgets natifs coûtent 4 appels de plateforme : on ne les met à
+        // jour que si quelque chose d'affiché a réellement changé.
+        final widgetFingerprint = '${user.level}|${user.globalXp}|${user.streak}|'
+            '${user.coins}|${user.currentTitle}|${todayQuests.length}|'
+            '${dailyQuests.map((q) => '${q.title}:${q.status.name}').join(',')}';
+        if (widgetFingerprint != _lastWidgetFingerprint) {
+          _lastWidgetFingerprint = widgetFingerprint;
+          WidgetService.updateWidget(
+            level: user.level,
+            streak: user.streak,
+            coins: user.coins,
+          );
+          WidgetService.updateProgressWidget(
+            level: user.level,
+            xp: user.globalXp,
+            xpForCurrent: xpForLevel(user.level),
+            xpForNext: xpForLevel(user.level + 1),
+            streak: user.streak,
+            coins: user.coins,
+            title: user.currentTitle,
+          );
+          WidgetService.updateDailyQuestsWidget(dailyQuests);
+          WidgetService.updateCalendarWidget(
+            year: now.year,
+            month: now.month,
+            todayDay: now.day,
+            quests: todayQuests,
+          );
+        }
 
         // Les classements lisent les stats serveur : on les pousse dès qu'elles
         // changent (et pas seulement au prochain lancement de l'app).
@@ -807,10 +909,14 @@ class GameNotifier extends Notifier<GameState> {
     return false;
   }
 
-  bool _unlockBadge(List<String> badgeIds, String id, String title, {String prefix = "Nouveau Badge !"}) {
+  bool _unlockBadge(List<String> badgeIds, String id, String title,
+      {String? prefix}) {
     if (!badgeIds.contains(id)) {
       badgeIds.add(id);
-      NotificationService.showFeedback(prefix, "Vous avez débloqué : $title");
+      NotificationService.showFeedback(
+        prefix ?? _t.notif('badgeTitle'),
+        _t.notif('badgeBody', {'title': title}),
+      );
       return true;
     }
     return false;
@@ -819,6 +925,16 @@ class GameNotifier extends Notifier<GameState> {
   // ====== ÉCONOMIE ======
 
   int get coins => state.user.coins;
+
+  /// Quêtes terminées aujourd'hui (toutes fréquences confondues).
+  int get completedToday {
+    final now = DateTime.now();
+    return state.quests
+        .where((q) =>
+            q.status == QuestStatus.completed &&
+            isSameDay(q.lastCompletedDate, now))
+        .length;
+  }
 
   void addCoins(int amount, {bool save = true}) {
     state = state.copyWith(user: state.user.copyWith(coins: max(0, state.user.coins + amount)));
@@ -839,31 +955,40 @@ class GameNotifier extends Notifier<GameState> {
 
     if (item.type == 'character_part' && item.value != null) {
       if (state.user.unlockedCharacterParts.contains(item.value)) {
-        NotificationService.showFeedback("Déjà possédé !", "Vous avez déjà cet objet.");
+        NotificationService.showFeedback(
+          _t.notif('alreadyOwnedTitle'), _t.notif('alreadyOwnedItem'));
         return false;
       }
     }
     if (item.type == 'title' && item.value != null) {
       if (state.user.badgeIds.contains('title_${item.value}')) {
-        NotificationService.showFeedback("Déjà possédé !", "Vous avez déjà ce titre.");
+        NotificationService.showFeedback(
+          _t.notif('alreadyOwnedTitle'), _t.notif('alreadyOwnedTitleItem'));
         return false;
       }
     }
 
     if (!spendCoins(item.cost)) {
-      NotificationService.showFeedback("Pas assez de pièces !", "Vous n'avez pas assez de pièces pour cet achat.");
+      NotificationService.showFeedback(
+        _t.notEnoughCoins, _t.notif('noCoinsBody'));
       return false;
     }
     
     if (item.type == 'streak_freeze') {
       final count = item.id == 'freeze_3' ? 3 : 1;
       state = state.copyWith(user: state.user.copyWith(streakFreezeDaysLeft: state.user.streakFreezeDaysLeft + count));
-      NotificationService.showFeedback("Achat réussi !", "Gel de série prolongé de $count jour(s).");
+      NotificationService.showFeedback(
+        _t.notif('purchaseTitle'),
+        _t.notif('freezeExtended', {'days': count}),
+      );
     } else if (item.type == 'title') {
       final currentBadgeIds = List<String>.from(state.user.badgeIds);
       currentBadgeIds.add('title_${item.value}');
       state = state.copyWith(user: state.user.copyWith(badgeIds: currentBadgeIds));
-      NotificationService.showFeedback("Titre débloqué !", "Vous avez débloqué : ${item.value}");
+      NotificationService.showFeedback(
+        _t.notif('purchaseTitle'),
+        _t.notif('titleUnlockedBody', {'name': item.value ?? ''}),
+      );
     } else if (item.type == 'character_part' && item.value != null) {
       final parts = List<String>.from(state.user.unlockedCharacterParts);
       parts.add(item.value!);
@@ -871,7 +996,18 @@ class GameNotifier extends Notifier<GameState> {
       final cat = UserProfile.allParts.where((p) => p.id == item.value).firstOrNull?.category;
       if (cat != null) currentParts[cat] = item.value!;
       state = state.copyWith(user: state.user.copyWith(unlockedCharacterParts: parts, characterParts: currentParts));
-      NotificationService.showFeedback("Pièce débloquée !", "Vous avez débloqué : ${item.name} (équipé automatiquement)");
+      NotificationService.showFeedback(
+        _t.notif('partUnlockedTitle'),
+        _t.notif('partUnlockedBody', {'name': item.name}),
+      );
+    } else if (item.type == 'boost') {
+      final until = DateTime.now().add(const Duration(hours: 24));
+      state = state.copyWith(user: state.user.copyWith(
+        xpMultiplier: max(state.user.xpMultiplier, 2.0),
+        xpBoostUntil: until,
+      ));
+      NotificationService.showFeedback(
+        _t.notif('boostTitle'), _t.notif('boostBody'));
     }
     
     _saveAllToHive();
@@ -907,8 +1043,12 @@ class GameNotifier extends Notifier<GameState> {
     _checkStreakMilestones();
     
     NotificationService.showFeedback(
-      "Récompense quotidienne !",
-      "Jour $newDay : +$coinsGained pièces  (x${newMultiplier.toStringAsFixed(1)})",
+      _t.notif('dailyRewardTitle'),
+      _t.notif('dailyRewardBody', {
+        'day': newDay,
+        'coins': coinsGained,
+        'mult': newMultiplier.toStringAsFixed(1),
+      }),
     );
     if (state.user.soundVolume > 0 || state.user.hapticLevel > 0) {
       AudioService.playSuccess(volume: state.user.soundVolume, hapticLevel: state.user.hapticLevel);
@@ -921,42 +1061,59 @@ class GameNotifier extends Notifier<GameState> {
   void checkDailyPenalties() {
     final now = DateTime.now();
     if (state.lastPenaltyDate != null && isSameDay(state.lastPenaltyDate!, now)) return;
+    state = _refreshWeeklyChest(state);
 
-    final resetQuests = state.quests.map((q) {
-      if (q.frequency == QuestFrequency.daily &&
-          q.status == QuestStatus.completed &&
-          q.lastCompletedDate != null &&
-          !isSameDay(q.lastCompletedDate!, now)) {
-        return q.copyWith(status: QuestStatus.todo, lastCompletedDate: null);
-      }
-      return q;
-    }).toList();
-
-    final dailyQuests = resetQuests.where((q) => q.frequency == QuestFrequency.daily).toList();
-    int penalty = 0;
     int streakFreezeLeft = state.user.streakFreezeDaysLeft;
     bool usedFreeze = false;
 
-    for (final quest in dailyQuests) {
-      if (quest.lastCompletedDate == null || !isSameDay(quest.lastCompletedDate!, now)) {
-        if (streakFreezeLeft > 0) {
-          streakFreezeLeft--;
-          usedFreeze = true;
-        } else {
-          penalty += quest.xpRewardValue ~/ 2;
-        }
+    // Une quête terminée sur une période passée est simplement réinitialisée
+    // pour la période en cours : elle a bien été faite, donc aucune pénalité.
+    // Les quêtes hebdomadaires et mensuelles suivaient la même règle et
+    // restaient cochées pour toujours.
+    final resetQuests = state.quests.map((q) {
+      if (q.status != QuestStatus.completed) return q;
+      if (!shouldResetCompletedQuest(q.frequency, q.lastCompletedDate, now)) {
+        return q;
+      }
+      return q.copyWith(status: QuestStatus.todo);
+    }).toList();
+
+    int penalty = 0;
+    for (final quest in state.quests.where((q) => q.frequency == QuestFrequency.daily)) {
+      // Une quête créée aujourd'hui n'a pas encore eu l'occasion d'être faite.
+      if (daysBetweenDates(quest.createdAt, now) < 1) continue;
+      final last = quest.lastCompletedDate;
+      // Faite aujourd'hui ou hier : rien à signaler.
+      if (last != null && daysBetweenDates(last, now) <= 1) continue;
+      if (streakFreezeLeft > 0) {
+        streakFreezeLeft--;
+        usedFreeze = true;
+      } else {
+        penalty += quest.xpRewardValue ~/ 2;
+      }
+    }
+
+    // La série se casse après une journée entière sans récompense quotidienne.
+    bool streakBroken = false;
+    final lastReward = state.user.lastDailyRewardDate;
+    if (lastReward != null && daysBetweenDates(lastReward, now) >= 2) {
+      if (streakFreezeLeft > 0) {
+        streakFreezeLeft--;
+        usedFreeze = true;
+      } else {
+        streakBroken = true;
       }
     }
 
     final user = state.user;
+    // Un jour complet sans combo validé remet le compteur à zéro.
+    final comboExpired = isComboExpired(user.lastComboDate, now);
     int? newGlobalXp;
     int? newCoins;
-    double? newXpMultiplier;
 
     if (penalty > 0) {
       newGlobalXp = max(0, user.globalXp - penalty);
       newCoins = max(0, user.coins - (penalty ~/ 10));
-      newXpMultiplier = 1.0;
     }
 
     state = state.copyWith(
@@ -965,17 +1122,30 @@ class GameNotifier extends Notifier<GameState> {
         globalXp: newGlobalXp ?? user.globalXp,
         level: newGlobalXp != null ? _calculateLevel(newGlobalXp) : user.level,
         coins: newCoins ?? user.coins,
-        xpMultiplier: newXpMultiplier ?? user.xpMultiplier,
+        xpMultiplier: penalty > 0 ? 1.0 : user.xpMultiplier,
+        comboDays: comboExpired ? 0 : user.comboDays,
+        streak: streakBroken ? 0 : user.streak,
         streakFreezeDaysLeft: streakFreezeLeft,
       ),
       lastPenaltyDate: now,
     );
 
+    if (streakBroken) {
+      NotificationService.showFeedback(
+        _t.notif('streakLostTitle'), _t.notif('streakLostBody'));
+    }
     if (usedFreeze) {
-      NotificationService.showFeedback("Gel de série utilisé !", "Votre série est protégée pour aujourd'hui.");
+      NotificationService.showFeedback(
+        _t.notif('freezeUsedTitle'), _t.notif('freezeUsedBody'));
     }
     if (penalty > 0) {
-      NotificationService.showFeedback("Pénalité !", "Quêtes quotidiennes non faites : -$penalty XP, -${penalty ~/ 10} pièces. Multiplicateur réinitialisé.");
+      NotificationService.showFeedback(
+        _t.notif('penaltyTitle'),
+        _t.notif('penaltyBody', {
+          'xp': penalty,
+          'coins': penalty ~/ 10,
+        }),
+      );
     }
     _saveAllToHive();
   }
@@ -985,11 +1155,84 @@ class GameNotifier extends Notifier<GameState> {
   void activateStreakFreeze() {
     if (!spendCoins(50)) return;
     state = state.copyWith(user: state.user.copyWith(streakFreezeDaysLeft: state.user.streakFreezeDaysLeft + 1));
-    NotificationService.showFeedback("Série gelée !", "Votre prochaine journée manquée ne cassera pas votre série.");
+    NotificationService.showFeedback(
+      _t.notif('streakFrozenTitle'), _t.notif('streakFrozenBody'));
     _saveAllToHive();
   }
 
   // ====== COFFRES / LOOT BOXES ======
+
+  /// Quêtes à terminer dans la journée pour valider le combo.
+  static const int comboDailyTarget = 3;
+  /// Quêtes à terminer dans la semaine pour ouvrir le coffre hebdomadaire.
+  static const int weeklyChestTarget = 10;
+
+  /// Lundi 00:00 de la semaine en cours.
+  DateTime get _currentWeekStart => weekStartFor(DateTime.now());
+
+  /// Remet le coffre hebdomadaire à zéro si la semaine a changé.
+  GameState _refreshWeeklyChest(GameState s) {
+    if (shouldResetWeeklyChest(s.weeklyChestWeekStart, DateTime.now())) {
+      return s.copyWith(
+        weeklyChestProgress: 0,
+        weeklyChestWeekStart: weekStartFor(DateTime.now()),
+        weeklyChestClaimed: false,
+      );
+    }
+    return s;
+  }
+
+  /// Valide le combo du jour dès la 3e quête terminée.
+  void _updateDailyCombo(List<Quest> quests) {
+    final now = DateTime.now();
+    final completed = quests
+        .where((q) =>
+            q.status == QuestStatus.completed &&
+            isSameDay(q.lastCompletedDate, now))
+        .length;
+    final result = resolveDailyCombo(
+      completedToday: completed,
+      comboDays: state.user.comboDays,
+      lastComboDate: state.user.lastComboDate,
+      dailyTarget: comboDailyTarget,
+      now: now,
+    );
+    if (result == null) return;
+    state = state.copyWith(
+      user: state.user.copyWith(
+        comboDays: result.comboDays,
+        lastComboDate: now,
+        coins: state.user.coins + result.coinReward,
+      ),
+    );
+    NotificationService.showFeedback(
+      _t.notif('comboTitle'),
+      _t.notif('comboBody', {
+        'days': result.comboDays,
+        'coins': result.coinReward,
+      }),
+    );
+  }
+
+  /// Ouvre le coffre hebdomadaire si assez de quêtes ont été terminées.
+  String? openWeeklyChest() {
+    state = _refreshWeeklyChest(state);
+    if (state.weeklyChestClaimed ||
+        state.weeklyChestProgress < weeklyChestTarget) {
+      return null;
+    }
+    const coinReward = 100;
+    state = state.copyWith(
+      user: state.user.copyWith(
+        coins: state.user.coins + coinReward,
+        streakFreezeDaysLeft: state.user.streakFreezeDaysLeft + 1,
+      ),
+      weeklyChestClaimed: true,
+    );
+    _saveAllToHive();
+    final t = ref.read(translationsProvider);
+    return '+$coinReward ${t.coinsLabel.toLowerCase()} · +1 ${t.streakFreezeLabel}';
+  }
 
   void addLootBoxProgress({bool save = true}) {
     state = state.copyWith(lootBoxProgress: state.lootBoxProgress + 1);
@@ -1001,19 +1244,29 @@ class GameNotifier extends Notifier<GameState> {
     if (save) _saveAllToHive();
   }
 
-  String? openLootBox() {
+  String? openLootBox({String? boxId}) {
     if (state.lootBoxes.isEmpty) return null;
-    final eligible = state.lootBoxes.where((b) => state.lootBoxProgress >= b.questsRequired).toList();
+    final eligible =
+        state.lootBoxes.where((b) => state.lootBoxProgress >= b.questsRequired).toList();
     if (eligible.isEmpty) return null;
 
-    final box = eligible.first;
+    LootBox? box;
+    if (boxId != null) {
+      box = eligible.where((b) => b.id == boxId).firstOrNull;
+    } else {
+      // Par défaut, ouvre le meilleur coffre accessible.
+      eligible.sort((a, b) => b.questsRequired.compareTo(a.questsRequired));
+      box = eligible.first;
+    }
+    if (box == null) return null;
     final coinReward = 20 + Random().nextInt(80);
 
     bool gotBadge = false;
     List<String>? currentBadgeIds;
     if (Random().nextDouble() < 0.3) {
       currentBadgeIds = List<String>.from(state.user.badgeIds);
-      _unlockBadge(currentBadgeIds, 'loot_found', 'Chercheur de Trésor 🎲', prefix: 'Badge spécial coffre !');
+      _unlockBadge(currentBadgeIds, 'loot_found', 'Chercheur de Trésor 🎲',
+          prefix: _t.notif('badgeSpecialTitle'));
       gotBadge = true;
     }
 
@@ -1092,7 +1345,10 @@ class GameNotifier extends Notifier<GameState> {
       if (!currentParts.contains(part.id) && user.canUnlockPart(part.id)) {
         currentParts.add(part.id);
         changed = true;
-        NotificationService.showFeedback("Nouvelle pièce !", "${part.label} débloqué !");
+        NotificationService.showFeedback(
+          _t.notif('newPartTitle'),
+          _t.notif('newPartBody', {'name': part.label}),
+        );
       }
     }
 
@@ -1111,6 +1367,15 @@ class GameNotifier extends Notifier<GameState> {
     }
   }
 
+  /// Multiplicateur XP réellement appliqué (le boost ×2 expire après 24 h).
+  double get _activeXpMultiplier {
+    final until = state.user.xpBoostUntil;
+    if (until != null && DateTime.now().isBefore(until)) {
+      return max(state.user.xpMultiplier, 2.0);
+    }
+    return state.user.xpMultiplier;
+  }
+
   // ====== PALIERS DE STREAK ======
 
   void _checkStreakMilestones() {
@@ -1124,7 +1389,10 @@ class GameNotifier extends Notifier<GameState> {
         final coins = UserProfile.milestoneCoins[milestone] ?? 0;
         state = state.copyWith(user: state.user.copyWith(coins: state.user.coins + coins, claimedStreakMilestones: current));
         changed = true;
-        NotificationService.showFeedback("Palier de série !", "$milestone jours ! +$coins pièces ! 🎉");
+        NotificationService.showFeedback(
+          _t.notif('milestoneTitle'),
+          _t.notif('milestoneBody', {'days': milestone, 'coins': coins}),
+        );
       }
     }
 
@@ -1163,7 +1431,10 @@ class GameNotifier extends Notifier<GameState> {
       eveningLog: [...state.eveningLog, entry],
       user: state.user.copyWith(coins: state.user.coins + coinReward),
     );
-    NotificationService.showFeedback("Bilan du soir !", "+$coinReward pièces pour votre journal 📝");
+    NotificationService.showFeedback(
+      _t.notif('eveningTitle'),
+      _t.notif('eveningBody', {'coins': coinReward}),
+    );
     _saveAllToHive();
   }
 
@@ -1185,21 +1456,27 @@ class GameNotifier extends Notifier<GameState> {
       eveningLog: state.eveningLog.where((e) => e.id != id).toList(),
       user: state.user.copyWith(coins: max(0, state.user.coins - entry.coinReward)),
     );
-    NotificationService.showFeedback("Bilan supprimé", entry.coinReward > 0 ? '-${entry.coinReward}💰 retirées' : 'Entrée retirée de votre journal');
+    NotificationService.showFeedback(
+      _t.notif('eveningDeletedTitle'),
+      entry.coinReward > 0
+          ? _t.notif('eveningDeletedCoins', {'coins': entry.coinReward})
+          : _t.notif('eveningDeletedEntry'),
+    );
     _saveAllToHive();
   }
 
   void addFocusXp(int minutes) {
     final bonus = levelBonusFactor(state.user.level);
-    final xpGain = (minutes * 5 * bonus * state.user.xpMultiplier).round();
+    final xpGain = (minutes * 5 * bonus * _activeXpMultiplier).round();
     final newGlobalXp = state.user.globalXp + xpGain;
     
     final currentBadgeIds = List<String>.from(state.user.badgeIds);
 
-    if (minutes >= 60) _unlockBadge(currentBadgeIds, 'focus_60', 'Concentration Absolue', prefix: 'Nouveau Badge Focus !');
-    if (minutes >= 20) _unlockBadge(currentBadgeIds, 'focus_20', 'Maître Zen', prefix: 'Nouveau Badge Focus !');
-    if (minutes >= 10) _unlockBadge(currentBadgeIds, 'focus_10', 'Esprit Calme', prefix: 'Nouveau Badge Focus !');
-    if (minutes >= 5) _unlockBadge(currentBadgeIds, 'focus_5', 'Moine Novice', prefix: 'Nouveau Badge Focus !');
+    final focusPrefix = _t.notif('badgeFocusTitle');
+    if (minutes >= 60) _unlockBadge(currentBadgeIds, 'focus_60', 'Concentration Absolue', prefix: focusPrefix);
+    if (minutes >= 20) _unlockBadge(currentBadgeIds, 'focus_20', 'Maître Zen', prefix: focusPrefix);
+    if (minutes >= 10) _unlockBadge(currentBadgeIds, 'focus_10', 'Esprit Calme', prefix: focusPrefix);
+    if (minutes >= 5) _unlockBadge(currentBadgeIds, 'focus_5', 'Moine Novice', prefix: focusPrefix);
 
     state = state.copyWith(
       user: state.user.copyWith(
@@ -1213,19 +1490,52 @@ class GameNotifier extends Notifier<GameState> {
     _saveAllToHive();
   }
 
+  /// Réorganise les quêtes.
+  ///
+  /// L'affichage groupe les étapes sous leur objectif : on déplace donc
+  /// l'élément dans son groupe. Déplacer l'index dans la liste brute faisait
+  /// revenir une étape sous son objectif (« élastique ») et pouvait poser un
+  /// objectif au milieu des étapes d'un autre.
   void reorderQuests(String questId, String? beforeQuestId) {
-    final items = List<Quest>.from(state.quests);
-    final oldIndex = items.indexWhere((q) => q.id == questId);
-    if (oldIndex == -1) return;
-    final item = items.removeAt(oldIndex);
+    final quests = state.quests;
+    final moved = quests.where((q) => q.id == questId).firstOrNull;
+    if (moved == null) return;
 
-    final newIndex = beforeQuestId != null
-        ? items.indexWhere((q) => q.id == beforeQuestId)
-        : items.length;
-    if (newIndex == -1) {
-      items.add(item);
-    } else {
-      items.insert(newIndex, item);
+    final ids = quests.map((q) => q.id).toSet();
+    bool isStep(Quest q) => q.parentId != null && ids.contains(q.parentId);
+
+    final topLevel = quests.where((q) => !isStep(q)).toList();
+    final parentId = isStep(moved) ? moved.parentId : null;
+    final siblings = parentId == null
+        ? topLevel
+        : quests.where((q) => q.parentId == parentId).toList();
+
+    // La cible peut être d'un autre niveau (étape lâchée avant un objectif, ou
+    // l'inverse) : on prend l'objectif de la cible comme repère.
+    String? anchorId = beforeQuestId;
+    final anchor = quests.where((q) => q.id == anchorId).firstOrNull;
+    if (anchor != null) {
+      if (parentId == null && isStep(anchor)) {
+        anchorId = anchor.parentId;
+      } else if (parentId != null && !isStep(anchor)) {
+        anchorId = null;
+      }
+    }
+
+    final reordered = List<Quest>.from(siblings)
+      ..removeWhere((q) => q.id == questId);
+    final index = anchorId == null
+        ? reordered.length
+        : reordered.indexWhere((q) => q.id == anchorId);
+    reordered.insert(index == -1 ? reordered.length : index, moved);
+
+    // Liste brute reconstruite : chaque objectif suivi de ses étapes.
+    final items = <Quest>[];
+    for (final goal in topLevel) {
+      items.add(goal);
+      items.addAll(goal.id == parentId
+          ? reordered
+          : quests.where((q) => q.parentId == goal.id));
     }
     state = state.copyWith(quests: items);
     _saveAllToHive();
@@ -1260,7 +1570,12 @@ class GameNotifier extends Notifier<GameState> {
     );
     state = state.copyWith(bets: [...state.bets, clamped]);
     _saveAllToHive();
-    NotificationService.scheduleQuestReminder(bet.id, "Pari: ${bet.title}", bet.deadline);
+    NotificationService.scheduleQuestReminder(
+      bet.id,
+      _t.notif('betReminderTitle', {'title': bet.title}),
+      bet.deadline,
+      _t,
+    );
   }
 
   void checkBets() {
@@ -1318,9 +1633,33 @@ class GameNotifier extends Notifier<GameState> {
   }
 
   void deleteCategory(String categoryId) {
+    final remaining =
+        state.categories.where((c) => c.id != categoryId).toList();
+    final fallback = remaining.isEmpty ? null : remaining.first;
+
+    // Les quêtes gardaient l'ancienne catégorie : elles disparaissaient de leur
+    // onglet et le menu « Compétence » plantait en les rouvrant.
+    final quests = <Quest>[];
+    for (final quest in state.quests) {
+      if (quest.category.id != categoryId) {
+        quests.add(quest);
+        continue;
+      }
+      if (fallback == null) {
+        // Plus aucune compétence : les quêtes n'ont nulle part où aller.
+        NotificationService.cancelReminder(quest.id);
+        _questTimers.remove(quest.id)?.cancel();
+        _questTimerEnds.remove(quest.id);
+        _distanceSessions.remove(quest.id)?.cancel();
+        continue;
+      }
+      quests.add(quest.copyWith(category: fallback));
+    }
+
     state = state.copyWith(
-      categories: state.categories.where((c) => c.id != categoryId).toList(),
-      skills: state.skills.where((s) => s.category.id != categoryId).toList()
+      categories: remaining,
+      skills: state.skills.where((s) => s.category.id != categoryId).toList(),
+      quests: quests,
     );
     _saveAllToHive();
   }
@@ -1353,8 +1692,42 @@ class GameNotifier extends Notifier<GameState> {
   void importData(String jsonString) {
     final migrated = normalizeImportedGameData(jsonString);
     final parsedState = GameState.fromJson(migrated);
+
+    // L'ancien état disparaît : ses rappels, ses minuteurs et son suivi GPS
+    // ne doivent pas continuer à tourner.
+    for (final quest in state.quests) {
+      NotificationService.cancelReminder(quest.id);
+    }
+    for (final bet in state.bets) {
+      NotificationService.cancelReminder(bet.id);
+    }
+    for (final timer in _questTimers.values) {
+      timer.cancel();
+    }
+    _questTimers.clear();
+    _questTimerEnds.clear();
+    for (final session in _distanceSessions.values) {
+      session.cancel();
+    }
+    _distanceSessions.clear();
+
     OfflineManager.saveData('game_data', parsedState.toJson());
     state = parsedState;
+
+    // Les rappels du fichier importé sont reprogrammés.
+    for (final quest in state.quests) {
+      final date = quest.reminderDate;
+      if (date != null) {
+        NotificationService.scheduleQuestReminder(
+            quest.id, quest.title, date, _t);
+      }
+    }
+    for (final bet in state.bets) {
+      if (bet.status == BetStatus.active) {
+        NotificationService.scheduleQuestReminder(
+            bet.id, bet.title, bet.deadline, _t);
+      }
+    }
   }
 
   void updatePseudo(String newPseudo) {
@@ -1510,7 +1883,8 @@ class GameNotifier extends Notifier<GameState> {
       if (!await ServerService.isRegistered()) {
         final reg = await ServerService.register(code);
         if (reg == null) {
-          await NotificationService.showFeedback('Sync', 'Échec de l\'enregistrement : serveur inaccessible');
+          await NotificationService.showFeedback(
+              'Sync', _t.notif('syncRegisterFail'));
           state = state.copyWith(guildOffline: true);
           return;
         }
@@ -1518,7 +1892,8 @@ class GameNotifier extends Notifier<GameState> {
       }
       final res = await ServerService.ping();
       if (res == null) {
-        await NotificationService.showFeedback('Sync', 'Serveur inaccessible (ping échoué)');
+        await NotificationService.showFeedback(
+            'Sync', _t.notif('syncUnreachable'));
         state = state.copyWith(guildOffline: true);
         return;
       }
@@ -1537,23 +1912,58 @@ class GameNotifier extends Notifier<GameState> {
       await _syncAccountData(mode, password: password);
     } catch (e) {
       debugPrint('syncWithServer : $e');
-      await NotificationService.showFeedback('Sync', 'Erreur de synchronisation');
+      await NotificationService.showFeedback('Sync', _t.notif('syncError'));
     }
   }
 
   Future<void> _syncAccountData(String mode, {String? password}) async {
     try {
-      final localData = {
+      final hasPassword = password != null && password.isNotEmpty;
+      final isFreshInstall = state.quests.isEmpty &&
+          state.user.globalXp == 0 &&
+          state.skills.every((s) => s.xp == 0);
+
+      // Nouvel appareil : le serveur conserve le blob chiffré complet. On le
+      // récupère avant de pousser pour ne pas écraser une sauvegarde existante.
+      if (hasPassword && isFreshInstall) {
+        final pull = await ServerService.syncData(
+          const <String, dynamic>{},
+          mode: 'pull',
+          password: password,
+        );
+        if (pull != null && pull['encrypted'] == true) {
+          final remote = await ServerService.decryptSyncResponse(pull, password);
+          if (remote != null &&
+              remote['quests'] is List &&
+              (remote['quests'] as List).isNotEmpty) {
+            final linked = state.isAccountLinked;
+            state = GameState.fromJson(remote).copyWith(isAccountLinked: linked);
+            _saveAllToHive(force: true);
+            await NotificationService.showFeedback(
+                'Sync', _t.notif('syncRestored'));
+            return;
+          }
+        }
+      }
+
+      final publicStats = <String, dynamic>{
         'level': state.user.level,
         'globalXp': state.user.globalXp,
         'coins': state.user.coins,
         'streak': state.user.streak,
         'badgeIds': state.user.badgeIds,
-        'total_quests_completed': state.quests.where((q) => q.status == QuestStatus.completed).length,
+        'total_quests_completed':
+            state.quests.where((q) => q.status == QuestStatus.completed).length,
       };
+      // Chiffré : le blob contient tout l'état (quêtes, compétences, journal…).
+      // Non chiffré : on n'envoie que les statistiques publiques (vie privée).
+      final localData = hasPassword
+          ? <String, dynamic>{...state.toJson(), ...publicStats}
+          : publicStats;
       final res = await ServerService.syncData(localData, mode: mode, password: password);
       if (res == null) {
-        await NotificationService.showFeedback('Sync', 'Échec sync : serveur inaccessible');
+        await NotificationService.showFeedback(
+            'Sync', _t.notif('syncUnreachable'));
         return;
       }
       // Déchiffrer la réponse si chiffrement E2E utilisé
@@ -1565,7 +1975,8 @@ class GameNotifier extends Notifier<GameState> {
         } else {
           // Decryption failed - password may have changed on web
           debugPrint('_syncAccountData: decryption failed, password may have changed on web');
-          await NotificationService.showFeedback('Sync', 'Mot de passe modifié sur le web ? Réinitialisez votre mot de passe dans les paramètres.');
+          await NotificationService.showFeedback(
+              'Sync', _t.notif('syncPasswordChanged'));
           return;
         }
       } else if (res['data'] != null) {
@@ -1589,11 +2000,11 @@ class GameNotifier extends Notifier<GameState> {
         _saveAllToHive();
       } else {
         // Ni données chiffrées ni fallback : réponse inattendue / erreur
-        await NotificationService.showFeedback('Sync', 'Réponse serveur invalide');
+        await NotificationService.showFeedback('Sync', _t.notif('syncError'));
       }
     } catch (e) {
       debugPrint('_syncAccountData : $e');
-      await NotificationService.showFeedback('Sync', 'Erreur sync données');
+      await NotificationService.showFeedback('Sync', _t.notif('syncError'));
     }
   }
 
@@ -1636,8 +2047,11 @@ class GameNotifier extends Notifier<GameState> {
           ),
         );
         NotificationService.showFeedback(
-          "Parrainage réussi !",
-          "+$refereeRewardCoins pièces et +$refereeRewardXp XP pour votre parrainage 🌟",
+          _t.notif('referralTitle'),
+          _t.notif('referralBody', {
+            'coins': refereeRewardCoins,
+            'xp': refereeRewardXp,
+          }),
         );
         _saveAllToHive();
         return 'ok';
@@ -1684,8 +2098,12 @@ class GameNotifier extends Notifier<GameState> {
       ),
     );
     NotificationService.showFeedback(
-      "Récompense de parrainage reçue !",
-      "+$referrerRewardCoins pièces, gel de série +$referrerRewardFreezeDays jours et +$referrerRewardXp XP 🎉",
+      _t.notif('referralRewardTitle'),
+      _t.notif('referralRewardBody', {
+        'coins': referrerRewardCoins,
+        'days': referrerRewardFreezeDays,
+        'xp': referrerRewardXp,
+      }),
     );
     await OfflineManager.saveData('applied_server_rewards', [...applied, ...newlyApplied]);
     _saveAllToHive();
@@ -1699,16 +2117,24 @@ class GameNotifier extends Notifier<GameState> {
     return const [];
   }
 
-  void toggleQuestStatus(String questId) {
+  /// Coche ou décoche une quête. Rend `true` si l'état a vraiment changé.
+  ///
+  /// [skipCooldown] saute le délai anti-triche de 3 minutes après la création.
+  /// La validation automatique l'utilise : le capteur est la preuve, et sans
+  /// ça la quête affichait « validée » sans être cochée ni donner d'XP.
+  bool toggleQuestStatus(String questId, {bool skipCooldown = false}) {
     final questIndex = state.quests.indexWhere((q) => q.id == questId);
-    if (questIndex == -1) return;
+    if (questIndex == -1) return false;
 
     final quest = state.quests[questIndex];
     final isNowCompleted = quest.status != QuestStatus.completed;
 
-    if (isNowCompleted && DateTime.now().difference(quest.createdAt).inMinutes < 3) {
-      NotificationService.showFeedback("Trop tôt !", "Cette quête a été créée il y a moins de 3 minutes.");
-      return;
+    if (isNowCompleted &&
+        !skipCooldown &&
+        DateTime.now().difference(quest.createdAt).inMinutes < 3) {
+      NotificationService.showFeedback(
+        _t.notif('tooEarlyTitle'), _t.notif('tooEarlyBody'));
+      return false;
     }
 
     final updatedQuest = quest.copyWith(
@@ -1720,9 +2146,10 @@ class GameNotifier extends Notifier<GameState> {
     updatedQuests[questIndex] = updatedQuest;
 
     final bonus = levelBonusFactor(state.user.level);
+    final multiplier = _activeXpMultiplier;
     final xpAdjustment = isNowCompleted
-        ? (quest.xpRewardValue * state.user.xpMultiplier * bonus).round()
-        : -(quest.xpRewardValue * state.user.xpMultiplier * bonus).round();
+        ? (quest.xpRewardValue * multiplier * bonus).round()
+        : -(quest.xpRewardValue * multiplier * bonus).round();
     final newGlobalXp = max(0, state.user.globalXp + xpAdjustment);
 
     final updatedSkills = List<Skill>.from(state.skills);
@@ -1743,14 +2170,36 @@ class GameNotifier extends Notifier<GameState> {
       }
       addCoins(quest.xpRewardValue ~/ 10 + 1, save: false);
       addLootBoxProgress(save: false);
+      state = _refreshWeeklyChest(state);
+      if (!state.weeklyChestClaimed) {
+        state = state.copyWith(
+          weeklyChestProgress:
+              min(weeklyChestTarget, state.weeklyChestProgress + 1),
+        );
+      }
       state = state.copyWith(celebrationPending: true);
-      NotificationService.showFeedback("Bravo !", "Vous avez terminé : ${quest.title}. +$xpAdjustment XP !");
+      NotificationService.showFeedback(
+        _t.notif('questDoneTitle'),
+        _t.notif('questDoneBody', {
+          'title': quest.title,
+          'xp': xpAdjustment,
+        }),
+      );
       // Cancel scheduled reminder for this quest
       NotificationService.cancelReminder(questId);
     } else {
       final coinsReward = quest.xpRewardValue ~/ 10 + 1;
       addCoins(-coinsReward, save: false);
       removeLootBoxProgress(save: false);
+      final lastDone = quest.lastCompletedDate;
+      state = _refreshWeeklyChest(state);
+      if (!state.weeklyChestClaimed &&
+          lastDone != null &&
+          !lastDone.isBefore(_currentWeekStart)) {
+        state = state.copyWith(
+          weeklyChestProgress: max(0, state.weeklyChestProgress - 1),
+        );
+      }
     }
 
     state = state.copyWith(
@@ -1759,15 +2208,101 @@ class GameNotifier extends Notifier<GameState> {
       skills: updatedSkills,
     );
     if (xpAdjustment > 0) _addWeeklyXp(xpAdjustment);
+    if (isNowCompleted) _updateDailyCombo(updatedQuests);
     checkBets();
     checkBadges();
     _checkCharacterPartUnlocks();
+    // Une étape cochée peut terminer son objectif.
+    if (isNowCompleted) _completeGoalIfDone(updatedQuest);
+    _saveAllToHive();
+    return true;
+  }
+
+  /// Valide l'objectif quand sa dernière étape est cochée.
+  ///
+  /// On ne rouvre jamais l'objectif tout seul : décocher une étape ne doit pas
+  /// retirer un objectif coché à la main par l'utilisateur.
+  void _completeGoalIfDone(Quest step) {
+    final goalId = step.parentId;
+    if (goalId == null) return;
+    final goal = _questById(goalId);
+    if (goal == null || goal.status == QuestStatus.completed) return;
+    final steps = state.stepsOf(goalId);
+    if (steps.isEmpty) return;
+    if (!steps.every((s) => s.status == QuestStatus.completed)) return;
+    // skipCooldown : le travail a été fait sur les étapes, pas à l'instant.
+    toggleQuestStatus(goal.id, skipCooldown: true);
+
+    // Petit bonus : un objectif fini en entier rapporte des pièces.
+    const bonusCoins = 25;
+    addCoins(bonusCoins, save: false);
+    NotificationService.showFeedback(
+      _t.goalBonusTitle,
+      _t.goalBonus(bonusCoins),
+    );
+    _saveAllToHive();
+  }
+
+  /// Remet une quête supprimée à sa place (bouton « Annuler »).
+  void restoreQuest(Quest quest, int index) {
+    final items = List<Quest>.from(state.quests);
+    items.insert(index.clamp(0, items.length), quest);
+    state = state.copyWith(quests: items);
+    _saveAllToHive();
+    if (quest.reminderDate != null) {
+      NotificationService.scheduleQuestReminder(
+        quest.id,
+        quest.title,
+        quest.reminderDate!,
+        _t,
+      );
+    }
+  }
+
+  /// Annule un pari en cours : aucun XP n'est retiré.
+  void cancelBet(String betId) {
+    NotificationService.cancelReminder(betId);
+    state = state.copyWith(
+      bets: state.bets.where((b) => b.id != betId).toList(),
+    );
+    _saveAllToHive();
+  }
+
+  /// Efface les données locales et repart d'un état neuf.
+  void resetLocalData() {
+    for (final quest in state.quests) {
+      NotificationService.cancelReminder(quest.id);
+    }
+    for (final bet in state.bets) {
+      NotificationService.cancelReminder(bet.id);
+    }
+    for (final timer in _questTimers.values) {
+      timer.cancel();
+    }
+    _questTimers.clear();
+    _questTimerEnds.clear();
+    for (final session in _distanceSessions.values) {
+      session.cancel();
+    }
+    _distanceSessions.clear();
+    state = _buildDefaultState();
     _saveAllToHive();
   }
 
   void deleteQuest(String questId) {
     NotificationService.cancelReminder(questId);
-    state = state.copyWith(quests: state.quests.where((q) => q.id != questId).toList());
+    // Sans ça, un suivi GPS ou un minuteur continuait de tourner pour une quête
+    // qui n'existe plus (batterie, état fantôme).
+    cancelQuestTimer(questId);
+    _distanceSessions.remove(questId)?.cancel();
+    state = state.copyWith(
+      quests: state.quests
+          .where((q) => q.id != questId)
+          // Les étapes restent, comme quêtes normales : supprimer l'objectif
+          // ne doit pas effacer le travail déjà fait.
+          .map((q) => q.parentId == questId ? q.copyWith(clearParent: true) : q)
+          .toList(),
+    );
     _saveAllToHive();
   }
 
@@ -1775,12 +2310,24 @@ class GameNotifier extends Notifier<GameState> {
     final currentQuests = List<Quest>.from(state.quests);
     final questIndex = currentQuests.indexWhere((q) => q.id == updatedQuest.id);
     if (questIndex != -1) {
+      final previous = currentQuests[questIndex];
+      // Changer de type de vérification ou d'objectif rend la session GPS en
+      // cours inutile : on l'arrête au lieu de la laisser tourner.
+      if (previous.verification != updatedQuest.verification ||
+          previous.verifyTarget != updatedQuest.verifyTarget) {
+        _distanceSessions.remove(updatedQuest.id)?.cancel();
+      }
       currentQuests[questIndex] = updatedQuest;
       state = state.copyWith(quests: currentQuests);
       _saveAllToHive();
       NotificationService.cancelReminder(updatedQuest.id);
       if (updatedQuest.reminderDate != null) {
-        NotificationService.scheduleQuestReminder(updatedQuest.id, updatedQuest.title, updatedQuest.reminderDate!);
+        NotificationService.scheduleQuestReminder(
+          updatedQuest.id,
+          updatedQuest.title,
+          updatedQuest.reminderDate!,
+          _t,
+        );
       }
     }
   }
@@ -1789,7 +2336,159 @@ class GameNotifier extends Notifier<GameState> {
     state = state.copyWith(quests: [quest, ...state.quests]);
     _saveAllToHive();
     if (quest.reminderDate != null) {
-      NotificationService.scheduleQuestReminder(quest.id, quest.title, quest.reminderDate!);
+      NotificationService.scheduleQuestReminder(
+        quest.id,
+        quest.title,
+        quest.reminderDate!,
+        _t,
+      );
+    }
+  }
+
+  /// Fin du minuteur en cours d'une quête, ou `null`.
+  DateTime? questTimerEndsAt(String questId) => _questTimerEnds[questId];
+
+  /// Vrai si au moins un minuteur tourne (pour rafraîchir l'affichage).
+  bool get hasActiveQuestTimers => _questTimerEnds.isNotEmpty;
+
+  /// Démarre un minuteur facultatif : la quête se valide seule à la fin.
+  /// Rien n'est bloquant : l'utilisateur peut annuler à tout moment.
+  void startQuestTimer(String questId, int minutes) {
+    cancelQuestTimer(questId);
+    if (minutes <= 0 || !state.quests.any((q) => q.id == questId)) return;
+    final delay = Duration(minutes: minutes);
+    _questTimerEnds[questId] = DateTime.now().add(delay);
+    _questTimers[questId] = Timer(delay, () {
+      _questTimers.remove(questId);
+      _questTimerEnds.remove(questId);
+      final quest = state.quests.where((q) => q.id == questId).toList();
+      if (quest.isNotEmpty && quest.first.status != QuestStatus.completed) {
+        toggleQuestStatus(questId);
+        NotificationService.showFeedback(
+          _t.notif('timerTitle'),
+          _t.notif('timerBody', {'title': quest.first.title}),
+        );
+      }
+      state = state.copyWith();
+    });
+    state = state.copyWith();
+  }
+
+  void cancelQuestTimer(String questId) {
+    _questTimers.remove(questId)?.cancel();
+    _questTimerEnds.remove(questId);
+    state = state.copyWith();
+  }
+
+  // ====== VALIDATION AUTOMATIQUE (facultative) ======
+
+  /// Quête du journal, ou `null`.
+  Quest? _questById(String questId) {
+    for (final quest in state.quests) {
+      if (quest.id == questId) return quest;
+    }
+    return null;
+  }
+
+  /// Vrai si une session GPS tourne (pour rafraîchir l'affichage).
+  bool get hasActiveDistanceSession => _distanceSessions.isNotEmpty;
+
+  /// Mètres parcourus depuis le début de la session GPS de [questId].
+  double distanceProgress(String questId) =>
+      _distanceSessions[questId]?.meters ?? 0;
+
+  bool hasDistanceSession(String questId) =>
+      _distanceSessions.containsKey(questId);
+
+  /// Contrôle une quête avec son capteur.
+  ///
+  /// L'autorisation n'est demandée qu'ici, quand l'utilisateur agit, jamais au
+  /// démarrage. Rien n'est bloquant : la validation manuelle reste possible.
+  Future<VerifyOutcome> verifyQuest(
+    String questId, {
+    bool requestPermission = true,
+  }) async {
+    final quest = _questById(questId);
+    if (quest == null || quest.verification == QuestVerification.none) {
+      return const VerifyOutcome(VerifyResult.unavailable);
+    }
+    if (quest.status == QuestStatus.completed) {
+      return VerifyOutcome(
+        VerifyResult.done,
+        current: quest.verifyTarget,
+        target: quest.verifyTarget,
+      );
+    }
+    if (quest.verification == QuestVerification.distance) {
+      return _startDistanceSession(quest, requestPermission: requestPermission);
+    }
+    final outcome = await AutoVerifyService.check(
+      quest,
+      requestPermission: requestPermission,
+    );
+    if (outcome.isDone) _completeVerifiedQuest(quest);
+    return outcome;
+  }
+
+  /// Termine une quête dont le capteur a atteint la cible.
+  ///
+  /// Le retour de [toggleQuestStatus] sert de garde : sinon on annonçait
+  /// « quête validée » alors que rien n'avait été coché. Le message vient de
+  /// [toggleQuestStatus] lui-même (il contient l'XP gagné), donc plus de
+  /// doublon.
+  void _completeVerifiedQuest(Quest quest) {
+    final fresh = _questById(quest.id);
+    if (fresh == null || fresh.status == QuestStatus.completed) return;
+    toggleQuestStatus(fresh.id, skipCooldown: true);
+  }
+
+  Future<VerifyOutcome> _startDistanceSession(
+    Quest quest, {
+    required bool requestPermission,
+  }) async {
+    _distanceSessions.remove(quest.id)?.cancel();
+    final session = DistanceSession(
+      questId: quest.id,
+      targetMeters: quest.verifyTarget,
+      onUpdate: (_) => state = state.copyWith(),
+      onReached: (done) {
+        _distanceSessions.remove(done.questId);
+        _completeVerifiedQuest(quest);
+      },
+    );
+    _distanceSessions[quest.id] = session;
+    final outcome = await session.start(requestPermission: requestPermission);
+    if (!session.isActive) _distanceSessions.remove(quest.id);
+    state = state.copyWith();
+    return outcome;
+  }
+
+  void stopDistanceSession(String questId) {
+    _distanceSessions.remove(questId)?.cancel();
+    state = state.copyWith();
+  }
+
+  /// Contrôle silencieux de toutes les quêtes à capteur.
+  ///
+  /// Aucune fenêtre et aucune autorisation demandée : utile au lancement.
+  /// Limité à une passe toutes les 10 minutes.
+  Future<void> runAutoVerifications() async {
+    final last = _lastAutoVerifyAt;
+    if (last != null &&
+        DateTime.now().difference(last) < const Duration(minutes: 10)) {
+      return;
+    }
+    _lastAutoVerifyAt = DateTime.now();
+    final targets = state.quests
+        .where((q) =>
+            q.verification != QuestVerification.none &&
+            q.verification != QuestVerification.distance &&
+            q.status != QuestStatus.completed &&
+            q.verifyTarget > 0)
+        .take(12)
+        .toList();
+    for (final quest in targets) {
+      await verifyQuest(quest.id, requestPermission: false);
     }
   }
 
@@ -1798,20 +2497,24 @@ class GameNotifier extends Notifier<GameState> {
   Future<void> joinGuild(String guildId) async {
     final res = await ServerService.joinGuild(guildId);
     if (res == null) {
-      NotificationService.showFeedback("Erreur", "Impossible de rejoindre la guilde");
+      NotificationService.showFeedback(
+        _t.error, _t.notif('guildJoinFail'));
       return;
     }
     final errorMsg = res['error'] is Map ? res['error']['message'] : res['error'];
     if (errorMsg != null) {
-      NotificationService.showFeedback("Erreur", errorMsg.toString());
+      NotificationService.showFeedback(_t.error, errorMsg.toString());
       return;
     }
     final message = res['message'] as String? ?? '';
     if (message.contains('rejoint') || message.contains('Candidature')) {
       await _refreshMyGuilds();
-      NotificationService.showFeedback("Succès", message);
+      NotificationService.showFeedback(_t.success, message);
     } else {
-      NotificationService.showFeedback("Info", message.isNotEmpty ? message : 'Action effectuée');
+      NotificationService.showFeedback(
+        _t.notif('infoTitle'),
+        message.isNotEmpty ? message : _t.notif('guildActionDone'),
+      );
     }
   }
 
@@ -1820,7 +2523,8 @@ class GameNotifier extends Notifier<GameState> {
     if (guild == null) return;
     final res = await ServerService.leaveGuild(guild.id, showLog: showLog);
     if (res == null) {
-      NotificationService.showFeedback("Erreur", "Impossible de quitter la guilde");
+      NotificationService.showFeedback(
+        _t.error, _t.notif('guildLeaveFail'));
       return;
     }
     // Handle encryption key rotation from server
@@ -1837,7 +2541,8 @@ class GameNotifier extends Notifier<GameState> {
     state = state.copyWith(clearCurrentGuild: true, guildMembers: [], guildMessages: [], myGuilds: []);
     ChatService.leaveCurrentRoom();
     _saveAllToHive();
-    NotificationService.showFeedback("Guilde", "Vous avez quitté la guilde");
+    NotificationService.showFeedback(
+      _t.notif('guildTitle'), _t.notif('guildLeft'));
   }
 
   Future<void> createGuild(String name, String description, String tag, {
@@ -1855,16 +2560,18 @@ class GameNotifier extends Notifier<GameState> {
       logoUrl: logoUrl,
     );
     if (res == null) {
-      NotificationService.showFeedback("Erreur", "Impossible de créer la guilde");
+      NotificationService.showFeedback(
+        _t.error, _t.notif('guildCreateFail'));
       return;
     }
     final errorMsg = res['error'] is Map ? res['error']['message'] : res['error'];
     if (errorMsg != null) {
-      NotificationService.showFeedback("Erreur", errorMsg.toString());
+      NotificationService.showFeedback(_t.error, errorMsg.toString());
       return;
     }
     await _refreshMyGuilds();
-    NotificationService.showFeedback("Succès", "Guilde créée");
+    NotificationService.showFeedback(
+      _t.success, _t.notif('guildCreated'));
   }
 
   // ====== GUILDES - RAFRAÎCHISSEMENT ======
@@ -2058,6 +2765,13 @@ class GameNotifier extends Notifier<GameState> {
   /// Re-fetch guild encryption key from server and update chat service
   Future<void> _refreshGuildEncryptionKey(String guildId) async {
     debugPrint('_refreshGuildEncryptionKey: START guild=$guildId');
+    // Un historique de messages illisibles provoque plusieurs échecs à la
+    // suite : sans délai, l'app dépassait la limite de 10 requêtes/minute du
+    // serveur (erreur 429) et la clé ne se rafraîchissait plus.
+    final now = DateTime.now();
+    final last = _lastKeyRefreshAt[guildId];
+    if (last != null && now.difference(last).inSeconds < 20) return;
+    _lastKeyRefreshAt[guildId] = now;
     try {
       final res = await ServerService.getGuildChatKey(guildId);
       final key = res?['key'] as String?;
@@ -2094,7 +2808,8 @@ class GameNotifier extends Notifier<GameState> {
       }
     } catch (e) {
       debugPrint('loadGuildMembers error: $e');
-      NotificationService.showFeedback("Erreur", "Impossible de charger les membres");
+      NotificationService.showFeedback(
+        _t.error, _t.notif('guildMembersFail'));
     }
   }
 
@@ -2158,21 +2873,23 @@ class GameNotifier extends Notifier<GameState> {
   /// true si l'opération a réussi (pas d'erreur), false sinon.
   Future<bool> _notifyServerResult(Map<String, dynamic>? res, String defaultError) async {
     if (res == null) {
-      NotificationService.showFeedback("Erreur", defaultError);
+      NotificationService.showFeedback(_t.error, defaultError);
       return false;
     }
     final err = _serverErrorMessage(res);
     if (err != null) {
-      NotificationService.showFeedback("Erreur", err);
+      NotificationService.showFeedback(_t.error, err);
       return false;
     }
-    if (res['message'] != null) NotificationService.showFeedback("Succès", res['message']);
+    if (res['message'] != null) {
+      NotificationService.showFeedback(_t.success, res['message']);
+    }
     return true;
   }
 
   Future<void> kickMember(String guildId, String targetUid) async {
     final res = await ServerService.kickMember(guildId, targetUid);
-    if (res != null && await _notifyServerResult(res, "Impossible d'exclure le membre")) {
+    if (res != null && await _notifyServerResult(res, _t.notif('guildKickFail'))) {
       // Handle encryption key rotation from server
       final newKey = res['encryption_key'] as String?;
       if (newKey != null) {
@@ -2193,7 +2910,7 @@ class GameNotifier extends Notifier<GameState> {
 
   Future<void> promoteMember(String guildId, String targetUid) async {
     final res = await ServerService.promoteMember(guildId, targetUid);
-    if (res != null && await _notifyServerResult(res, "Impossible de promouvoir")) {
+    if (res != null && await _notifyServerResult(res, _t.notif('guildPromoteFail'))) {
       // Handle encryption key rotation from server
       final newKey = res['encryption_key'] as String?;
       if (newKey != null) {
@@ -2214,7 +2931,7 @@ class GameNotifier extends Notifier<GameState> {
 
   Future<void> demoteMember(String guildId, String targetUid) async {
     final res = await ServerService.demoteMember(guildId, targetUid);
-    if (res != null && await _notifyServerResult(res, "Impossible de rétrograder")) {
+    if (res != null && await _notifyServerResult(res, _t.notif('guildDemoteFail'))) {
       // Handle encryption key rotation from server
       final newKey = res['encryption_key'] as String?;
       if (newKey != null) {
@@ -2235,7 +2952,7 @@ class GameNotifier extends Notifier<GameState> {
 
   Future<void> transferOwnership(String guildId, String targetUid) async {
     final res = await ServerService.transferOwnership(guildId, targetUid);
-    if (res != null && await _notifyServerResult(res, "Impossible de transférer")) {
+    if (res != null && await _notifyServerResult(res, _t.notif('guildTransferFail'))) {
       // Handle encryption key rotation from server
       final newKey = res['encryption_key'] as String?;
       if (newKey != null) {
@@ -2270,7 +2987,7 @@ class GameNotifier extends Notifier<GameState> {
       minLevel: minLevel,
       maxMembers: maxMembers,
     );
-    if (await _notifyServerResult(res, "Impossible de mettre à jour")) {
+    if (await _notifyServerResult(res, _t.notif('guildUpdateFail'))) {
       await _refreshMyGuilds();
     }
   }
@@ -2279,12 +2996,12 @@ class GameNotifier extends Notifier<GameState> {
 
   Future<void> inviteToGuild(String guildId, String username) async {
     final res = await ServerService.inviteToGuild(guildId, username);
-    await _notifyServerResult(res, "Impossible d'inviter");
+    await _notifyServerResult(res, _t.notif('guildInviteFail'));
   }
 
   Future<void> respondToInvitation(String invitationId, bool accept) async {
     final res = await ServerService.respondToInvitation(invitationId, accept);
-    if (await _notifyServerResult(res, "Impossible de répondre")) {
+    if (await _notifyServerResult(res, _t.notif('guildRespondFail'))) {
       await _refreshMyGuilds();
     }
   }
@@ -2314,25 +3031,28 @@ class GameNotifier extends Notifier<GameState> {
     required int coinReward,
   }) async {
     final res = await ServerService.createGuildQuest(guildId, title, description, xpReward, coinReward);
-    if (await _notifyServerResult(res, "Impossible de créer la quête")) {
+    if (await _notifyServerResult(res, _t.notif('guildQuestCreateFail'))) {
       await loadGuildQuests(guildId);
-      NotificationService.showFeedback("Succès", "Quête créée");
+      NotificationService.showFeedback(
+        _t.success, _t.notif('guildQuestCreated'));
     }
   }
 
   Future<void> completeGuildQuest(String guildId, String questId) async {
     final res = await ServerService.completeGuildQuest(guildId, questId);
-    if (await _notifyServerResult(res, "Impossible de compléter")) {
+    if (await _notifyServerResult(res, _t.notif('guildQuestCompleteFail'))) {
       await loadGuildQuests(guildId);
-      NotificationService.showFeedback("Succès", "Quête complétée");
+      NotificationService.showFeedback(
+        _t.success, _t.notif('guildQuestCompleted'));
     }
   }
 
   Future<void> deleteGuildQuest(String guildId, String questId) async {
     final res = await ServerService.deleteGuildQuest(guildId, questId);
-    if (await _notifyServerResult(res, "Impossible d'annuler")) {
+    if (await _notifyServerResult(res, _t.notif('guildQuestCancelFail'))) {
       await loadGuildQuests(guildId);
-      NotificationService.showFeedback("Succès", "Quête annulée");
+      NotificationService.showFeedback(
+        _t.success, _t.notif('guildQuestCancelled'));
     }
   }
 
@@ -2452,7 +3172,7 @@ class GameNotifier extends Notifier<GameState> {
         guildMessages: state.guildMessages.where((m) => m.id != tempId).toList(),
       );
       debugPrint('sendGuildMessage: failed after $maxAttempts attempts, temp message removed');
-      NotificationService.showFeedback('Chat', 'Échec envoi message (réseau)');
+      NotificationService.showFeedback('Chat', _t.notif('chatSendFail'));
     }
   }
 
@@ -2490,20 +3210,39 @@ enum ServerStatus {
   disconnected,
 }
 
-class ServerStatusNotifier extends Notifier<ServerStatus> {
+  class ServerStatusNotifier extends Notifier<ServerStatus> with WidgetsBindingObserver {
   Timer? _timer;
+  bool _paused = false;
 
   @override
   ServerStatus build() {
+    WidgetsBinding.instance.addObserver(this);
+    ref.onDispose(() {
+      WidgetsBinding.instance.removeObserver(this);
+      _timer?.cancel();
+    });
     _startPeriodicCheck();
     // Initial check
     _checkServer();
     return ServerStatus.unknown;
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _paused = state != AppLifecycleState.resumed;
+    if (_paused) {
+      _timer?.cancel();
+    } else {
+      _startPeriodicCheck();
+      _checkServer();
+    }
+  }
+
   void _startPeriodicCheck() {
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _checkServer());
+    if (_paused) return;
+    // 60 s suffisent pour un indicateur de statut et économisent la batterie.
+    _timer = Timer.periodic(const Duration(seconds: 60), (_) => _checkServer());
   }
 
   Future<void> _checkServer() async {

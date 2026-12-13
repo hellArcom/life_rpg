@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/game_models.dart';
 import '../../providers/game_provider.dart';
 import '../../core/translations.dart';
+import '../../core/utils.dart';
 
 class BetsScreen extends ConsumerStatefulWidget {
   const BetsScreen({super.key});
@@ -18,7 +19,10 @@ class _BetsScreenState extends ConsumerState<BetsScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(minutes: 1), (timer) {
+    ref.read(gameProvider.notifier).checkBets();
+    // Les échéances sont à la minute : inutile de réveiller le provider
+    // toutes les minutes, un contrôle régulier suffit.
+    _timer = Timer.periodic(const Duration(minutes: 5), (timer) {
       ref.read(gameProvider.notifier).checkBets();
     });
   }
@@ -40,6 +44,33 @@ class _BetsScreenState extends ConsumerState<BetsScreen> {
       appBar: AppBar(title: Text(t.bets.toUpperCase())),
       body: CustomScrollView(
         slivers: [
+          if (bets.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.casino,
+                        size: 48,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    const SizedBox(height: 12),
+                    Text(
+                      t.noBets,
+                      style: TextStyle(
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: () => _showAddBetDialog(context, ref, t),
+                      icon: const Icon(Icons.add_task),
+                      label: Text(t.newBet),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (activeBets.isNotEmpty)
             SliverToBoxAdapter(
               child: Padding(
@@ -57,7 +88,7 @@ class _BetsScreenState extends ConsumerState<BetsScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
-                child: Text(t.history, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Colors.grey, fontWeight: FontWeight.bold)),
+                child: Text(t.history, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.bold)),
               ),
             ),
           SliverList(
@@ -70,19 +101,23 @@ class _BetsScreenState extends ConsumerState<BetsScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         heroTag: null,
-        onPressed: () => _showAddBetDialog(context, ref),
+        onPressed: () => _showAddBetDialog(context, ref, t),
         child: const Icon(Icons.add_task),
       ),
     );
   }
 
-  void _showAddBetDialog(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(translationsProvider);
+  Future<void> _showAddBetDialog(
+      BuildContext context, WidgetRef ref, Translations t) async {
     final gameState = ref.read(gameProvider);
     final notifier = ref.read(gameProvider.notifier);
     final quests = gameState.quests.where((q) => q.status == QuestStatus.todo).toList();
+    // Créés une seule fois, puis libérés : le dialogue en créait deux nouveaux
+    // à chaque reconstruction, sans jamais les libérer.
+    final rewardController = TextEditingController(text: '100');
+    final penaltyController = TextEditingController(text: '50');
 
-    showDialog(
+    await showDialog(
       context: context,
       builder: (context) {
         String title = '';
@@ -90,8 +125,6 @@ class _BetsScreenState extends ConsumerState<BetsScreen> {
         DateTime deadline = DateTime.now().add(const Duration(days: 1));
         int rewardXp = 100;
         int penaltyXp = 50;
-        final rewardController = TextEditingController(text: rewardXp.toString());
-        final penaltyController = TextEditingController(text: penaltyXp.toString());
 
         int currentCap() {
           if (selectedQuestIds.isEmpty) return 300;
@@ -135,7 +168,8 @@ class _BetsScreenState extends ConsumerState<BetsScreen> {
                   )),
                   ListTile(
                     title: Text(t.deadline),
-                    subtitle: Text('${deadline.day}/${deadline.month}/${deadline.year} ${deadline.hour}:${deadline.minute}'),
+                    subtitle: Text(
+                        '${deadline.day}/${deadline.month}/${deadline.year} ${formatClock(deadline)}'),
                     onTap: () async {
                       final date = await showDatePicker(context: context, initialDate: deadline, firstDate: DateTime.now(), lastDate: DateTime(2100));
                       if (date != null && context.mounted) {
@@ -201,6 +235,8 @@ class _BetsScreenState extends ConsumerState<BetsScreen> {
         );
       },
     );
+    rewardController.dispose();
+    penaltyController.dispose();
   }
 }
 
@@ -215,6 +251,10 @@ class _BetCard extends ConsumerWidget {
     final now = DateTime.now();
     final remaining = bet.deadline.difference(now);
     final isExpired = remaining.isNegative;
+    final totalMinutes = bet.deadline.difference(bet.createdAt).inMinutes;
+    final progress = isExpired || totalMinutes <= 0
+        ? 1.0
+        : (1.0 - (remaining.inMinutes / totalMinutes).clamp(0.0, 1.0));
     final color = bet.status == BetStatus.won ? Colors.green : (bet.status == BetStatus.lost ? Colors.red : Colors.amber);
     final statusText = bet.status == BetStatus.won
         ? t.statusWon
@@ -234,8 +274,14 @@ class _BetCard extends ConsumerWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(color: color.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(8)),
-                  child: Text(statusText, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.bold)),
+                  child: Text(statusText, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.bold)),
                 ),
+                if (bet.status == BetStatus.active)
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    tooltip: t.cancelBet,
+                    onPressed: () => _cancelBet(context, ref, t),
+                  ),
               ],
             ),
             const SizedBox(height: 8),
@@ -248,8 +294,11 @@ class _BetCard extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               LinearProgressIndicator(
-                value: isExpired ? 1.0 : 1.0 - (remaining.inMinutes / bet.deadline.difference(bet.createdAt).inMinutes).clamp(0, 1),
-                backgroundColor: Colors.white10,
+                value: progress,
+                backgroundColor: Theme.of(context)
+                    .colorScheme
+                    .onSurface
+                    .withValues(alpha: 0.12),
                 color: color,
               ),
             ],
@@ -265,5 +314,30 @@ class _BetCard extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _cancelBet(
+      BuildContext context, WidgetRef ref, Translations t) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t.cancelBet),
+        content: Text(t.cancelBetConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(t.close),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(t.cancelBet,
+                style: const TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      ref.read(gameProvider.notifier).cancelBet(bet.id);
+    }
   }
 }

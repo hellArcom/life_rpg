@@ -213,7 +213,8 @@ class ServerService {
       if (resp.statusCode == 200 || resp.statusCode == 201) {
         return jsonDecode(resp.body) as Map<String, dynamic>;
       }
-      debugPrint('ServerService POST $path ${resp.statusCode}: ${resp.body}');
+      // Le corps peut contenir des données de compte : on ne garde que le code.
+      debugPrint('ServerService POST $path ${resp.statusCode}');
       return null;
     } catch (e) {
       debugPrint('ServerService POST $path : $e');
@@ -231,7 +232,7 @@ class ServerService {
       if (resp.statusCode == 200) {
         return jsonDecode(resp.body) as Map<String, dynamic>;
       }
-      debugPrint('ServerService GET $path ${resp.statusCode}: ${resp.body}');
+      debugPrint('ServerService GET $path ${resp.statusCode}');
     } catch (e) {
       debugPrint('ServerService GET $path : $e');
     }
