@@ -215,11 +215,16 @@ class SkillsScreen extends ConsumerWidget {
 
   void _confirmDeleteCategory(
       BuildContext context, WidgetRef ref, String categoryId, Translations t) {
+    // Le message dit ce qui arrive aux quêtes : déplacées, ou supprimées
+    // quand c'est la dernière compétence.
+    final isLast = ref.read(gameProvider).categories.length <= 1;
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(t.delete),
-        content: Text(t.deleteCategoryWarning),
+        content: Text(isLast
+            ? t.deleteCategoryWarningLast
+            : t.deleteCategoryWarning),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
