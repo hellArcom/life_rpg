@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../widgets/add_quest_dialog.dart';
 import '../../models/game_models.dart';
+import '../../core/tab_request.dart';
 import '../../core/translations.dart';
 import '../../providers/game_provider.dart';
 import '../../services/update_service.dart';
@@ -34,6 +35,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
   @override
   void initState() {
     super.initState();
+    mainTabRequest.addListener(_onTabRequest);
     _setupWidgetListener();
     _checkInitialAction();
     _onAppReady();
@@ -48,8 +50,17 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
 
   @override
   void dispose() {
+    mainTabRequest.removeListener(_onTabRequest);
     _dailyTimer?.cancel();
     super.dispose();
+  }
+
+  /// Ouvre l'onglet demandé par un autre écran (écran Compétences, par ex.).
+  void _onTabRequest() {
+    final index = mainTabRequest.value;
+    if (index == null || !mounted) return;
+    mainTabRequest.value = null;
+    setState(() => _currentIndex = index);
   }
 
   void _onAppReady() {
