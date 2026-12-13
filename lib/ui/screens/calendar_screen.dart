@@ -121,7 +121,25 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           const Divider(),
           Expanded(
             child: selectedEvents.isEmpty
-                ? Center(child: Text(t.noEvents))
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          t.noEvents,
+                          style: TextStyle(
+                              color:
+                                  Theme.of(context).colorScheme.onSurfaceVariant),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: () => showAddQuestDialog(context),
+                          icon: const Icon(Icons.add),
+                          label: Text(t.addFirstQuest),
+                        ),
+                      ],
+                    ),
+                  )
                 : ListView.builder(
                     itemCount: selectedEvents.length,
                     itemBuilder: (context, index) {
@@ -151,7 +169,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       child: ListTile(
         leading: Icon(
           quest.status == QuestStatus.completed ? Icons.check_circle : Icons.radio_button_unchecked,
-          color: quest.status == QuestStatus.completed ? Colors.green : Colors.grey,
+          color: quest.status == QuestStatus.completed
+              ? Colors.green
+              : Theme.of(context).colorScheme.onSurfaceVariant,
         ),
         title: Text(quest.title, style: TextStyle(
           decoration: quest.status == QuestStatus.completed ? TextDecoration.lineThrough : null,
@@ -159,8 +179,43 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         subtitle: Text("$timeStr\n${t.translateCategory(quest.category.label)}"),
         isThreeLine: true,
         trailing: Text("+${quest.xpRewardValue} ${t.xpShort}", style: const TextStyle(color: Colors.cyan, fontWeight: FontWeight.bold)),
-        onTap: () => ref.read(gameProvider.notifier).toggleQuestStatus(quest.id),
+        // Un appui ouvre le détail, comme dans le journal : valider au premier
+        // appui provoquait de faux clics.
+        onTap: () => _showQuestDetail(quest, t),
         onLongPress: () => showAddQuestDialog(context, existingQuest: quest),
+      ),
+    );
+  }
+
+  void _showQuestDetail(Quest quest, Translations t) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(quest.title),
+        content: Text(
+            quest.description.isEmpty ? t.noDescription : quest.description),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              ref.read(gameProvider.notifier).toggleQuestStatus(quest.id);
+            },
+            child: Text(quest.status == QuestStatus.completed
+                ? t.modify
+                : t.confirm),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              showAddQuestDialog(context, existingQuest: quest);
+            },
+            child: Text(t.edit),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(t.close),
+          ),
+        ],
       ),
     );
   }

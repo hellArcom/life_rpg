@@ -52,11 +52,26 @@ class NotificationService {
       debug: kDebugMode,
     );
 
-    await AwesomeNotifications().isNotificationAllowed().then((isAllowed) {
-      if (!isAllowed) {
-        AwesomeNotifications().requestPermissionToSendNotifications();
-      }
-    });
+    // La permission n'est plus demandée au démarrage, sans explication :
+    // l'app la demande après la première quête terminée.
+  }
+
+  /// Vrai si l'utilisateur accepte déjà les notifications.
+  static Future<bool> isAllowed() async {
+    if (kIsWeb) return false;
+    try {
+      return await AwesomeNotifications().isNotificationAllowed();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Demande la permission, après un message qui explique pourquoi.
+  static Future<void> requestPermission() async {
+    if (kIsWeb) return;
+    try {
+      await AwesomeNotifications().requestPermissionToSendNotifications();
+    } catch (_) {}
   }
 
   static Future<void> scheduleQuestReminder(
@@ -155,8 +170,17 @@ class NotificationService {
     await AwesomeNotifications().cancel(id.hashCode & 0x7FFFFFFF);
   }
 
-  static Future<void> scheduleDailyProactiveReminder(Translations t) async {
+  static Future<void> scheduleDailyProactiveReminder(
+    Translations t, {
+    required bool enabled,
+    required int hour,
+    required int minute,
+  }) async {
     if (kIsWeb) return;
+    if (!enabled) {
+      await AwesomeNotifications().cancel(9999);
+      return;
+    }
     // Récurrent : sans "repeats", le rappel du soir n'existe que le jour où
     // l'application est ouverte.
     await AwesomeNotifications().createNotification(
@@ -168,13 +192,22 @@ class NotificationService {
         notificationLayout: NotificationLayout.Default,
       ),
       schedule: NotificationCalendar(
-        hour: 19, minute: 0, second: 0, repeats: true,
+        hour: hour, minute: minute, second: 0, repeats: true,
       ),
     );
   }
 
-  static Future<void> scheduleEveningEntryReminder(Translations t) async {
+  static Future<void> scheduleEveningEntryReminder(
+    Translations t, {
+    required bool enabled,
+    required int hour,
+    required int minute,
+  }) async {
     if (kIsWeb) return;
+    if (!enabled) {
+      await AwesomeNotifications().cancel(8888);
+      return;
+    }
     await AwesomeNotifications().createNotification(
       content: NotificationContent(
         id: 8888,
@@ -184,7 +217,7 @@ class NotificationService {
         notificationLayout: NotificationLayout.Default,
       ),
       schedule: NotificationCalendar(
-        hour: 21, minute: 0, second: 0, repeats: true,
+        hour: hour, minute: minute, second: 0, repeats: true,
       ),
     );
   }

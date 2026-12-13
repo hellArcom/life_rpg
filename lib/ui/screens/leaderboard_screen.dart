@@ -45,18 +45,29 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
               decoration: BoxDecoration(
                 color: isMe ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1) : Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: isMe ? Theme.of(context).colorScheme.primary : Colors.white10),
+                border: Border.all(
+                    color: isMe
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.12)),
               ),
               child: Row(
                 children: [
-                  _buildRankIcon(index + 1),
+                  _buildRankIcon(context, index + 1),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(entry.pseudo, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        Text('${t.streak}: ${entry.streak} ${t.days}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                        Text('${t.streak}: ${entry.streak} ${t.days}',
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant)),
                       ],
                     ),
                   ),
@@ -64,7 +75,12 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text('${t.level} ${entry.level}', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
-                      Text('${entry.totalXp} ${t.xpShort}', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                      Text('${entry.totalXp} ${t.xpShort}',
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant)),
                     ],
                   ),
                 ],
@@ -76,7 +92,7 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
     );
   }
 
-  Widget _buildRankIcon(int rank) {
+  Widget _buildRankIcon(BuildContext context, int rank) {
     if (rank == 1) return const Text('🥇', style: TextStyle(fontSize: 24));
     if (rank == 2) return const Text('🥈', style: TextStyle(fontSize: 24));
     if (rank == 3) return const Text('🥉', style: TextStyle(fontSize: 24));
@@ -84,7 +100,9 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
       width: 32,
       height: 32,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white10),
+      decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12)),
       child: Text(rank.toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
     );
   }

@@ -257,16 +257,22 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.shield_outlined, size: 64, color: Colors.grey[400]),
+            Icon(Icons.shield_outlined,
+                size: 64,
+                color: Theme.of(ref.context).colorScheme.onSurfaceVariant),
             const SizedBox(height: 16),
             Text(
               t.noGuild,
-              style: TextStyle(color: Colors.grey[500], fontSize: 16),
+              style: TextStyle(
+                  color: Theme.of(ref.context).colorScheme.onSurfaceVariant,
+                  fontSize: 16),
             ),
             const SizedBox(height: 8),
             Text(
               t.joinOrCreateGuild,
-              style: TextStyle(color: Colors.grey[600], fontSize: 13),
+              style: TextStyle(
+                  color: Theme.of(ref.context).colorScheme.onSurfaceVariant,
+                  fontSize: 13),
             ),
           ],
         ),
@@ -309,7 +315,11 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
                           const SizedBox(height: 4),
                           Text(
                             '${g.memberCount}/${g.maxMembers} ${t.membersWord} • ${_roleLabel(myRole)}',
-                            style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                            style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontSize: 12),
                           ),
                         ],
                       ),
@@ -331,11 +341,15 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.search_off, size: 64, color: Colors.grey[400]),
+            Icon(Icons.search_off,
+                size: 64,
+                color: Theme.of(ref.context).colorScheme.onSurfaceVariant),
             const SizedBox(height: 16),
             Text(
               t.noPublicGuild,
-              style: TextStyle(color: Colors.grey[500], fontSize: 16),
+              style: TextStyle(
+                  color: Theme.of(ref.context).colorScheme.onSurfaceVariant,
+                  fontSize: 16),
             ),
           ],
         ),
@@ -374,7 +388,11 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
                             Text(g.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                             Text(
                               '${g.memberCount}/${g.maxMembers} ${t.membersWord} • ${t.minLevel}: ${g.minLevel}',
-                              style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontSize: 12),
                             ),
                           ],
                         ),
@@ -383,7 +401,13 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
                   ),
                   if (g.description.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    Text(g.description, style: const TextStyle(color: Colors.grey), maxLines: 2, overflow: TextOverflow.ellipsis),
+                                                        Text(g.description,
+                                        style: TextStyle(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis),
                   ],
                   const SizedBox(height: 12),
                   Row(
@@ -460,7 +484,11 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
                     Text(guild.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                     Text(
                       '${guild.memberCount}/${guild.maxMembers} ${t.membersWord} • ${_roleLabel(guild.myRole ?? 'member')}',
-                      style: const TextStyle(color: Colors.grey, fontSize: 12),
+                      style: TextStyle(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant,
+                          fontSize: 12),
                     ),
                   ],
                 ),
@@ -554,11 +582,22 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.chat_bubble_outline, size: 48, color: Colors.grey[400]),
+                          Icon(Icons.chat_bubble_outline,
+                              size: 48,
+                              color: Theme.of(ref.context).colorScheme.onSurfaceVariant),
                           const SizedBox(height: 12),
-                          Text(t.noMessages, style: TextStyle(color: Colors.grey[500])),
+                          Text(t.noMessages,
+                              style: TextStyle(
+                                  color: Theme.of(ref.context)
+                                      .colorScheme
+                                      .onSurfaceVariant)),
                           const SizedBox(height: 8),
-                          Text(t.messagesHere, style: TextStyle(color: Colors.grey[600], fontSize: 12)),
+                          Text(t.messagesHere,
+                              style: TextStyle(
+                                  color: Theme.of(ref.context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                  fontSize: 12)),
                         ],
                       ),
                     )
@@ -641,7 +680,7 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(msg.senderName, style: TextStyle(fontSize: 10, color: Colors.grey[400], fontWeight: FontWeight.bold)),
+              Text(msg.senderName, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.bold)),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
@@ -782,7 +821,7 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
             leading: Icon(_logIcon(l.actionType)),
             title: Text(l.actionType.name, style: const TextStyle(fontSize: 13)),
             subtitle: Text(l.actorPseudo, style: const TextStyle(fontSize: 11)),
-            trailing: Text('${l.timestamp.hour}:${l.timestamp.minute.toString().padLeft(2, '0')}', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+            trailing: Text('${l.timestamp.hour.toString().padLeft(2, '0')}:${l.timestamp.minute.toString().padLeft(2, '0')}', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           );
         },
       ),
