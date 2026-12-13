@@ -63,6 +63,11 @@ class Translations {
   String get noDescription => get('noDescription');
   String get delete => get('delete');
   String get deleteCategoryWarning => get('deleteCategoryWarning');
+  String get deleteCategoryWarningLast => get('deleteCategoryWarningLast');
+  String get titleRequired => get('titleRequired');
+  String get importConfirmTitle => get('importConfirmTitle');
+  String get importConfirmBody => get('importConfirmBody');
+  String get importConfirmAction => get('importConfirmAction');
   String get close => get('close');
   
   // Others
@@ -575,7 +580,14 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'noDescription': 'Aucune description.',
     'delete': 'Supprimer',
     'deleteCategoryWarning':
-        'Cette catégorie et sa progression XP seront supprimées définitivement. Continuer ?',
+        'Cette catégorie et sa progression XP seront supprimées définitivement. Ses quêtes seront déplacées vers une autre compétence. Continuer ?',
+    'deleteCategoryWarningLast':
+        'Dernière compétence : sa progression XP et toutes ses quêtes seront supprimées définitivement. Continuer ?',
+    'titleRequired': 'Donnez un titre à la quête.',
+    'importConfirmTitle': 'Remplacer vos données ?',
+    'importConfirmBody':
+        'Toutes vos données actuelles seront remplacées par celles du fichier. Cette action ne peut pas être annulée.',
+    'importConfirmAction': 'Remplacer',
     'close': 'Fermer',
     'focusMode': 'MODE CONCENTRATION',
     'focusModeDesc': 'Gagnez de l\'XP en restant loin de votre écran.',
@@ -1070,7 +1082,14 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'noDescription': 'No description.',
     'delete': 'Delete',
     'deleteCategoryWarning':
-        'This category and its XP progress will be permanently deleted. Continue?',
+        'This category and its XP progress will be permanently deleted. Its quests will move to another skill. Continue?',
+    'deleteCategoryWarningLast':
+        'Last skill: its XP progress and all its quests will be permanently deleted. Continue?',
+    'titleRequired': 'Give the quest a title.',
+    'importConfirmTitle': 'Replace your data?',
+    'importConfirmBody':
+        'All your current data will be replaced by the file. This cannot be undone.',
+    'importConfirmAction': 'Replace',
     'close': 'Close',
     'focusMode': 'FOCUS MODE',
     'focusModeDesc': 'Gain XP by staying away from your screen.',

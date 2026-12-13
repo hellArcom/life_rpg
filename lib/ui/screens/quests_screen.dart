@@ -50,6 +50,17 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
     final quests = ref.watch(gameProvider.select((s) => s.quests));
     final categories = ref.watch(gameProvider.select((s) => s.categories));
 
+    // Une étape ne s'affiche que dans l'onglet de son objectif : sinon elle
+    // apparaît comme une quête normale alors que sa progression compte pour
+    // l'objectif.
+    List<Quest> inTab(Iterable<Quest> base) {
+      final list = base.toList();
+      final ids = list.map((q) => q.id).toSet();
+      return list
+          .where((q) => q.parentId == null || ids.contains(q.parentId))
+          .toList();
+    }
+
     return DefaultTabController(
       length: categories.length + 2,
       child: Scaffold(
@@ -73,11 +84,13 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
               onEdit: (q) => showAddQuestDialog(context, initialCategory: q.category, existingQuest: q),
             ),
             _QuestList(
-              quests: quests.where((q) => q.frequency == QuestFrequency.daily).toList(),
+              quests: inTab(
+                  quests.where((q) => q.frequency == QuestFrequency.daily)),
               onEdit: (q) => showAddQuestDialog(context, initialCategory: q.category, existingQuest: q),
             ),
             ...categories.map((cat) {
-              final categoryQuests = quests.where((q) => q.category.id == cat.id).toList();
+              final categoryQuests =
+                  inTab(quests.where((q) => q.category.id == cat.id));
               return _QuestList(quests: categoryQuests, onEdit: (q) => showAddQuestDialog(context, initialCategory: q.category, existingQuest: q));
             }),
           ],
