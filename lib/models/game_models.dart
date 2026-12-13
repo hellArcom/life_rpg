@@ -570,6 +570,9 @@ class Quest {
   final int verifyTarget;
   /// Paquet de l'appli surveillée (temps d'écran, série de jours).
   final String verifyApp;
+  /// Objectif parent : `null` pour une quête normale, sinon l'identifiant de
+  /// l'objectif dont cette quête est une étape.
+  final String? parentId;
 
   Quest({
     required this.id,
@@ -588,9 +591,13 @@ class Quest {
     this.verification = QuestVerification.none,
     this.verifyTarget = 0,
     this.verifyApp = '',
+    this.parentId,
   }) : createdAt = createdAt ?? DateTime.now();
 
   int get xpRewardValue => difficulty.xpBase + xpReward; 
+
+  /// Vrai si cette quête est une étape d'un objectif.
+  bool get isStep => parentId != null;
 
   Quest copyWith({
     String? title,
@@ -608,6 +615,8 @@ class Quest {
     QuestVerification? verification,
     int? verifyTarget,
     String? verifyApp,
+    String? parentId,
+    bool clearParent = false,
   }) {
     return Quest(
       id: id,
@@ -626,6 +635,7 @@ class Quest {
       verification: verification ?? this.verification,
       verifyTarget: verifyTarget ?? this.verifyTarget,
       verifyApp: verifyApp ?? this.verifyApp,
+      parentId: clearParent ? null : (parentId ?? this.parentId),
     );
   }
   
@@ -646,6 +656,7 @@ class Quest {
     'verification': verification.name,
     'verifyTarget': verifyTarget,
     'verifyApp': verifyApp,
+    'parentId': parentId,
   };
 
   factory Quest.fromJson(Map<String, dynamic> json) => Quest(
@@ -668,6 +679,7 @@ class Quest {
         ? (json['verifyTarget'] as num).toInt()
         : 0,
     verifyApp: json['verifyApp'] is String ? json['verifyApp'] as String : '',
+    parentId: json['parentId'] is String ? json['parentId'] as String : null,
   );
 }
 
