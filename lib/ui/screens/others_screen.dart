@@ -64,7 +64,30 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
           final file = io.File(result.files.single.path!);
           content = await file.readAsString();
         }
-        
+
+        // L'import remplace tout : on demande l'accord, un mauvais fichier
+        // ferait perdre les données sans retour possible.
+        if (!mounted) return;
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(t.importConfirmTitle),
+            content: Text(t.importConfirmBody),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(t.cancel),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(t.importConfirmAction,
+                    style: const TextStyle(color: Colors.red)),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+
         ref.read(gameProvider.notifier).importData(content);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

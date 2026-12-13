@@ -1488,19 +1488,52 @@ class GameNotifier extends Notifier<GameState> {
     _saveAllToHive();
   }
 
+  /// Réorganise les quêtes.
+  ///
+  /// L'affichage groupe les étapes sous leur objectif : on déplace donc
+  /// l'élément dans son groupe. Déplacer l'index dans la liste brute faisait
+  /// revenir une étape sous son objectif (« élastique ») et pouvait poser un
+  /// objectif au milieu des étapes d'un autre.
   void reorderQuests(String questId, String? beforeQuestId) {
-    final items = List<Quest>.from(state.quests);
-    final oldIndex = items.indexWhere((q) => q.id == questId);
-    if (oldIndex == -1) return;
-    final item = items.removeAt(oldIndex);
+    final quests = state.quests;
+    final moved = quests.where((q) => q.id == questId).firstOrNull;
+    if (moved == null) return;
 
-    final newIndex = beforeQuestId != null
-        ? items.indexWhere((q) => q.id == beforeQuestId)
-        : items.length;
-    if (newIndex == -1) {
-      items.add(item);
-    } else {
-      items.insert(newIndex, item);
+    final ids = quests.map((q) => q.id).toSet();
+    bool isStep(Quest q) => q.parentId != null && ids.contains(q.parentId);
+
+    final topLevel = quests.where((q) => !isStep(q)).toList();
+    final parentId = isStep(moved) ? moved.parentId : null;
+    final siblings = parentId == null
+        ? topLevel
+        : quests.where((q) => q.parentId == parentId).toList();
+
+    // La cible peut être d'un autre niveau (étape lâchée avant un objectif, ou
+    // l'inverse) : on prend l'objectif de la cible comme repère.
+    String? anchorId = beforeQuestId;
+    final anchor = quests.where((q) => q.id == anchorId).firstOrNull;
+    if (anchor != null) {
+      if (parentId == null && isStep(anchor)) {
+        anchorId = anchor.parentId;
+      } else if (parentId != null && !isStep(anchor)) {
+        anchorId = null;
+      }
+    }
+
+    final reordered = List<Quest>.from(siblings)
+      ..removeWhere((q) => q.id == questId);
+    final index = anchorId == null
+        ? reordered.length
+        : reordered.indexWhere((q) => q.id == anchorId);
+    reordered.insert(index == -1 ? reordered.length : index, moved);
+
+    // Liste brute reconstruite : chaque objectif suivi de ses étapes.
+    final items = <Quest>[];
+    for (final goal in topLevel) {
+      items.add(goal);
+      items.addAll(goal.id == parentId
+          ? reordered
+          : quests.where((q) => q.parentId == goal.id));
     }
     state = state.copyWith(quests: items);
     _saveAllToHive();
@@ -1598,9 +1631,33 @@ class GameNotifier extends Notifier<GameState> {
   }
 
   void deleteCategory(String categoryId) {
+    final remaining =
+        state.categories.where((c) => c.id != categoryId).toList();
+    final fallback = remaining.isEmpty ? null : remaining.first;
+
+    // Les quêtes gardaient l'ancienne catégorie : elles disparaissaient de leur
+    // onglet et le menu « Compétence » plantait en les rouvrant.
+    final quests = <Quest>[];
+    for (final quest in state.quests) {
+      if (quest.category.id != categoryId) {
+        quests.add(quest);
+        continue;
+      }
+      if (fallback == null) {
+        // Plus aucune compétence : les quêtes n'ont nulle part où aller.
+        NotificationService.cancelReminder(quest.id);
+        _questTimers.remove(quest.id)?.cancel();
+        _questTimerEnds.remove(quest.id);
+        _distanceSessions.remove(quest.id)?.cancel();
+        continue;
+      }
+      quests.add(quest.copyWith(category: fallback));
+    }
+
     state = state.copyWith(
-      categories: state.categories.where((c) => c.id != categoryId).toList(),
-      skills: state.skills.where((s) => s.category.id != categoryId).toList()
+      categories: remaining,
+      skills: state.skills.where((s) => s.category.id != categoryId).toList(),
+      quests: quests,
     );
     _saveAllToHive();
   }
@@ -1633,8 +1690,42 @@ class GameNotifier extends Notifier<GameState> {
   void importData(String jsonString) {
     final migrated = normalizeImportedGameData(jsonString);
     final parsedState = GameState.fromJson(migrated);
+
+    // L'ancien état disparaît : ses rappels, ses minuteurs et son suivi GPS
+    // ne doivent pas continuer à tourner.
+    for (final quest in state.quests) {
+      NotificationService.cancelReminder(quest.id);
+    }
+    for (final bet in state.bets) {
+      NotificationService.cancelReminder(bet.id);
+    }
+    for (final timer in _questTimers.values) {
+      timer.cancel();
+    }
+    _questTimers.clear();
+    _questTimerEnds.clear();
+    for (final session in _distanceSessions.values) {
+      session.cancel();
+    }
+    _distanceSessions.clear();
+
     OfflineManager.saveData('game_data', parsedState.toJson());
     state = parsedState;
+
+    // Les rappels du fichier importé sont reprogrammés.
+    for (final quest in state.quests) {
+      final date = quest.reminderDate;
+      if (date != null) {
+        NotificationService.scheduleQuestReminder(
+            quest.id, quest.title, date, _t);
+      }
+    }
+    for (final bet in state.bets) {
+      if (bet.status == BetStatus.active) {
+        NotificationService.scheduleQuestReminder(
+            bet.id, bet.title, bet.deadline, _t);
+      }
+    }
   }
 
   void updatePseudo(String newPseudo) {
