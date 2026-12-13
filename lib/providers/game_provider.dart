@@ -143,6 +143,18 @@ class GameState {
     this.guildEncryptionKeys = const {},
   }) : currentGuild = currentGuild;
 
+  /// Étapes d'un objectif, dans l'ordre du journal.
+  List<Quest> stepsOf(String goalId) =>
+      quests.where((q) => q.parentId == goalId).toList();
+
+  /// Vrai si [questId] contient au moins une étape : c'est un objectif.
+  bool isGoal(String questId) => quests.any((q) => q.parentId == questId);
+
+  /// Nombre d'étapes terminées de cet objectif.
+  int doneStepsOf(String goalId) => quests
+      .where((q) => q.parentId == goalId && q.status == QuestStatus.completed)
+      .length;
+
 GameState copyWith({
     UserProfile? user,
     List<Skill>? skills,
@@ -2107,8 +2119,26 @@ class GameNotifier extends Notifier<GameState> {
     checkBets();
     checkBadges();
     _checkCharacterPartUnlocks();
+    // Une étape cochée peut terminer son objectif.
+    if (isNowCompleted) _completeGoalIfDone(updatedQuest);
     _saveAllToHive();
     return true;
+  }
+
+  /// Valide l'objectif quand sa dernière étape est cochée.
+  ///
+  /// On ne rouvre jamais l'objectif tout seul : décocher une étape ne doit pas
+  /// retirer un objectif coché à la main par l'utilisateur.
+  void _completeGoalIfDone(Quest step) {
+    final goalId = step.parentId;
+    if (goalId == null) return;
+    final goal = _questById(goalId);
+    if (goal == null || goal.status == QuestStatus.completed) return;
+    final steps = state.stepsOf(goalId);
+    if (steps.isEmpty) return;
+    if (!steps.every((s) => s.status == QuestStatus.completed)) return;
+    // skipCooldown : le travail a été fait sur les étapes, pas à l'instant.
+    toggleQuestStatus(goal.id, skipCooldown: true);
   }
 
   void deleteQuest(String questId) {
@@ -2117,7 +2147,14 @@ class GameNotifier extends Notifier<GameState> {
     // qui n'existe plus (batterie, état fantôme).
     cancelQuestTimer(questId);
     _distanceSessions.remove(questId)?.cancel();
-    state = state.copyWith(quests: state.quests.where((q) => q.id != questId).toList());
+    state = state.copyWith(
+      quests: state.quests
+          .where((q) => q.id != questId)
+          // Les étapes restent, comme quêtes normales : supprimer l'objectif
+          // ne doit pas effacer le travail déjà fait.
+          .map((q) => q.parentId == questId ? q.copyWith(clearParent: true) : q)
+          .toList(),
+    );
     _saveAllToHive();
   }
 
