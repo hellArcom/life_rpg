@@ -17,9 +17,8 @@
 -keep class * extends org.bouncycastle.crypto.** { *; }
 -keep class * implements org.bouncycastle.crypto.** { *; }
 
-# Hive (local database)
--keep class com.google.android.gms.** { *; }
--keep class com.google.firebase.** { *; }
+# F-Droid : aucune trace de Google Play Services ni de Firebase dans ce
+# projet. Les deux exclusions sont retirées pour que cela reste sans ambiguïté.
 
 # Riverpod (state management)
 -keep class com.remi.** { *; }
