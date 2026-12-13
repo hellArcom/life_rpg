@@ -43,7 +43,8 @@ class XPBar extends ConsumerWidget {
           child: LinearProgressIndicator(
             value: progress,
             minHeight: 12,
-            backgroundColor: Colors.white10,
+            backgroundColor:
+                Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12),
             valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
           ),
         ),

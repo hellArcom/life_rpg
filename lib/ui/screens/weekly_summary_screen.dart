@@ -117,7 +117,7 @@ class WeeklySummaryScreen extends ConsumerWidget {
                           return const SizedBox.shrink();
                         }
                         return Text(days[idx],
-                            style: const TextStyle(fontSize: 10));
+                            style: const TextStyle(fontSize: 12));
                       },
                     ),
                   ),

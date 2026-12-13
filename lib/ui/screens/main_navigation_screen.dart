@@ -10,15 +10,15 @@ import '../../core/translations.dart';
 import '../../providers/game_provider.dart';
 import '../../services/update_service.dart';
 import '../../services/notification_service.dart';
+import '../../core/offline_manager.dart';
+import '../../providers/settings_provider.dart';
 import 'home_screen.dart';
 import 'quests_screen.dart';
 import 'calendar_screen.dart';
 import 'skills_screen.dart';
-import 'bets_screen.dart';
 import 'others_screen.dart';
 import 'shop_screen.dart';
 import 'weekly_summary_screen.dart';
-import 'guilds_screen.dart';
 
 class MainNavigationScreen extends ConsumerStatefulWidget {
   const MainNavigationScreen({super.key});
@@ -65,17 +65,71 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
 
   void _onAppReady() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final t = ref.read(translationsProvider);
       ref.read(gameProvider.notifier).checkDailyPenalties();
       // Contrôle silencieux des quêtes à capteur : aucune autorisation demandée.
       ref.read(gameProvider.notifier).runAutoVerifications();
-      NotificationService.scheduleDailyProactiveReminder(t);
-      NotificationService.scheduleEveningEntryReminder(t);
+      _scheduleReminders();
+      _maybeAskNotificationPermission();
       ref.read(gameProvider.notifier).syncWithServer();
       if (context.mounted) {
         UpdateService.checkForUpdate(context);
       }
     });
+  }
+
+  /// Planifie les deux rappels quotidiens avec les heures choisies.
+  void _scheduleReminders() {
+    final t = ref.read(translationsProvider);
+    final settings = ref.read(settingsProvider);
+    NotificationService.scheduleDailyProactiveReminder(
+      t,
+      enabled: settings.questReminderEnabled,
+      hour: settings.questReminderHour,
+      minute: settings.questReminderMinute,
+    );
+    NotificationService.scheduleEveningEntryReminder(
+      t,
+      enabled: settings.eveningReminderEnabled,
+      hour: settings.eveningReminderHour,
+      minute: settings.eveningReminderMinute,
+    );
+  }
+
+  /// Demande la permission une seule fois, après la première quête terminée.
+  Future<void> _maybeAskNotificationPermission() async {
+    if (OfflineManager.getData('notif_permission_asked') == true) return;
+    final hasDone = ref
+        .read(gameProvider)
+        .quests
+        .any((q) => q.status == QuestStatus.completed);
+    if (!hasDone) return;
+    if (await NotificationService.isAllowed()) {
+      await OfflineManager.saveData('notif_permission_asked', true);
+      return;
+    }
+    if (!mounted) return;
+    final t = ref.read(translationsProvider);
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t.notifPermissionTitle),
+        content: Text(t.notifPermissionBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(t.later),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(t.notifPermissionYes),
+          ),
+        ],
+      ),
+    );
+    await OfflineManager.saveData('notif_permission_asked', true);
+    if (accepted == true) {
+      await NotificationService.requestPermission();
+    }
   }
 
   void _setupWidgetListener() {
@@ -137,36 +191,35 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
       appBar: AppBar(
         title: const Text('Life RPG'),
         actions: [
-          GestureDetector(
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WeeklySummaryScreen())),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
-              child: Icon(Icons.bar_chart),
-            ),
+          IconButton(
+            icon: const Icon(Icons.bar_chart),
+            tooltip: t.weeklySummary,
+            onPressed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const WeeklySummaryScreen())),
           ),
-          GestureDetector(
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ShopScreen())),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('💰', style: TextStyle(fontSize: 16)),
-                  const SizedBox(width: 2),
-                  Text('$coins', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                ],
-              ),
+          IconButton(
+            tooltip: t.shop,
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const ShopScreen())),
+            icon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('💰', style: TextStyle(fontSize: 16)),
+                const SizedBox(width: 2),
+                Text('$coins',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 14)),
+              ],
             ),
           ),
         ],
       ),
+      // Cinq onglets seulement : Paris et Guilde sont dans « Autres ».
       body: IndexedStack(index: _currentIndex, children: const [
         HomeScreen(),
         QuestsScreen(),
         CalendarScreen(),
         SkillsScreen(),
-        BetsScreen(),
-        GuildsScreen(),
         OthersScreen(),
       ]),
       bottomNavigationBar: BottomNavigationBar(
@@ -178,8 +231,6 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
           BottomNavigationBarItem(icon: const Icon(Icons.assignment), label: t.quests),
           BottomNavigationBarItem(icon: const Icon(Icons.calendar_month), label: t.calendar),
           BottomNavigationBarItem(icon: const Icon(Icons.trending_up), label: t.skills),
-          BottomNavigationBarItem(icon: const Icon(Icons.casino), label: t.bets),
-          BottomNavigationBarItem(icon: const Icon(Icons.shield), label: t.guilds),
           BottomNavigationBarItem(icon: const Icon(Icons.more_horiz), label: t.others),
         ],
       ),
