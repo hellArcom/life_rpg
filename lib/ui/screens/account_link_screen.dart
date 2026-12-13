@@ -87,13 +87,16 @@ class _AccountLinkScreenState extends ConsumerState<AccountLinkScreen> {
                   ? t.dataSyncedServer
                   : t.linkAccountHint,
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey[500]),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             if (_linked && _lastSyncAt != null) ...[
               const SizedBox(height: 8),
               Text(
                 '${t.lastSync} : $_lastSyncAt',
-                style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 12),
               ),
             ],
           ],

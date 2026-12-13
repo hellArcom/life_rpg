@@ -55,7 +55,11 @@ class SkillsScreen extends ConsumerWidget {
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white10),
+              border: Border.all(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.12)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,7 +99,7 @@ class SkillsScreen extends ConsumerWidget {
                 ),
                 ..._goalSection(context, t, skill, quests),
                 const SizedBox(height: 24),
-                Text(t.recentProgression, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                Text(t.recentProgression, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 12),
                 SizedBox(
                   height: 60,
@@ -151,7 +155,7 @@ class SkillsScreen extends ConsumerWidget {
       Text(
         t.goals.toUpperCase(),
         style: TextStyle(
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: FontWeight.bold,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
@@ -198,7 +202,7 @@ class SkillsScreen extends ConsumerWidget {
                       Text(
                         t.goalSteps(done, steps.length),
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),

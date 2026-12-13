@@ -38,7 +38,10 @@ class EveningHistoryScreen extends ConsumerWidget {
                 children: [
                   const Text('🌙', style: TextStyle(fontSize: 40)),
                   const SizedBox(height: 12),
-                  Text(t.eveningHistoryEmpty, style: const TextStyle(color: Colors.grey)),
+                  Text(t.eveningHistoryEmpty,
+                      style: TextStyle(
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant)),
                   if (canSubmit) ...[
                     const SizedBox(height: 16),
                     FilledButton.icon(

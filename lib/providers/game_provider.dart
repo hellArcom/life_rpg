@@ -2230,6 +2230,61 @@ class GameNotifier extends Notifier<GameState> {
     if (!steps.every((s) => s.status == QuestStatus.completed)) return;
     // skipCooldown : le travail a été fait sur les étapes, pas à l'instant.
     toggleQuestStatus(goal.id, skipCooldown: true);
+
+    // Petit bonus : un objectif fini en entier rapporte des pièces.
+    const bonusCoins = 25;
+    addCoins(bonusCoins, save: false);
+    NotificationService.showFeedback(
+      _t.goalBonusTitle,
+      _t.goalBonus(bonusCoins),
+    );
+    _saveAllToHive();
+  }
+
+  /// Remet une quête supprimée à sa place (bouton « Annuler »).
+  void restoreQuest(Quest quest, int index) {
+    final items = List<Quest>.from(state.quests);
+    items.insert(index.clamp(0, items.length), quest);
+    state = state.copyWith(quests: items);
+    _saveAllToHive();
+    if (quest.reminderDate != null) {
+      NotificationService.scheduleQuestReminder(
+        quest.id,
+        quest.title,
+        quest.reminderDate!,
+        _t,
+      );
+    }
+  }
+
+  /// Annule un pari en cours : aucun XP n'est retiré.
+  void cancelBet(String betId) {
+    NotificationService.cancelReminder(betId);
+    state = state.copyWith(
+      bets: state.bets.where((b) => b.id != betId).toList(),
+    );
+    _saveAllToHive();
+  }
+
+  /// Efface les données locales et repart d'un état neuf.
+  void resetLocalData() {
+    for (final quest in state.quests) {
+      NotificationService.cancelReminder(quest.id);
+    }
+    for (final bet in state.bets) {
+      NotificationService.cancelReminder(bet.id);
+    }
+    for (final timer in _questTimers.values) {
+      timer.cancel();
+    }
+    _questTimers.clear();
+    _questTimerEnds.clear();
+    for (final session in _distanceSessions.values) {
+      session.cancel();
+    }
+    _distanceSessions.clear();
+    state = _buildDefaultState();
+    _saveAllToHive();
   }
 
   void deleteQuest(String questId) {

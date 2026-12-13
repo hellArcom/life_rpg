@@ -68,6 +68,41 @@ class Translations {
   String get importConfirmTitle => get('importConfirmTitle');
   String get importConfirmBody => get('importConfirmBody');
   String get importConfirmAction => get('importConfirmAction');
+  String get breakIntoSteps => get('breakIntoSteps');
+  String get searchQuests => get('searchQuests');
+  String get filterToday => get('filterToday');
+  String get filterOverdue => get('filterOverdue');
+  String get filterDone => get('filterDone');
+  String get undo => get('undo');
+  String get questDeleted => get('questDeleted');
+  String get goalBonusTitle => get('goalBonusTitle');
+  String get reminders => get('reminders');
+  String get questReminderLabel => get('questReminderLabel');
+  String get eveningReminderLabel => get('eveningReminderLabel');
+  String get notifPermissionTitle => get('notifPermissionTitle');
+  String get notifPermissionBody => get('notifPermissionBody');
+  String get notifPermissionYes => get('notifPermissionYes');
+  String get resetData => get('resetData');
+  String get resetDataConfirm => get('resetDataConfirm');
+  String get resetDataDone => get('resetDataDone');
+  String get appVersion => get('appVersion');
+  String get dataAndPrivacy => get('dataAndPrivacy');
+  String get dataAndPrivacyDesc => get('dataAndPrivacyDesc');
+  String get introStart => get('introStart');
+  String get introSkip => get('introSkip');
+  String get intro1Title => get('intro1Title');
+  String get intro1Body => get('intro1Body');
+  String get intro2Title => get('intro2Title');
+  String get intro2Body => get('intro2Body');
+  String get intro3Title => get('intro3Title');
+  String get intro3Body => get('intro3Body');
+  String get cancelBet => get('cancelBet');
+  String get cancelBetConfirm => get('cancelBetConfirm');
+  String get addFirstQuest => get('addFirstQuest');
+  String get noBets => get('noBets');
+
+  /// « +25 pièces pour cet objectif complet ».
+  String goalBonus(int coins) => notif('goalBonusBody', {'coins': coins});
   String get close => get('close');
   
   // Others
@@ -588,6 +623,44 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'importConfirmBody':
         'Toutes vos données actuelles seront remplacées par celles du fichier. Cette action ne peut pas être annulée.',
     'importConfirmAction': 'Remplacer',
+    'breakIntoSteps': 'Découper en étapes',
+    'searchQuests': 'Rechercher une quête',
+    'filterToday': 'Aujourd\'hui',
+    'filterOverdue': 'En retard',
+    'filterDone': 'Terminées',
+    'undo': 'Annuler',
+    'questDeleted': 'Quête supprimée',
+    'goalBonusTitle': 'Objectif terminé !',
+    'goalBonusBody': '+{coins} pièces pour cet objectif complet',
+    'reminders': 'RAPPELS',
+    'questReminderLabel': 'Rappel des quêtes',
+    'eveningReminderLabel': 'Rappel du journal du soir',
+    'notifPermissionTitle': 'Activer les notifications ?',
+    'notifPermissionBody':
+        'Life RPG peut vous rappeler vos quêtes et votre journal du soir. Autorisez les notifications maintenant ?',
+    'notifPermissionYes': 'Activer',
+    'resetData': 'Réinitialiser mes données',
+    'resetDataConfirm':
+        'Effacer toutes les données locales (quêtes, niveau, pièces) ? Cette action ne peut pas être annulée.',
+    'resetDataDone': 'Données réinitialisées.',
+    'appVersion': 'Version',
+    'dataAndPrivacy': 'DONNÉES ET CONFIDENTIALITÉ',
+    'dataAndPrivacyDesc': 'Exporter, importer ou gérer vos données.',
+    'introStart': 'Commencer',
+    'introSkip': 'Passer',
+    'intro1Title': 'Vos quêtes',
+    'intro1Body':
+        'Ajoutez vos tâches, choisissez une difficulté et gagnez de l\'XP quand vous les terminez.',
+    'intro2Title': 'Votre progression',
+    'intro2Body':
+        'L\'XP fait monter votre niveau et vos compétences. Les pièces servent dans la boutique.',
+    'intro3Title': 'Vos objectifs',
+    'intro3Body':
+        'Découpez un grand objectif en étapes. Quand toutes les étapes sont finies, l\'objectif se valide seul.',
+    'cancelBet': 'Annuler le pari',
+    'cancelBetConfirm': 'Annuler ce pari ? Aucun XP ne sera retiré.',
+    'addFirstQuest': 'Ajouter une quête',
+    'noBets': 'Aucun pari pour le moment',
     'close': 'Fermer',
     'focusMode': 'MODE CONCENTRATION',
     'focusModeDesc': 'Gagnez de l\'XP en restant loin de votre écran.',
@@ -1090,6 +1163,44 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'importConfirmBody':
         'All your current data will be replaced by the file. This cannot be undone.',
     'importConfirmAction': 'Replace',
+    'breakIntoSteps': 'Split into steps',
+    'searchQuests': 'Search a quest',
+    'filterToday': 'Today',
+    'filterOverdue': 'Overdue',
+    'filterDone': 'Completed',
+    'undo': 'Undo',
+    'questDeleted': 'Quest deleted',
+    'goalBonusTitle': 'Goal completed!',
+    'goalBonusBody': '+{coins} coins for this complete goal',
+    'reminders': 'REMINDERS',
+    'questReminderLabel': 'Quest reminder',
+    'eveningReminderLabel': 'Evening log reminder',
+    'notifPermissionTitle': 'Turn on notifications?',
+    'notifPermissionBody':
+        'Life RPG can remind you of your quests and your evening log. Allow notifications now?',
+    'notifPermissionYes': 'Turn on',
+    'resetData': 'Reset my data',
+    'resetDataConfirm':
+        'Delete all local data (quests, level, coins)? This cannot be undone.',
+    'resetDataDone': 'Data reset.',
+    'appVersion': 'Version',
+    'dataAndPrivacy': 'DATA AND PRIVACY',
+    'dataAndPrivacyDesc': 'Export, import or manage your data.',
+    'introStart': 'Start',
+    'introSkip': 'Skip',
+    'intro1Title': 'Your quests',
+    'intro1Body':
+        'Add your tasks, pick a difficulty and earn XP when you finish them.',
+    'intro2Title': 'Your progress',
+    'intro2Body':
+        'XP raises your level and your skills. Coins are used in the shop.',
+    'intro3Title': 'Your goals',
+    'intro3Body':
+        'Split a big goal into steps. When every step is done, the goal completes itself.',
+    'cancelBet': 'Cancel the bet',
+    'cancelBetConfirm': 'Cancel this bet? No XP will be removed.',
+    'addFirstQuest': 'Add a quest',
+    'noBets': 'No bets yet',
     'close': 'Close',
     'focusMode': 'FOCUS MODE',
     'focusModeDesc': 'Gain XP by staying away from your screen.',

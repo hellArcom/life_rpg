@@ -58,6 +58,17 @@ class SettingsState {
   final ColorBlindMode colorBlindMode;
   final bool highContrast;
 
+  /// Écrans d'explication du premier lancement déjà vus.
+  final bool introSeen;
+
+  /// Rappels réglables : actif et heure de chacun.
+  final bool questReminderEnabled;
+  final int questReminderHour;
+  final int questReminderMinute;
+  final bool eveningReminderEnabled;
+  final int eveningReminderHour;
+  final int eveningReminderMinute;
+
   /// Vrai quand l'utilisateur a explicitement choisi sa langue.
   final bool languageChosen;
 
@@ -70,6 +81,13 @@ class SettingsState {
     this.textScale = 1.0,
     this.colorBlindMode = ColorBlindMode.none,
     this.highContrast = false,
+    this.introSeen = false,
+    this.questReminderEnabled = true,
+    this.questReminderHour = 19,
+    this.questReminderMinute = 0,
+    this.eveningReminderEnabled = true,
+    this.eveningReminderHour = 21,
+    this.eveningReminderMinute = 0,
     this.languageChosen = false,
     this.characterHue = 0,
   }) : locale = locale ?? _detectSystemLocale();
@@ -80,6 +98,13 @@ class SettingsState {
     double? textScale,
     ColorBlindMode? colorBlindMode,
     bool? highContrast,
+    bool? introSeen,
+    bool? questReminderEnabled,
+    int? questReminderHour,
+    int? questReminderMinute,
+    bool? eveningReminderEnabled,
+    int? eveningReminderHour,
+    int? eveningReminderMinute,
     bool? languageChosen,
     double? characterHue,
   }) {
@@ -89,6 +114,18 @@ class SettingsState {
       textScale: textScale ?? this.textScale,
       colorBlindMode: colorBlindMode ?? this.colorBlindMode,
       highContrast: highContrast ?? this.highContrast,
+      introSeen: introSeen ?? this.introSeen,
+      questReminderEnabled:
+          questReminderEnabled ?? this.questReminderEnabled,
+      questReminderHour: (questReminderHour ?? this.questReminderHour).clamp(0, 23),
+      questReminderMinute:
+          (questReminderMinute ?? this.questReminderMinute).clamp(0, 59),
+      eveningReminderEnabled:
+          eveningReminderEnabled ?? this.eveningReminderEnabled,
+      eveningReminderHour:
+          (eveningReminderHour ?? this.eveningReminderHour).clamp(0, 23),
+      eveningReminderMinute:
+          (eveningReminderMinute ?? this.eveningReminderMinute).clamp(0, 59),
       languageChosen: languageChosen ?? this.languageChosen,
       characterHue: (characterHue ?? this.characterHue).clamp(0, 360),
     );
@@ -131,6 +168,13 @@ class SettingsState {
     'textScale': textScale,
     'colorBlindMode': colorBlindMode.name,
     'highContrast': highContrast,
+    'introSeen': introSeen,
+    'questReminderEnabled': questReminderEnabled,
+    'questReminderHour': questReminderHour,
+    'questReminderMinute': questReminderMinute,
+    'eveningReminderEnabled': eveningReminderEnabled,
+    'eveningReminderHour': eveningReminderHour,
+    'eveningReminderMinute': eveningReminderMinute,
     'languageChosen': languageChosen,
     'characterHue': characterHue,
   };
@@ -152,6 +196,21 @@ class SettingsState {
       colorBlindMode: _enumByName(
         ColorBlindMode.values, json['colorBlindMode'], ColorBlindMode.none),
       highContrast: json['highContrast'] == true,
+      introSeen: json['introSeen'] == true,
+      questReminderEnabled: json['questReminderEnabled'] != false,
+      questReminderHour: (json['questReminderHour'] is num)
+          ? (json['questReminderHour'] as num).toInt().clamp(0, 23)
+          : 19,
+      questReminderMinute: (json['questReminderMinute'] is num)
+          ? (json['questReminderMinute'] as num).toInt().clamp(0, 59)
+          : 0,
+      eveningReminderEnabled: json['eveningReminderEnabled'] != false,
+      eveningReminderHour: (json['eveningReminderHour'] is num)
+          ? (json['eveningReminderHour'] as num).toInt().clamp(0, 23)
+          : 21,
+      eveningReminderMinute: (json['eveningReminderMinute'] is num)
+          ? (json['eveningReminderMinute'] as num).toInt().clamp(0, 59)
+          : 0,
       // Une sauvegarde qui contient déjà une langue vaut choix fait : les
       // utilisateurs existants ne revoient pas l'écran de premier lancement.
       languageChosen: json['languageChosen'] == true ||
@@ -204,6 +263,38 @@ class SettingsNotifier extends Notifier<SettingsState> {
 
   void setHighContrast(bool value) {
     state = state.copyWith(highContrast: value);
+    _save();
+  }
+
+  /// Fin des écrans d'explication du premier lancement.
+  void completeIntro() {
+    state = state.copyWith(introSeen: true);
+    _save();
+  }
+
+  void setQuestReminder({
+    bool? enabled,
+    int? hour,
+    int? minute,
+  }) {
+    state = state.copyWith(
+      questReminderEnabled: enabled,
+      questReminderHour: hour,
+      questReminderMinute: minute,
+    );
+    _save();
+  }
+
+  void setEveningReminder({
+    bool? enabled,
+    int? hour,
+    int? minute,
+  }) {
+    state = state.copyWith(
+      eveningReminderEnabled: enabled,
+      eveningReminderHour: hour,
+      eveningReminderMinute: minute,
+    );
     _save();
   }
 
