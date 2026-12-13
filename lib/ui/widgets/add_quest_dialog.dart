@@ -4,6 +4,7 @@ import '../../models/game_models.dart';
 import '../../providers/game_provider.dart';
 import '../../core/auto_verify.dart';
 import '../../core/translations.dart';
+import '../../core/utils.dart';
 
 /// Ouvre le dialogue d'ajout ou d'édition de quête.
 ///
@@ -18,6 +19,7 @@ void showAddQuestDialog(
   SkillCategory? initialCategory,
   Quest? existingQuest,
   Difficulty? initialDifficulty,
+
   /// Objectif auquel rattacher la nouvelle quête : elle devient une étape.
   Quest? parentGoal,
 }) {
@@ -26,7 +28,7 @@ void showAddQuestDialog(
   final gameState = container.read(gameProvider);
   final notifier = container.read(gameProvider.notifier);
   final categories = gameState.categories;
-  
+
   if (categories.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(t.createCategoryFirst)),
@@ -36,10 +38,9 @@ void showAddQuestDialog(
 
   // Un objectif ne peut pas devenir une étape (un seul niveau). Une étape
   // existante ne peut pas non plus être transformée en objectif.
-  final hasSteps =
-      existingQuest != null && gameState.isGoal(existingQuest.id);
-  final canBeStep = existingQuest == null ||
-      (existingQuest.parentId == null && !hasSteps);
+  final hasSteps = existingQuest != null && gameState.isGoal(existingQuest.id);
+  final canBeStep =
+      existingQuest == null || (existingQuest.parentId == null && !hasSteps);
   final possibleGoals = canBeStep
       ? gameState.quests
           .where((q) => q.parentId == null && q.id != existingQuest?.id)
@@ -51,9 +52,19 @@ void showAddQuestDialog(
     builder: (context) {
       String title = existingQuest?.title ?? '';
       String description = existingQuest?.description ?? '';
-      Difficulty difficulty = existingQuest?.difficulty ?? initialDifficulty ?? Difficulty.easy;
-      SkillCategory category = existingQuest?.category ?? initialCategory ?? parentGoal?.category ?? categories.first;
-      QuestFrequency frequency = existingQuest?.frequency ?? QuestFrequency.once;
+      Difficulty difficulty =
+          existingQuest?.difficulty ?? initialDifficulty ?? Difficulty.easy;
+      SkillCategory category = existingQuest?.category ??
+          initialCategory ??
+          parentGoal?.category ??
+          categories.first;
+      // Une quête peut garder une catégorie qui n'existe plus : le menu
+      // planterait, sa valeur étant absente de la liste.
+      if (!categories.any((c) => c.id == category.id)) {
+        category = categories.first;
+      }
+      QuestFrequency frequency =
+          existingQuest?.frequency ?? QuestFrequency.once;
       DateTime? reminderDate = existingQuest?.reminderDate;
       DateTime? startTime = existingQuest?.startTime;
       DateTime? dueDate = existingQuest?.dueDate;
@@ -98,53 +109,104 @@ void showAddQuestDialog(
                   maxLines: 3,
                 ),
                 ExpansionTile(
-                  title: Text(t.planningReminder, style: const TextStyle(fontSize: 14)),
+                  title: Text(t.planningReminder,
+                      style: const TextStyle(fontSize: 14)),
                   children: [
                     ListTile(
                       title: Text(t.start),
-                      subtitle: Text(startTime == null ? t.notDefined : '${startTime!.day}/${startTime!.month} ${startTime!.hour}:${startTime!.minute}'),
+                      subtitle: Text(startTime == null
+                          ? t.notDefined
+                          : formatDayAndClock(startTime!)),
                       onTap: () async {
-                        final date = await showDatePicker(context: context, initialDate: startTime ?? DateTime.now(), firstDate: DateTime.now().subtract(const Duration(days: 365)), lastDate: DateTime(2100));
+                        final date = await showDatePicker(
+                            context: context,
+                            initialDate: startTime ?? DateTime.now(),
+                            firstDate: DateTime.now()
+                                .subtract(const Duration(days: 365)),
+                            lastDate: DateTime(2100));
                         if (date != null && context.mounted) {
-                          final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(startTime ?? DateTime.now()));
+                          final time = await showTimePicker(
+                              context: context,
+                              initialTime: TimeOfDay.fromDateTime(
+                                  startTime ?? DateTime.now()));
                           if (time != null) {
-                            setState(() => startTime = DateTime(date.year, date.month, date.day, time.hour, time.minute));
+                            setState(() => startTime = DateTime(date.year,
+                                date.month, date.day, time.hour, time.minute));
                           }
                         }
                       },
-                      trailing: startTime != null ? IconButton(icon: const Icon(Icons.clear), onPressed: () => setState(() => startTime = null)) : null,
+                      trailing: startTime != null
+                          ? IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: () => setState(() => startTime = null))
+                          : null,
                     ),
                     ListTile(
                       title: Text(t.deadlineEnd),
-                      subtitle: Text(dueDate == null ? t.notDefined : '${dueDate!.day}/${dueDate!.month} ${dueDate!.hour}:${dueDate!.minute}'),
+                      subtitle: Text(dueDate == null
+                          ? t.notDefined
+                          : formatDayAndClock(dueDate!)),
                       onTap: () async {
-                        final date = await showDatePicker(context: context, initialDate: dueDate ?? startTime ?? DateTime.now(), firstDate: DateTime.now().subtract(const Duration(days: 365)), lastDate: DateTime(2100));
+                        final date = await showDatePicker(
+                            context: context,
+                            initialDate: dueDate ?? startTime ?? DateTime.now(),
+                            firstDate: DateTime.now()
+                                .subtract(const Duration(days: 365)),
+                            lastDate: DateTime(2100));
                         if (date != null && context.mounted) {
-                          final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(dueDate ?? startTime ?? DateTime.now()));
+                          final time = await showTimePicker(
+                              context: context,
+                              initialTime: TimeOfDay.fromDateTime(
+                                  dueDate ?? startTime ?? DateTime.now()));
                           if (time != null) {
-                            setState(() => dueDate = DateTime(date.year, date.month, date.day, time.hour, time.minute));
+                            setState(() => dueDate = DateTime(date.year,
+                                date.month, date.day, time.hour, time.minute));
                           }
                         }
                       },
-                      trailing: dueDate != null ? IconButton(icon: const Icon(Icons.clear), onPressed: () => setState(() => dueDate = null)) : null,
+                      trailing: dueDate != null
+                          ? IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: () => setState(() => dueDate = null))
+                          : null,
                     ),
                     ListTile(
                       title: Text(t.reminder),
-                      subtitle: Text(reminderDate == null ? t.none : '${reminderDate!.day}/${reminderDate!.month} ${reminderDate!.hour}:${reminderDate!.minute}'),
+                      subtitle: Text(reminderDate == null
+                          ? t.none
+                          : formatDayAndClock(reminderDate!)),
                       onTap: () async {
-                        final date = await showDatePicker(context: context, initialDate: reminderDate ?? startTime ?? DateTime.now(), firstDate: DateTime.now(), lastDate: DateTime(2100));
+                        final date = await showDatePicker(
+                            context: context,
+                            initialDate:
+                                reminderDate ?? startTime ?? DateTime.now(),
+                            firstDate: DateTime.now(),
+                            lastDate: DateTime(2100));
                         if (date != null && context.mounted) {
-                          final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(reminderDate ?? startTime ?? DateTime.now()));
+                          final time = await showTimePicker(
+                              context: context,
+                              initialTime: TimeOfDay.fromDateTime(
+                                  reminderDate ?? startTime ?? DateTime.now()));
                           if (time != null) {
-                            setState(() => reminderDate = DateTime(date.year, date.month, date.day, time.hour, time.minute));
+                            setState(() => reminderDate = DateTime(date.year,
+                                date.month, date.day, time.hour, time.minute));
                           }
                         }
                       },
-                      trailing: reminderDate != null ? IconButton(icon: const Icon(Icons.clear), onPressed: () => setState(() => reminderDate = null)) : null,
+                      trailing: reminderDate != null
+                          ? IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: () =>
+                                  setState(() => reminderDate = null))
+                          : null,
                     ),
                     DropdownButtonFormField<QuestFrequency>(
                       initialValue: frequency,
-                      items: QuestFrequency.values.map((f) => DropdownMenuItem(value: f, child: Text(t.translateFrequency(f.name)))).toList(),
+                      items: QuestFrequency.values
+                          .map((f) => DropdownMenuItem(
+                              value: f,
+                              child: Text(t.translateFrequency(f.name))))
+                          .toList(),
                       onChanged: (v) => setState(() => frequency = v!),
                       decoration: InputDecoration(labelText: t.frequency),
                     ),
@@ -156,7 +218,8 @@ void showAddQuestDialog(
                 // une position de défilement (« double? »), ce qui fait planter
                 // l'écran dès qu'on choisit une valeur.
                 ExpansionTile(
-                  title: Text(t.autoVerify, style: const TextStyle(fontSize: 14)),
+                  title:
+                      Text(t.autoVerify, style: const TextStyle(fontSize: 14)),
                   subtitle: Text(
                     verifySummary(verification, verifyTarget, t),
                     style: const TextStyle(fontSize: 12),
@@ -199,13 +262,19 @@ void showAddQuestDialog(
                 ),
                 DropdownButtonFormField<Difficulty>(
                   initialValue: difficulty,
-                  items: Difficulty.values.map((d) => DropdownMenuItem(value: d, child: Text(t.translateDifficulty(d.name)))).toList(),
+                  items: Difficulty.values
+                      .map((d) => DropdownMenuItem(
+                          value: d, child: Text(t.translateDifficulty(d.name))))
+                      .toList(),
                   onChanged: (v) => setState(() => difficulty = v!),
                   decoration: InputDecoration(labelText: t.difficulty),
                 ),
                 DropdownButtonFormField<SkillCategory>(
                   initialValue: category,
-                  items: categories.map((c) => DropdownMenuItem(value: c, child: Text(t.translateCategory(c.label)))).toList(),
+                  items: categories
+                      .map((c) => DropdownMenuItem(
+                          value: c, child: Text(t.translateCategory(c.label))))
+                      .toList(),
                   onChanged: (v) => setState(() => category = v!),
                   decoration: InputDecoration(labelText: t.skill),
                 ),
@@ -232,7 +301,8 @@ void showAddQuestDialog(
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: Text(t.cancel)),
+            TextButton(
+                onPressed: () => Navigator.pop(context), child: Text(t.cancel)),
             ElevatedButton(
               onPressed: () {
                 // Une vérification auto sans objectif ne validerait jamais la
@@ -242,42 +312,46 @@ void showAddQuestDialog(
                   setState(() => formError = t.verifyTargetRequired);
                   return;
                 }
-                if (title.isNotEmpty) {
-                  if (existingQuest == null) {
-                    notifier.addQuest(Quest(
-                      id: DateTime.now().toString(),
-                      title: title,
-                      description: description,
-                      difficulty: difficulty,
-                      category: category,
-                      frequency: frequency,
-                      reminderDate: reminderDate,
-                      startTime: startTime,
-                      dueDate: dueDate,
-                      verification: verification,
-                      verifyTarget: verifyTarget,
-                      verifyApp: verifyApp,
-                      parentId: parentId,
-                    ));
-                  } else {
-                    notifier.updateQuest(existingQuest.copyWith(
-                      title: title,
-                      description: description,
-                      difficulty: difficulty,
-                      category: category,
-                      frequency: frequency,
-                      reminderDate: reminderDate,
-                      startTime: startTime,
-                      dueDate: dueDate,
-                      verification: verification,
-                      verifyTarget: verifyTarget,
-                      verifyApp: verifyApp,
-                      parentId: parentId,
-                      clearParent: parentId == null,
-                    ));
-                  }
-                  Navigator.pop(context);
+                // Un titre fait d'espaces n'est pas un titre.
+                final cleanTitle = title.trim();
+                if (cleanTitle.isEmpty) {
+                  setState(() => formError = t.titleRequired);
+                  return;
                 }
+                if (existingQuest == null) {
+                  notifier.addQuest(Quest(
+                    id: DateTime.now().toString(),
+                    title: cleanTitle,
+                    description: description,
+                    difficulty: difficulty,
+                    category: category,
+                    frequency: frequency,
+                    reminderDate: reminderDate,
+                    startTime: startTime,
+                    dueDate: dueDate,
+                    verification: verification,
+                    verifyTarget: verifyTarget,
+                    verifyApp: verifyApp,
+                    parentId: parentId,
+                  ));
+                } else {
+                  notifier.updateQuest(existingQuest.copyWith(
+                    title: cleanTitle,
+                    description: description,
+                    difficulty: difficulty,
+                    category: category,
+                    frequency: frequency,
+                    reminderDate: reminderDate,
+                    startTime: startTime,
+                    dueDate: dueDate,
+                    verification: verification,
+                    verifyTarget: verifyTarget,
+                    verifyApp: verifyApp,
+                    parentId: parentId,
+                    clearParent: parentId == null,
+                  ));
+                }
+                Navigator.pop(context);
               },
               child: Text(existingQuest == null ? t.create : t.modify),
             ),

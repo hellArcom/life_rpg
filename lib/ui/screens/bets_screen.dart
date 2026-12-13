@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/game_models.dart';
 import '../../providers/game_provider.dart';
 import '../../core/translations.dart';
+import '../../core/utils.dart';
 
 class BetsScreen extends ConsumerStatefulWidget {
   const BetsScreen({super.key});
@@ -79,12 +80,17 @@ class _BetsScreenState extends ConsumerState<BetsScreen> {
     );
   }
 
-  void _showAddBetDialog(BuildContext context, WidgetRef ref, Translations t) {
+  Future<void> _showAddBetDialog(
+      BuildContext context, WidgetRef ref, Translations t) async {
     final gameState = ref.read(gameProvider);
     final notifier = ref.read(gameProvider.notifier);
     final quests = gameState.quests.where((q) => q.status == QuestStatus.todo).toList();
+    // Créés une seule fois, puis libérés : le dialogue en créait deux nouveaux
+    // à chaque reconstruction, sans jamais les libérer.
+    final rewardController = TextEditingController(text: '100');
+    final penaltyController = TextEditingController(text: '50');
 
-    showDialog(
+    await showDialog(
       context: context,
       builder: (context) {
         String title = '';
@@ -92,8 +98,6 @@ class _BetsScreenState extends ConsumerState<BetsScreen> {
         DateTime deadline = DateTime.now().add(const Duration(days: 1));
         int rewardXp = 100;
         int penaltyXp = 50;
-        final rewardController = TextEditingController(text: rewardXp.toString());
-        final penaltyController = TextEditingController(text: penaltyXp.toString());
 
         int currentCap() {
           if (selectedQuestIds.isEmpty) return 300;
@@ -137,7 +141,8 @@ class _BetsScreenState extends ConsumerState<BetsScreen> {
                   )),
                   ListTile(
                     title: Text(t.deadline),
-                    subtitle: Text('${deadline.day}/${deadline.month}/${deadline.year} ${deadline.hour}:${deadline.minute}'),
+                    subtitle: Text(
+                        '${deadline.day}/${deadline.month}/${deadline.year} ${formatClock(deadline)}'),
                     onTap: () async {
                       final date = await showDatePicker(context: context, initialDate: deadline, firstDate: DateTime.now(), lastDate: DateTime(2100));
                       if (date != null && context.mounted) {
@@ -203,6 +208,8 @@ class _BetsScreenState extends ConsumerState<BetsScreen> {
         );
       },
     );
+    rewardController.dispose();
+    penaltyController.dispose();
   }
 }
 

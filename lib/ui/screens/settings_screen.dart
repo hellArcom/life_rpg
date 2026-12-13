@@ -164,21 +164,9 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   void _showLanguageDialog(BuildContext context, SettingsNotifier notifier, Locale currentLocale, Translations t) {
-    final languages = [
-      const Locale('fr'),
-      const Locale('en'),
-      const Locale('es'),
-      const Locale('zh'),
-      const Locale('hi'),
-      const Locale('ar'),
-      const Locale('pt'),
-      const Locale('ru'),
-      const Locale('de'),
-      const Locale('ja'),
-      const Locale('vi'),
-      const Locale('tr'),
-      const Locale('id'),
-    ];
+    // Une seule liste de langues : celle de `settings_provider`.
+    final languages =
+        supportedLanguageCodes.map((code) => Locale(code)).toList();
 
     showDialog(
       context: context,
