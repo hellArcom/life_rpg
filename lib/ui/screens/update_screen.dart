@@ -50,7 +50,8 @@ class UpdateScreen extends ConsumerWidget {
               Text(
                 '${t.updateAvailableMsg} (v$version).',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(color: Colors.grey),
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
               if (releaseNotes.isNotEmpty) ...[
                 const SizedBox(height: 20),
@@ -68,7 +69,9 @@ class UpdateScreen extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surface,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.white10),
+                    border: Border.all(
+                        color: theme.colorScheme.onSurface
+                            .withValues(alpha: 0.12)),
                   ),
                   child: Text(
                     releaseNotes,

@@ -115,7 +115,9 @@ class _QuickAddQuestSheetState extends ConsumerState<_QuickAddQuestSheet> {
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 4),
-          Text('${_step + 1}/3', style: const TextStyle(color: Colors.grey)),
+          Text('${_step + 1}/3',
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 12),
           if (_step == 0) ...[
             TextField(

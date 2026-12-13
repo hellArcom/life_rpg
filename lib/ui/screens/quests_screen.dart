@@ -5,6 +5,7 @@ import '../../core/auto_verify.dart';
 import '../../core/progression.dart';
 import '../../core/quest_templates.dart';
 import '../../core/translations.dart';
+import '../../core/utils.dart';
 import '../../models/game_models.dart';
 import '../../providers/game_provider.dart';
 import '../widgets/add_quest_dialog.dart';
@@ -17,8 +18,13 @@ class QuestsScreen extends ConsumerStatefulWidget {
   ConsumerState<QuestsScreen> createState() => _QuestsScreenState();
 }
 
+/// Filtres du journal.
+enum QuestFilter { all, today, overdue, done }
+
 class _QuestsScreenState extends ConsumerState<QuestsScreen> {
   Timer? _ticker;
+  String _query = '';
+  QuestFilter _filter = QuestFilter.all;
 
   @override
   void initState() {
@@ -76,23 +82,67 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
             ],
           ),
         ),
-        body: TabBarView(
+        body: Column(
           children: [
-            _QuestList(
-              quests: quests,
-              showSuggestions: true,
-              onEdit: (q) => showAddQuestDialog(context, initialCategory: q.category, existingQuest: q),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: TextField(
+                decoration: InputDecoration(
+                  hintText: t.searchQuests,
+                  prefixIcon: const Icon(Icons.search),
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+              ),
             ),
-            _QuestList(
-              quests: inTab(
-                  quests.where((q) => q.frequency == QuestFrequency.daily)),
-              onEdit: (q) => showAddQuestDialog(context, initialCategory: q.category, existingQuest: q),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
+                children: [
+                  for (final filter in QuestFilter.values) ...[
+                    ChoiceChip(
+                      label: Text(_filterLabel(filter, t)),
+                      selected: _filter == filter,
+                      onSelected: (_) => setState(() => _filter = filter),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ],
+              ),
             ),
-            ...categories.map((cat) {
-              final categoryQuests =
-                  inTab(quests.where((q) => q.category.id == cat.id));
-              return _QuestList(quests: categoryQuests, onEdit: (q) => showAddQuestDialog(context, initialCategory: q.category, existingQuest: q));
-            }),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _QuestList(
+                    quests: _apply(quests, _query, _filter),
+                    showSuggestions: true,
+                    onEdit: (q) => showAddQuestDialog(context,
+                        initialCategory: q.category, existingQuest: q),
+                  ),
+                  _QuestList(
+                    quests: _apply(
+                        inTab(quests.where(
+                            (q) => q.frequency == QuestFrequency.daily)),
+                        _query,
+                        _filter),
+                    onEdit: (q) => showAddQuestDialog(context,
+                        initialCategory: q.category, existingQuest: q),
+                  ),
+                  ...categories.map((cat) {
+                    final categoryQuests = inTab(
+                        quests.where((q) => q.category.id == cat.id));
+                    return _QuestList(
+                        quests: _apply(categoryQuests, _query, _filter),
+                        onEdit: (q) => showAddQuestDialog(context,
+                            initialCategory: q.category, existingQuest: q));
+                  }),
+                ],
+              ),
+            ),
           ],
         ),
         floatingActionButton: FloatingActionButton(
@@ -102,6 +152,47 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
         ),
       ),
     );
+  }
+
+  String _filterLabel(QuestFilter filter, Translations t) {
+    switch (filter) {
+      case QuestFilter.all:
+        return t.all;
+      case QuestFilter.today:
+        return t.filterToday;
+      case QuestFilter.overdue:
+        return t.filterOverdue;
+      case QuestFilter.done:
+        return t.filterDone;
+    }
+  }
+
+  /// Applique la recherche et le filtre choisi.
+  List<Quest> _apply(
+      Iterable<Quest> base, String query, QuestFilter filter) {
+    final now = DateTime.now();
+    return base.where((q) {
+      if (query.isNotEmpty &&
+          !q.title.toLowerCase().contains(query) &&
+          !q.description.toLowerCase().contains(query)) {
+        return false;
+      }
+      switch (filter) {
+        case QuestFilter.all:
+          return true;
+        case QuestFilter.today:
+          return q.frequency == QuestFrequency.daily ||
+              isSameDay(q.dueDate, now) ||
+              isSameDay(q.startTime, now) ||
+              isSameDay(q.reminderDate, now);
+        case QuestFilter.overdue:
+          return q.status != QuestStatus.completed &&
+              q.dueDate != null &&
+              q.dueDate!.isBefore(now);
+        case QuestFilter.done:
+          return q.status == QuestStatus.completed;
+      }
+    }).toList();
   }
 }
 
@@ -121,7 +212,28 @@ class _QuestList extends ConsumerWidget {
 
     if (quests.isEmpty) {
       if (!showSuggestions) {
-        return Center(child: Text(t.noQuestsInCategory, style: const TextStyle(color: Colors.grey)));
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  t.noQuestsInCategory,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => showQuickAddQuestSheet(context, ref),
+                  icon: const Icon(Icons.add),
+                  label: Text(t.addFirstQuest),
+                ),
+              ],
+            ),
+          ),
+        );
       }
       return const _SuggestionsPanel();
     }
@@ -180,7 +292,9 @@ class _SuggestionsPanel extends ConsumerWidget {
 
     if (categories.isEmpty) {
       return Center(
-        child: Text(t.createCategoryFirst, style: const TextStyle(color: Colors.grey)),
+        child: Text(t.createCategoryFirst,
+            style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant)),
       );
     }
 
@@ -284,6 +398,22 @@ class _QuestCard extends ConsumerWidget {
     messenger?.showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Supprime la quête avec un bandeau « Annuler » au lieu d'une confirmation.
+  void _deleteWithUndo(BuildContext context, WidgetRef ref, Translations t) {
+    final notifier = ref.read(gameProvider.notifier);
+    final index =
+        ref.read(gameProvider).quests.indexWhere((q) => q.id == quest.id);
+    final messenger = ScaffoldMessenger.of(context);
+    notifier.deleteQuest(quest.id);
+    messenger.showSnackBar(SnackBar(
+      content: Text(t.questDeleted),
+      action: SnackBarAction(
+        label: t.undo,
+        onPressed: () => notifier.restoreQuest(quest, index),
+      ),
+    ));
+  }
+
   void _pickTimer(BuildContext context, WidgetRef ref, Translations t) {
     final notifier = ref.read(gameProvider.notifier);
     var minutes = 10;
@@ -334,6 +464,7 @@ class _QuestCard extends ConsumerWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       color: isCompleted ? Colors.green.withValues(alpha: 0.1) : null,
       child: ListTile(
+        isThreeLine: true,
         onTap: () {
           showDialog(
             context: context,
@@ -342,29 +473,10 @@ class _QuestCard extends ConsumerWidget {
               content: Text(quest.description.isEmpty ? t.noDescription : quest.description),
               actions: [
                 TextButton(
-                  onPressed: () async {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (dialogContext) => AlertDialog(
-                        title: Text(t.delete),
-                        content: Text('${t.delete} « ${quest.title} » ?'),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(dialogContext, false),
-                            child: Text(t.cancel),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.pop(dialogContext, true),
-                            child: Text(t.delete,
-                                style: const TextStyle(color: Colors.red)),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (confirmed == true) {
-                      ref.read(gameProvider.notifier).deleteQuest(quest.id);
-                      if (context.mounted) Navigator.pop(context);
-                    }
+                  onPressed: () {
+                    final messengerContext = context;
+                    _deleteWithUndo(messengerContext, ref, t);
+                    Navigator.pop(context);
                   },
                   child: Text(t.delete, style: const TextStyle(color: Colors.red)),
                 ),
@@ -397,7 +509,8 @@ class _QuestCard extends ConsumerWidget {
             ),
           );
         },
-        leading: Icon(_getIconByName(quest.category.iconName), color: Colors.amber),
+        leading: Icon(_getIconByName(quest.category.iconName),
+            color: Colors.amber, semanticLabel: quest.title),
         title: Text(
           quest.title,
           style: TextStyle(
@@ -413,7 +526,7 @@ class _QuestCard extends ConsumerWidget {
               const SizedBox(height: 4),
               Text(
                 t.goalSteps(doneStepCount, stepCount),
-                style: const TextStyle(color: Colors.amber, fontSize: 10),
+                style: const TextStyle(color: Colors.amber, fontSize: 12),
               ),
               const SizedBox(height: 4),
               LinearProgressIndicator(
@@ -422,22 +535,39 @@ class _QuestCard extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(2),
               ),
             ],
+            // Bouton visible : personne ne trouvait « Objectif lié » en bas
+            // du dialogue.
+            if (quest.parentId == null && stepCount == 0)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => showAddQuestDialog(context, parentGoal: quest),
+                  icon: const Icon(Icons.account_tree_outlined, size: 16),
+                  label: Text(t.breakIntoSteps,
+                      style: const TextStyle(fontSize: 12)),
+                ),
+              ),
             if (quest.reminderDate != null)
-              Text('${t.reminder}: ${quest.reminderDate!.day}/${quest.reminderDate!.month} ${quest.reminderDate!.hour.toString().padLeft(2, '0')}:${quest.reminderDate!.minute.toString().padLeft(2, '0')}', style: const TextStyle(color: Colors.blue, fontSize: 10)),
+              Text('${t.reminder}: ${quest.reminderDate!.day}/${quest.reminderDate!.month} ${formatClock(quest.reminderDate!)}', style: const TextStyle(color: Colors.blue, fontSize: 12)),
             if (timerEnd != null)
               Text(
                 '${t.questTimer} : ${formatTimerRemaining(timerEnd.difference(DateTime.now()))}',
-                style: const TextStyle(color: Colors.orange, fontSize: 10),
+                style: const TextStyle(color: Colors.orange, fontSize: 12),
               ),
             if (quest.verification != QuestVerification.none)
               Text(
                 verifySummary(quest.verification, quest.verifyTarget, t),
-                style: const TextStyle(color: Colors.teal, fontSize: 10),
+                style: const TextStyle(color: Colors.teal, fontSize: 12),
               ),
             if (notifier.hasDistanceSession(quest.id))
               Text(
                 '${t.verifyDistance} : ${notifier.distanceProgress(quest.id).round()} / ${quest.verifyTarget}',
-                style: const TextStyle(color: Colors.teal, fontSize: 10),
+                style: const TextStyle(color: Colors.teal, fontSize: 12),
               ),
           ],
         ),
@@ -459,8 +589,11 @@ class _QuestCard extends ConsumerWidget {
             IconButton(
               icon: Icon(
                 isCompleted ? Icons.check_circle : Icons.radio_button_unchecked,
-                color: isCompleted ? Colors.green : Colors.grey,
+                color: isCompleted
+                    ? Colors.green
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
+              tooltip: isCompleted ? t.modify : t.confirm,
               onPressed: () => notifier.toggleQuestStatus(quest.id),
             ),
           ],
