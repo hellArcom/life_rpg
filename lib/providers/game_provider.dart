@@ -624,6 +624,8 @@ class GameNotifier extends Notifier<GameState> {
   /// Sessions GPS en cours pour la vérification automatique.
   final Map<String, DistanceSession> _distanceSessions = {};
   DateTime? _lastAutoVerifyAt;
+  /// Dernier rafraîchissement de la clé de chat par guilde (anti-rafale).
+  final Map<String, DateTime> _lastKeyRefreshAt = {};
 
   /// Textes des notifications, dans la langue choisie par l'utilisateur.
   Translations get _t => ref.read(translationsProvider);
@@ -2763,6 +2765,13 @@ class GameNotifier extends Notifier<GameState> {
   /// Re-fetch guild encryption key from server and update chat service
   Future<void> _refreshGuildEncryptionKey(String guildId) async {
     debugPrint('_refreshGuildEncryptionKey: START guild=$guildId');
+    // Un historique de messages illisibles provoque plusieurs échecs à la
+    // suite : sans délai, l'app dépassait la limite de 10 requêtes/minute du
+    // serveur (erreur 429) et la clé ne se rafraîchissait plus.
+    final now = DateTime.now();
+    final last = _lastKeyRefreshAt[guildId];
+    if (last != null && now.difference(last).inSeconds < 20) return;
+    _lastKeyRefreshAt[guildId] = now;
     try {
       final res = await ServerService.getGuildChatKey(guildId);
       final key = res?['key'] as String?;
