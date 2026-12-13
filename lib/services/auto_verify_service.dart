@@ -1,6 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
-import 'package:geolocator/geolocator.dart';
 import '../core/auto_verify.dart';
 import '../models/game_models.dart';
 
@@ -157,7 +158,15 @@ class AutoVerifyService {
 ///
 /// Rien n'est bloquant : la session s'arrête quand l'utilisateur le veut et la
 /// quête reste validable à la main.
+///
+/// La position vient du canal natif `com.arcom.life_rpg/location`, qui utilise
+/// le `LocationManager` d'Android. Aucune bibliothèque Google n'est utilisée.
 class DistanceSession {
+  static const MethodChannel _locationChannel =
+      MethodChannel('com.arcom.life_rpg/location');
+  static const EventChannel _locationEvents =
+      EventChannel('com.arcom.life_rpg/location_events');
+
   final String questId;
   final int targetMeters;
   final void Function(DistanceSession session) onUpdate;
@@ -165,8 +174,9 @@ class DistanceSession {
 
   double meters = 0;
 
-  Position? _last;
-  StreamSubscription<Position>? _subscription;
+  double? _lastLatitude;
+  double? _lastLongitude;
+  StreamSubscription<dynamic>? _subscription;
   bool _reached = false;
 
   DistanceSession({
@@ -181,38 +191,47 @@ class DistanceSession {
   /// Ouvre le suivi GPS. Renvoie [VerifyResult.progress] si la session démarre.
   Future<VerifyOutcome> start({bool requestPermission = true}) async {
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
+      final enabled = await _locationChannel
+          .invokeMethod<bool>('locationServiceEnabled');
+      if (enabled != true) {
         return const VerifyOutcome(VerifyResult.unavailable);
       }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied && requestPermission) {
-        permission = await Geolocator.requestPermission();
+      var permission = await _locationChannel
+              .invokeMethod<String>('checkPermission') ??
+          'denied';
+      if (permission != 'granted' && requestPermission) {
+        permission = await _locationChannel
+                .invokeMethod<String>('requestPermission') ??
+            'denied';
       }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
+      if (permission != 'granted') {
         return const VerifyOutcome(VerifyResult.needsPermission);
       }
-      _subscription = Geolocator.getPositionStream(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          distanceFilter: 5,
-        ),
-      ).listen(_onPosition, onError: (_) {});
+      _subscription = _locationEvents.receiveBroadcastStream().listen(
+        _onPosition,
+        onError: (_) {},
+      );
       return const VerifyOutcome(VerifyResult.progress);
     } catch (_) {
       return const VerifyOutcome(VerifyResult.unavailable);
     }
   }
 
-  void _onPosition(Position position) {
-    final previous = _last;
-    _last = position;
-    if (previous != null) {
-      meters += Geolocator.distanceBetween(
-        previous.latitude,
-        previous.longitude,
-        position.latitude,
-        position.longitude,
+  void _onPosition(dynamic event) {
+    if (event is! Map) return;
+    final latitude = (event['latitude'] as num?)?.toDouble();
+    final longitude = (event['longitude'] as num?)?.toDouble();
+    if (latitude == null || longitude == null) return;
+    final previousLatitude = _lastLatitude;
+    final previousLongitude = _lastLongitude;
+    _lastLatitude = latitude;
+    _lastLongitude = longitude;
+    if (previousLatitude != null && previousLongitude != null) {
+      meters += distanceInMeters(
+        previousLatitude,
+        previousLongitude,
+        latitude,
+        longitude,
       );
     }
     onUpdate(this);
@@ -228,4 +247,24 @@ class DistanceSession {
     _subscription?.cancel();
     _subscription = null;
   }
+
+  /// Distance en mètres entre deux points (formule de haversine).
+  static double distanceInMeters(
+    double lat1,
+    double lon1,
+    double lat2,
+    double lon2,
+  ) {
+    const earthRadius = 6371000.0;
+    final dLat = _radians(lat2 - lat1);
+    final dLon = _radians(lon2 - lon1);
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(_radians(lat1)) *
+            math.cos(_radians(lat2)) *
+            math.sin(dLon / 2) *
+            math.sin(dLon / 2);
+    return earthRadius * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+  }
+
+  static double _radians(double degrees) => degrees * math.pi / 180.0;
 }

@@ -12,6 +12,9 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -19,6 +22,7 @@ import android.os.Process
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -28,13 +32,20 @@ import java.util.Locale
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.arcom.life_rpg/widget"
     private val AUTO_VERIFY_CHANNEL = "com.arcom.life_rpg/auto_verify"
+    private val LOCATION_CHANNEL = "com.arcom.life_rpg/location"
+    private val LOCATION_EVENTS_CHANNEL = "com.arcom.life_rpg/location_events"
     private val ACTIVITY_RECOGNITION_REQUEST = 4311
+    private val LOCATION_PERMISSION_REQUEST = 4312
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var pendingLocationResult: MethodChannel.Result? = null
+    private var locationEventSink: EventChannel.EventSink? = null
+    private var locationListener: LocationListener? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
         setupAutoVerifyChannel(flutterEngine)
+        setupLocationChannel(flutterEngine)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -119,6 +130,139 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    // ===== Position GPS (LocationManager natif, sans Play Services) =====
+    // Utilisé seulement pendant une session de distance lancée par
+    // l'utilisateur. Aucune position n'est lue en dehors de cette session.
+
+    private fun setupLocationChannel(flutterEngine: FlutterEngine) {
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        MethodChannel(messenger, LOCATION_CHANNEL).setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "locationServiceEnabled" -> result.success(locationServiceEnabled())
+                    "checkPermission" -> result.success(locationPermissionStatus())
+                    "requestPermission" -> requestLocationPermission(result)
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) {
+                result.error("location", e.message, null)
+            }
+        }
+        EventChannel(messenger, LOCATION_EVENTS_CHANNEL).setStreamHandler(
+            object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    locationEventSink = events
+                    startLocationUpdates()
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    locationEventSink = null
+                    stopLocationUpdates()
+                }
+            }
+        )
+    }
+
+    private fun locationManager(): LocationManager? =
+        getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+
+    private fun locationServiceEnabled(): Boolean {
+        val manager = locationManager() ?: return false
+        return try {
+            manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun locationAskedBefore(): Boolean =
+        getSharedPreferences("location_permission", Context.MODE_PRIVATE)
+            .getBoolean("asked", false)
+
+    /// "granted", "denied" ou "deniedForever".
+    private fun locationPermissionStatus(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return "granted"
+        val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        if (fine || coarse) return "granted"
+        if (locationAskedBefore() &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+        ) {
+            return "deniedForever"
+        }
+        return "denied"
+    }
+
+    private fun requestLocationPermission(result: MethodChannel.Result) {
+        if (locationPermissionStatus() == "granted") {
+            result.success("granted")
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            result.success("granted")
+            return
+        }
+        if (pendingLocationResult != null) {
+            result.success(locationPermissionStatus())
+            return
+        }
+        pendingLocationResult = result
+        getSharedPreferences("location_permission", Context.MODE_PRIVATE)
+            .edit().putBoolean("asked", true).apply()
+        requestPermissions(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            ),
+            LOCATION_PERMISSION_REQUEST,
+        )
+    }
+
+    private fun startLocationUpdates() {
+        if (locationPermissionStatus() != "granted") return
+        if (locationListener != null) return
+        val manager = locationManager() ?: return
+        val listener = LocationListener { location -> emitLocation(location) }
+        locationListener = listener
+        try {
+            manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { emitLocation(it) }
+            manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)?.let { emitLocation(it) }
+            for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
+                if (!manager.isProviderEnabled(provider)) continue
+                manager.requestLocationUpdates(
+                    provider,
+                    1000L,
+                    5f,
+                    listener,
+                    Looper.getMainLooper(),
+                )
+            }
+        } catch (_: SecurityException) {
+        }
+    }
+
+    private fun stopLocationUpdates() {
+        val listener = locationListener ?: return
+        try {
+            locationManager()?.removeUpdates(listener)
+        } catch (_: SecurityException) {
+        }
+        locationListener = null
+    }
+
+    private fun emitLocation(location: Location) {
+        locationEventSink?.success(
+            mapOf(
+                "latitude" to location.latitude,
+                "longitude" to location.longitude,
+                "accuracy" to if (location.hasAccuracy()) location.accuracy.toDouble() else 0.0,
+            )
+        )
+    }
+
     private fun hasActivityRecognition(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return true
         return checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) ==
@@ -149,6 +293,10 @@ class MainActivity : FlutterActivity() {
                 grantResults[0] == PackageManager.PERMISSION_GRANTED
             pendingPermissionResult?.success(granted)
             pendingPermissionResult = null
+        }
+        if (requestCode == LOCATION_PERMISSION_REQUEST) {
+            pendingLocationResult?.success(locationPermissionStatus())
+            pendingLocationResult = null
         }
     }
 
