@@ -40,3 +40,7 @@ Place à l'aventure.
 ## 🔗 Liens
 
 🌐 Site officiel : [Life RPG](https://liferpg.dpdns.org/)
+
+## 📄 Licence
+
+Life RPG est un logiciel libre, distribué sous licence GNU General Public License v3.0. Voir le fichier [LICENSE](LICENSE).

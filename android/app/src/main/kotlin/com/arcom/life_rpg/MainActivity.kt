@@ -168,12 +168,14 @@ class MainActivity : FlutterActivity() {
 
     private fun locationServiceEnabled(): Boolean {
         val manager = locationManager() ?: return false
-        return try {
-            manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
-                manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
-        } catch (_: Exception) {
-            false
+
+        for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
+            try {
+                if (manager.isProviderEnabled(provider)) return true
+            } catch (_: Exception) {
+            }
         }
+        return false
     }
 
     private fun locationAskedBefore(): Boolean =
@@ -227,11 +229,17 @@ class MainActivity : FlutterActivity() {
         val manager = locationManager() ?: return
         val listener = LocationListener { location -> emitLocation(location) }
         locationListener = listener
-        try {
-            manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { emitLocation(it) }
-            manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)?.let { emitLocation(it) }
-            for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
-                if (!manager.isProviderEnabled(provider)) continue
+        val enabledProviders = try {
+            manager.getProviders(true)
+        } catch (_: Exception) {
+            emptyList()
+        }
+        // Le GPS suffit : le fournisseur réseau n'existe pas sur toutes les
+        // ROMs sans services Google, il est donc simplement ignoré s'il manque.
+        for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
+            if (provider !in enabledProviders) continue
+            try {
+                manager.getLastKnownLocation(provider)?.let { emitLocation(it) }
                 manager.requestLocationUpdates(
                     provider,
                     1000L,
@@ -239,8 +247,8 @@ class MainActivity : FlutterActivity() {
                     listener,
                     Looper.getMainLooper(),
                 )
+            } catch (_: Exception) {
             }
-        } catch (_: SecurityException) {
         }
     }
 

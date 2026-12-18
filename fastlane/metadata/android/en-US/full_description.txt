@@ -23,8 +23,9 @@ Turn your real life into a role-playing game. Life RPG lets you define your own 
 * Weekly summaries and statistics to follow your progress
 
 <b>Privacy first</b>
-* Everything is stored locally on your device
-* Optional synchronization with your own Life RPG server (self-hosted)
 * No ads, no trackers, no account required
+* Your game data is stored on your device
+* Linking an account is optional; it syncs your full progress, encrypted with your password
+* Optional AI quest assistant: off by default, uses your own API key, works with OpenAI, Gemini or a self-hosted OpenAI-compatible server
 
 Life RPG is free and open source software (GPL-3.0).

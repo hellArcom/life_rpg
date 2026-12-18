@@ -23,8 +23,9 @@ Transforme ta vie réelle en jeu de rôle. Life RPG te permet de définir tes pr
 * Des résumés hebdomadaires et des statistiques pour suivre ta progression
 
 <b>Respect de la vie privée</b>
-* Tout est stocké localement sur ton appareil
-* Synchronisation optionnelle avec ton propre serveur Life RPG (auto-hébergé)
 * Pas de publicité, pas de traqueurs, aucun compte requis
+* Tes données de jeu sont stockées sur ton appareil
+* La liaison de compte est optionnelle ; elle synchronise toute ta progression, chiffrée avec ton mot de passe
+* Assistant de quêtes IA optionnel : désactivé par défaut, utilise ta propre clé API, compatible OpenAI, Gemini ou un serveur auto-hébergé compatible OpenAI
 
 Life RPG est un logiciel libre et open source (GPL-3.0).

@@ -17,8 +17,8 @@
 -keep class * extends org.bouncycastle.crypto.** { *; }
 -keep class * implements org.bouncycastle.crypto.** { *; }
 
-# F-Droid : aucune trace de Google Play Services ni de Firebase dans ce
-# projet. Les deux exclusions sont retirées pour que cela reste sans ambiguïté.
+# F-Droid : aucune trace de Google Play Services, de Play Core ni de Firebase
+# dans ce projet. Les dépendances Google sont exclues dans build.gradle.kts.
 
 # Riverpod (state management)
 -keep class com.remi.** { *; }
@@ -82,12 +82,3 @@
 
 # Suppress warnings for missing classes
 -dontwarn javax.lang.model.element.Modifier
-
-# Remove Google Play Core classes (F-Droid non-free policy)
-# Target specific classes that F-Droid flags
--dontwarn com.google.android.play.core.tasks.**
--dontwarn com.google.android.play.core.splitcompat.**
--dontwarn com.google.android.play.core.splitinstall.**
--assumenosideeffects class com.google.android.play.core.tasks.** { *; }
--assumenosideeffects class com.google.android.play.core.splitcompat.** { *; }
--assumenosideeffects class com.google.android.play.core.splitinstall.** { *; }
