@@ -14,30 +14,35 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: '17'
 
+      # v4.0.4 : depuis septembre 2026, le paquet « tools » demandé par
+      # setup-android v3 n'existe plus dans le dépôt Android. On n'installe
+      # que platform-tools, le reste est listé explicitement plus bas.
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4.0.4
+        with:
+          packages: 'platform-tools'
 
       # F-Droid extracts the Flutter revision from the "flutter-version" entry
       # below (templates/build-flutter.yml). Keep this value in single quotes.
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@v2.24.0
         with:
           flutter-version: '3.44.9'
           cache: true
 
-      - name: Install pinned NDK
+      - name: Install pinned SDK packages
         shell: bash
-        run: sdkmanager --install 'ndk;28.2.13676358'
+        run: sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
 
       - name: Set up signing key
         shell: bash
@@ -100,7 +105,7 @@ jobs:
           cp build/app/outputs/flutter-apk/app-x86_64-release.apk "artifacts/life_rpg-x86_64.apk"
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3.0.6
         with:
           files: /upstream/path/github.com/hellArcom/life_rpg/artifacts/*.apk
           generate_release_notes: true
