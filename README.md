@@ -44,3 +44,8 @@ Place à l'aventure.
 ## 📄 Licence
 
 Life RPG est un logiciel libre, distribué sous licence GNU General Public License v3.0. Voir le fichier [LICENSE](LICENSE).
+
+## 🎨 Ressources
+
+- Les sons `assets/sounds/success.mp3` et `assets/sounds/levelup.mp3` ont été générés par synthèse (tons sinusoïdaux) pour ce projet et sont placés dans le domaine public (CC0 1.0).
+- La police Montserrat est distribuée sous licence SIL Open Font License 1.1 (voir `assets/fonts/OFL.txt`).

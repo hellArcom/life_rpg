@@ -12,6 +12,7 @@ class CreateGuildScreen extends ConsumerStatefulWidget {
 }
 
 class _CreateGuildScreenState extends ConsumerState<CreateGuildScreen> {
+  bool _creating = false;
   Translations get t => ref.watch(translationsProvider);
   final _nameController = TextEditingController();
   final _descController = TextEditingController();
@@ -94,12 +95,13 @@ class _CreateGuildScreenState extends ConsumerState<CreateGuildScreen> {
               ),
               const SizedBox(height: 20),
               ElevatedButton(
-                onPressed: () {
+                onPressed: _creating ? null : () async {
                   final name = _nameController.text.trim();
                   if (name.isEmpty) return;
+                  setState(() => _creating = true);
                   final minLevel = int.tryParse(_minLevelController.text) ?? 0;
                   final maxMembers = int.tryParse(_maxMembersController.text) ?? 50;
-                  ref.read(gameProvider.notifier).createGuild(
+                  final ok = await ref.read(gameProvider.notifier).createGuild(
                     name,
                     _descController.text.trim(),
                     _tagController.text.trim(),
@@ -108,9 +110,13 @@ class _CreateGuildScreenState extends ConsumerState<CreateGuildScreen> {
                     maxMembers: maxMembers.clamp(2, 50),
                     logoUrl: _logoUrlController.text.trim().isEmpty ? null : _logoUrlController.text.trim(),
                   );
-                  Navigator.pop(context);
+                  if (!mounted || !context.mounted) return;
+                  setState(() => _creating = false);
+                  if (ok) Navigator.of(context).pop();
                 },
-                child: Text(t.createGuild),
+                child: _creating
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Text(t.createGuild),
               ),
             ],
           ),

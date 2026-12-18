@@ -70,7 +70,12 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
       ref.read(gameProvider.notifier).runAutoVerifications();
       _scheduleReminders();
       _maybeAskNotificationPermission();
-      ref.read(gameProvider.notifier).syncWithServer();
+      // Pas de connexion réseau automatique au démarrage sans compte lié
+      // (F-Droid : zéro traçage). Les fonctions en ligne déclenchent la
+      // synchronisation quand l'utilisateur les ouvre.
+      if (ref.read(gameProvider).isAccountLinked) {
+        ref.read(gameProvider.notifier).syncWithServer();
+      }
       if (context.mounted) {
         UpdateService.checkForUpdate(context);
       }
@@ -149,7 +154,9 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
           final questId = action.split("TOGGLE_QUEST:").last;
           if (questId.isNotEmpty) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              ref.read(gameProvider.notifier).toggleQuestStatus(questId);
+              if (mounted) {
+                ref.read(gameProvider.notifier).toggleQuestStatus(questId);
+              }
             });
           }
         }
@@ -169,6 +176,15 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
           orElse: () => Difficulty.easy,
         );
         _handleQuickAdd(difficulty);
+      } else if (action != null && action.startsWith("TOGGLE_QUEST:")) {
+        final questId = action.split("TOGGLE_QUEST:").last;
+        if (questId.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              ref.read(gameProvider.notifier).toggleQuestStatus(questId);
+            }
+          });
+        }
       }
     } on PlatformException catch (e) {
       debugPrint("Erreur lors de la récupération de l'action initiale: ${e.message}");
@@ -177,7 +193,9 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
 
   void _handleQuickAdd(Difficulty? difficulty) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      showAddQuestDialog(context, initialDifficulty: difficulty);
+      if (mounted) {
+        showAddQuestDialog(context, initialDifficulty: difficulty);
+      }
     });
   }
 

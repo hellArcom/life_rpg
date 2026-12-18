@@ -1,0 +1,1 @@
+Version 1.0.1 : GPS sans Google (API Android standard), assistant IA optionnel, statistiques de classement publiques expliquées, mise à jour GitHub masquée sur les versions F-Droid, correctifs (widgets, guildes, chat, synchronisation).

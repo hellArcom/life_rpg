@@ -21,7 +21,10 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(gameProvider.notifier).ensureReferralCode();
+      if (!mounted) return;
+      final notifier = ref.read(gameProvider.notifier);
+      notifier.ensureReferralCode();
+      notifier.syncWithServer(silent: true);
     });
   }
 

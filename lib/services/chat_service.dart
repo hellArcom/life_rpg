@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:encrypt/encrypt.dart' as encrypt;
 import 'package:flutter/foundation.dart';
-import 'package:socket_io_client/socket_io_client.dart' as IO;
+import 'package:socket_io_client/socket_io_client.dart' as io;
 import 'server_service.dart';
 
 class ChatService {
-  static IO.Socket? _socket;
+  static io.Socket? _socket;
   static String? _currentRoom;
   static String? _encryptionKey;
   static List<String> _encryptionKeys = [];
@@ -26,6 +26,23 @@ class ChatService {
   static void onDeleteMessage(void Function(Map<String, dynamic>) cb) => _onDeleteCallbacks.add(cb);
   static void onChatError(void Function(String) cb) => _onErrorCallbacks.add(cb);
   static void onDecryptionFailure(void Function() cb) => _onDecryptionFailure = cb;
+
+  static void clearCallbacks() {
+    _onMessageCallbacks.clear();
+    _onHistoryCallbacks.clear();
+    _onDeleteCallbacks.clear();
+    _onErrorCallbacks.clear();
+    _onDecryptionFailure = null;
+  }
+
+  /// Déconnecte proprement la socket et efface l'état de salle courante.
+  static void disconnect() {
+    _connecting = false;
+    _retryCount = 0;
+    _pendingJoinRoom = null;
+    leaveCurrentRoom();
+    _cleanupSocket();
+  }
 
   /// Les logs de chat ne doivent pas fuiter en production.
   static void _log(String message) {
@@ -52,11 +69,11 @@ class ChatService {
     final delay = Duration(seconds: (2 * _retryCount).clamp(2, 30));
     _log('ChatService: scheduling reconnect attempt $_retryCount/$_maxRetries in ${delay.inSeconds}s');
     _retryTimer = Timer(delay, () {
-      connect();
+      connect(isRetry: true);
     });
   }
 
-  static Future<void> connect() async {
+  static Future<void> connect({bool isRetry = false}) async {
     if (_socket?.connected == true) {
       _log('ChatService: already connected');
       return;
@@ -66,7 +83,9 @@ class ChatService {
       return;
     }
     _connecting = true;
-    _retryCount = 0;
+    if (!isRetry) {
+      _retryCount = 0;
+    }
 
     final deviceId = await ServerService.ensureDeviceId();
     // Use header auth preferentially; query param kept for legacy compatibility but not logged
@@ -74,7 +93,7 @@ class ChatService {
     _log('ChatService: connecting to $url');
 
     _cleanupSocket();
-    _socket = IO.io(url, <String, dynamic>{
+    _socket = io.io(url, <String, dynamic>{
       'transports': ['websocket'],
       'autoConnect': false,
       'extraHeaders': {'X-Device-ID': deviceId},
@@ -96,19 +115,20 @@ class ChatService {
       }
     });
     _socket!.onDisconnect((_) {
+      _connecting = false;
       _log('ChatService: disconnected');
       if (_currentRoom != null) {
         _pendingJoinRoom = _currentRoom;
+        _scheduleReconnect();
       }
-      _scheduleReconnect();
     });
     _socket!.onConnectError((_) {
       _connecting = false;
       _log('ChatService: connection error');
       if (_currentRoom != null) {
         _pendingJoinRoom = _currentRoom;
+        _scheduleReconnect();
       }
-      _scheduleReconnect();
     });
 
     _socket!.on('message', (data) {
@@ -118,23 +138,9 @@ class ChatService {
         final room = msg['room'] as String?;
         _log('ChatService: message room=$room, currentRoom=$_currentRoom, hasEncryptionKey=${_encryptionKey != null}');
         if (_currentRoom != null && _currentRoom == room && msg['content'] is String) {
-          final content = msg['content'] as String;
-          if (content.startsWith('enc:v1:')) {
-            final payload = content.substring(7);
-            final candidates = [if (_encryptionKey != null) _encryptionKey!, ..._encryptionKeys];
-            final decrypted = candidates.isEmpty ? null : decryptWithAvailableKeys(payload, candidates);
-            if (decrypted == null) {
-              _log('ChatService: decryption failed (keys=${candidates.length}), triggering key refresh');
-              _onDecryptionFailure?.call();
-              msg['content'] = candidates.isEmpty
-                  ? '[Message chiffré — clé indisponible]'
-                  : '[Message chiffré — déchiffrement impossible]';
-            } else {
-              msg['content'] = decrypted;
-            }
-          }
+          msg['content'] = _decryptWireContent(msg['content'] as String, label: 'onMessage');
         }
-        for (final cb in _onMessageCallbacks) {
+        for (final cb in List.of(_onMessageCallbacks)) {
           try { cb(msg); } catch (e) { _log('ChatService: onMessage callback error: $e'); }
         }
       }
@@ -149,27 +155,13 @@ class ChatService {
             final msg = Map<String, dynamic>.from(item);
             final room = msg['room'] as String?;
             if (_currentRoom == room && msg['content'] is String) {
-              final content = msg['content'] as String;
-              if (content.startsWith('enc:v1:')) {
-                final payload = content.substring(7);
-                final candidates = [if (_encryptionKey != null) _encryptionKey!, ..._encryptionKeys];
-                final decrypted = candidates.isEmpty ? null : decryptWithAvailableKeys(payload, candidates);
-                if (decrypted == null) {
-                  _log('ChatService: history decryption failed (keys=${candidates.length}), triggering key refresh');
-                  _onDecryptionFailure?.call();
-                  msg['content'] = candidates.isEmpty
-                      ? '[Message chiffré — clé indisponible]'
-                      : '[Message chiffré — déchiffrement impossible]';
-                } else {
-                  msg['content'] = decrypted;
-                }
-              }
+              msg['content'] = _decryptWireContent(msg['content'] as String, label: 'history');
             }
             decrypted.add(msg);
           }
         }
         _log('ChatService: history decrypted ${decrypted.length} messages');
-        for (final cb in _onHistoryCallbacks) {
+        for (final cb in List.of(_onHistoryCallbacks)) {
           try { cb({'messages': decrypted}); } catch (e) { _log('ChatService: onHistory callback error: $e'); }
         }
       }
@@ -177,7 +169,7 @@ class ChatService {
 
     _socket!.on('message_deleted', (data) {
       if (data is Map) {
-        for (final cb in _onDeleteCallbacks) {
+        for (final cb in List.of(_onDeleteCallbacks)) {
           try { cb(Map<String, dynamic>.from(data)); } catch (e) { _log('ChatService: onDelete callback error: $e'); }
         }
       }
@@ -185,13 +177,27 @@ class ChatService {
 
     _socket!.on('chat_error', (data) {
       if (data is Map && data['message'] != null) {
-        for (final cb in _onErrorCallbacks) {
-          try { cb(data['message']); } catch (e) { _log('ChatService: onError callback error: $e'); }
+        final errMsg = data['message'].toString();
+        for (final cb in List.of(_onErrorCallbacks)) {
+          try { cb(errMsg); } catch (e) { _log('ChatService: onError callback error: $e'); }
         }
       }
     });
 
     _socket!.connect();
+  }
+
+  static String _decryptWireContent(String content, {required String label}) {
+    if (!content.startsWith('enc:v1:')) return content;
+    final payload = content.substring(7);
+    final candidates = [if (_encryptionKey != null) _encryptionKey!, ..._encryptionKeys];
+    final decrypted = candidates.isEmpty ? null : decryptWithAvailableKeys(payload, candidates);
+    if (decrypted != null) return decrypted;
+    _log('ChatService: $label decryption failed (keys=${candidates.length}), triggering key refresh');
+    _onDecryptionFailure?.call();
+    return candidates.isEmpty
+        ? '[Message chiffré — clé indisponible]'
+        : '[Message chiffré — déchiffrement impossible]';
   }
 
   static String? decryptWithAvailableKeys(String payload, Iterable<String> keys) {

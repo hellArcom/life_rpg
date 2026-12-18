@@ -829,7 +829,7 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
   }
 
   String _roleLabel(dynamic role) {
-    final r = role is GuildRole ? role.name : role.toString();
+    final r = role is GuildRole ? role.wireName : role.toString();
     switch (r) {
       case 'chief': return t.roleChief;
       case 'sub_chief': return t.roleSubChief;
@@ -873,10 +873,10 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
       case GuildLogActionType.promote: return Icons.arrow_upward;
       case GuildLogActionType.demote: return Icons.arrow_downward;
       case GuildLogActionType.transfer: return Icons.swap_horiz;
-      case GuildLogActionType.quest_completed: return Icons.check_circle;
+      case GuildLogActionType.questCompleted: return Icons.check_circle;
       case GuildLogActionType.update: return Icons.edit;
-      case GuildLogActionType.invite_accepted: return Icons.person_add;
-      case GuildLogActionType.quest_created: return Icons.add_task;
+      case GuildLogActionType.inviteAccepted: return Icons.person_add;
+      case GuildLogActionType.questCreated: return Icons.add_task;
     }
   }
 }

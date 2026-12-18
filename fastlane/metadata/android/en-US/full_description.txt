@@ -24,7 +24,9 @@ Turn your real life into a role-playing game. Life RPG lets you define your own 
 
 <b>Privacy first</b>
 * No ads, no trackers, no account required
+* No automatic network connection at startup without a linked account; the server is only contacted when you open an online feature or link an account
 * Your game data is stored on your device
+* Online features (leaderboard, guilds, referrals) send public game stats to the server: level, XP, coins, streak, badges and completed quests
 * Linking an account is optional; it syncs your full progress, encrypted with your password
 * Optional AI quest assistant: off by default, uses your own API key, works with OpenAI, Gemini or a self-hosted OpenAI-compatible server
 

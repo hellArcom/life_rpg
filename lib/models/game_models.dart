@@ -30,19 +30,30 @@ enum Difficulty {
 }
 
 enum GuildRole {
-  member,
-  sub_chief,
-  chief;
-  
+  member('member'),
+  subChief('sub_chief'),
+  chief('chief');
+
+  final String wireName;
+  const GuildRole(this.wireName);
+
+  static GuildRole fromWire(dynamic raw) {
+    final value = raw?.toString();
+    for (final role in values) {
+      if (role.wireName == value || role.name == value) return role;
+    }
+    return GuildRole.member;
+  }
+
   int get rank => switch (this) {
     GuildRole.member => 0,
-    GuildRole.sub_chief => 1,
+    GuildRole.subChief => 1,
     GuildRole.chief => 2,
   };
-  
+
   String get label => switch (this) {
     GuildRole.member => 'Membre',
-    GuildRole.sub_chief => 'Sous-chef',
+    GuildRole.subChief => 'Sous-chef',
     GuildRole.chief => 'Chef',
   };
 }
@@ -66,16 +77,27 @@ enum GuildQuestStatus {
 }
 
 enum GuildLogActionType {
-  join,
-  leave,
-  kick,
-  promote,
-  demote,
-  transfer,
-  update,
-  invite_accepted,
-  quest_completed,
-  quest_created;
+  join('join'),
+  leave('leave'),
+  kick('kick'),
+  promote('promote'),
+  demote('demote'),
+  transfer('transfer'),
+  update('update'),
+  inviteAccepted('invite_accepted'),
+  questCompleted('quest_completed'),
+  questCreated('quest_created');
+
+  final String wireName;
+  const GuildLogActionType(this.wireName);
+
+  static GuildLogActionType fromWire(dynamic raw) {
+    final value = raw?.toString();
+    for (final action in values) {
+      if (action.wireName == value || action.name == value) return action;
+    }
+    return GuildLogActionType.join;
+  }
 }
 
 class SkillCategory {
@@ -208,6 +230,15 @@ class UserProfile {
     this.referralSubmitted = false,
   });
 
+  /// Multiplicateur XP réellement actif (inclut un boost ×2 encore valide).
+  double get effectiveXpMultiplier {
+    final until = xpBoostUntil;
+    if (until != null && DateTime.now().isBefore(until)) {
+      return xpMultiplier > 2.0 ? xpMultiplier : 2.0;
+    }
+    return xpMultiplier;
+  }
+
   String get currentTitle {
     if (level >= 50) return 'Légende Immortelle';
     if (level >= 40) return 'Maître de l\'Existence';
@@ -314,6 +345,7 @@ class UserProfile {
     String? referralCode,
     String? referredBy,
     bool? referralSubmitted,
+    bool clearXpBoostUntil = false,
   }) {
     return UserProfile(
       uid: uid, 
@@ -334,7 +366,7 @@ class UserProfile {
       characterParts: characterParts ?? this.characterParts,
       unlockedCharacterParts: unlockedCharacterParts ?? this.unlockedCharacterParts,
       xpMultiplier: xpMultiplier ?? this.xpMultiplier,
-      xpBoostUntil: xpBoostUntil ?? this.xpBoostUntil,
+      xpBoostUntil: clearXpBoostUntil ? null : (xpBoostUntil ?? this.xpBoostUntil),
       comboDays: comboDays ?? this.comboDays,
       lastComboDate: lastComboDate ?? this.lastComboDate,
       claimedStreakMilestones: claimedStreakMilestones ?? this.claimedStreakMilestones,
@@ -373,24 +405,24 @@ class UserProfile {
   };
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
-    int _safeInt(dynamic v, int fb) => v is int ? v : (v is num ? v.toInt() : fb);
-    double _safeDouble(dynamic v, double fb) {
+    int safeInt(dynamic v, int fb) => v is int ? v : (v is num ? v.toInt() : fb);
+    double safeDouble(dynamic v, double fb) {
       if (v is double) return v;
       if (v is int) return v.toDouble();
       if (v is num) return v.toDouble();
       return fb;
     }
-    DateTime? _safeDate(dynamic v) {
+    DateTime? safeDate(dynamic v) {
       if (v is! String) return null;
-      try { return DateTime.parse(v); } catch (_) { return null; }
+      return DateTime.tryParse(v);
     }
-    List<String> _safeStrList(dynamic v) {
+    List<String> safeStrList(dynamic v) {
       if (v is List) return v.whereType<String>().toList();
       return [];
     }
-    Map<String, String> _safeStrMap(dynamic v, Map<String,String> fb) {
+    Map<String, String> safeStrMap(dynamic v, Map<String, String> fb) {
       if (v is Map) {
-        try { return Map<String,String>.from(v.map((k,val)=>MapEntry(k.toString(), val.toString()))); } catch(_){}
+        try { return Map<String, String>.from(v.map((k, val) => MapEntry(k.toString(), val.toString()))); } catch (_) {}
       }
       return fb;
     }
@@ -401,34 +433,39 @@ class UserProfile {
       pseudo: json['pseudo']?.toString() ?? 'Héros',
       avatarUrl: json['avatarUrl']?.toString(),
       title: json['title']?.toString(),
-      globalXp: _safeInt(json['globalXp'], 0),
-      level: _safeInt(json['level'], 1),
-      streak: _safeInt(json['streak'], 0),
-      lastCheckIn: _safeDate(json['lastCheckIn']),
-      badgeIds: _safeStrList(json['badgeIds'] ?? json['badges']),
-      coins: _safeInt(json['coins'], 0),
-      soundVolume: _safeDouble(json['soundVolume'] ?? (json['soundEnabled'] == false ? 0.0 : 0.7), 0.7),
-      hapticLevel: _safeInt(json['hapticLevel'] ?? (json['soundEnabled'] == false ? 0 : 2), 2),
-      streakFreezeDaysLeft: _safeInt(json['streakFreezeDaysLeft'] ?? (json['streakFreezeActive'] == true ? 1 : 0), 0),
-      dailyRewardDay: _safeInt(json['dailyRewardDay'], 0),
-      lastDailyRewardDate: _safeDate(json['lastDailyRewardDate']),
-      characterParts: _safeStrMap(json['characterParts'], defParts),
+      globalXp: safeInt(json['globalXp'], 0),
+      level: safeInt(json['level'], 1),
+      streak: safeInt(json['streak'], 0),
+      lastCheckIn: safeDate(json['lastCheckIn']),
+      badgeIds: safeStrList(json['badgeIds'] ?? json['badges']),
+      coins: safeInt(json['coins'], 0),
+      soundVolume: safeDouble(json['soundVolume'] ?? (json['soundEnabled'] == false ? 0.0 : 0.7), 0.7),
+      hapticLevel: safeInt(json['hapticLevel'] ?? (json['soundEnabled'] == false ? 0 : 2), 2),
+      streakFreezeDaysLeft: safeInt(json['streakFreezeDaysLeft'] ?? (json['streakFreezeActive'] == true ? 1 : 0), 0),
+      dailyRewardDay: safeInt(json['dailyRewardDay'], 0),
+      lastDailyRewardDate: safeDate(json['lastDailyRewardDate']),
+      characterParts: safeStrMap(json['characterParts'], defParts),
       unlockedCharacterParts: (() {
-        final saved = _safeStrList(json['unlockedCharacterParts']);
+        final saved = safeStrList(json['unlockedCharacterParts']);
         final base = saved.isEmpty ? defUnlocked : saved;
         // Skin tones are free from the start: keep them even for older saves.
         return {...base, 'skin_1', 'skin_2', 'skin_3', 'skin_4', 'skin_5'}.toList();
       })(),
-      xpMultiplier: _safeDouble(json['xpMultiplier'], 1.0),
-      xpBoostUntil: _safeDate(json['xpBoostUntil']),
-      comboDays: _safeInt(json['comboDays'], 0),
-      lastComboDate: _safeDate(json['lastComboDate']),
+      xpMultiplier: safeDouble(json['xpMultiplier'], 1.0),
+      xpBoostUntil: safeDate(json['xpBoostUntil']),
+      comboDays: safeInt(json['comboDays'], 0),
+      lastComboDate: safeDate(json['lastComboDate']),
       claimedStreakMilestones: (() {
         final raw = json['claimedStreakMilestones'];
-        if (raw is List) return raw.whereType<int>().toList();
         if (raw is List) {
-          final out=<int>[];
-          for(final v in raw){ if(v is int) {out.add(v);} else if(v is num) {out.add(v.toInt());}}
+          final out = <int>[];
+          for (final v in raw) {
+            if (v is int) {
+              out.add(v);
+            } else if (v is num) {
+              out.add(v.toInt());
+            }
+          }
           return out;
         }
         return <int>[];
@@ -617,6 +654,7 @@ class Quest {
     String? verifyApp,
     String? parentId,
     bool clearParent = false,
+    bool clearLastCompletedDate = false,
   }) {
     return Quest(
       id: id,
@@ -626,7 +664,7 @@ class Quest {
       category: category ?? this.category,
       status: status ?? this.status,
       frequency: frequency ?? this.frequency,
-      lastCompletedDate: lastCompletedDate ?? this.lastCompletedDate,
+      lastCompletedDate: clearLastCompletedDate ? null : (lastCompletedDate ?? this.lastCompletedDate),
       reminderDate: reminderDate ?? this.reminderDate,
       startTime: startTime ?? this.startTime,
       dueDate: dueDate ?? this.dueDate,
@@ -795,6 +833,9 @@ class Guild {
     List<GuildMember>? members,
     int? totalXp,
     int? level,
+    double? avgLevel,
+    int? memberCount,
+    String? myRole,
   }) {
     return Guild(
       id: id,
@@ -808,10 +849,13 @@ class Guild {
       members: members ?? this.members,
       totalXp: totalXp ?? this.totalXp,
       level: level ?? this.level,
+      avgLevel: avgLevel ?? this.avgLevel,
+      memberCount: memberCount ?? this.memberCount,
+      myRole: myRole ?? this.myRole,
     );
   }
 
-GuildMember? getMember(String uid) {
+  GuildMember? getMember(String uid) {
     try {
       return members.firstWhere((m) => m.uid == uid);
     } catch (_) {
@@ -846,23 +890,19 @@ class GuildMember {
     'pseudo': pseudo,
     'level': level,
     'xp': xp,
-    'role': role.name,
+    'role': role.wireName,
     'joinedAt': joinedAt.toIso8601String(),
     'avatarUrl': avatarUrl,
   };
 
   factory GuildMember.fromJson(Map<String, dynamic> json) => GuildMember(
     uid: (json['id'] ?? json['uid'])?.toString() ?? '',
-    pseudo: json['username'] ?? json['pseudo'],
-    level: json['level'] ?? 1,
-    xp: json['xp'] ?? 0,
-    role: GuildRole.values
-        .where((r) => r.name == (json['role'] ?? 'member'))
-        .firstOrNull ?? GuildRole.member,
-    joinedAt: json['joinedAt'] != null
-        ? DateTime.parse(json['joinedAt'])
-        : DateTime.now(),
-    avatarUrl: json['avatarUrl'],
+    pseudo: (json['username'] ?? json['pseudo'] ?? '?').toString(),
+    level: (json['level'] as num?)?.toInt() ?? 1,
+    xp: (json['xp'] as num?)?.toInt() ?? 0,
+    role: GuildRole.fromWire(json['role']),
+    joinedAt: DateTime.tryParse(json['joinedAt']?.toString() ?? '') ?? DateTime.now(),
+    avatarUrl: json['avatarUrl']?.toString(),
   );
 }
 
@@ -1006,7 +1046,7 @@ class GuildLog {
     'guildId': guildId,
     'actorUid': actorUid,
     'actorPseudo': actorPseudo,
-    'actionType': actionType.name,
+    'actionType': actionType.wireName,
     'details': details,
     'timestamp': timestamp.toIso8601String(),
   };
@@ -1015,10 +1055,10 @@ class GuildLog {
     id: json['id'].toString(),
     guildId: (json['guildId'] ?? json['guild_id'] ?? '').toString(),
     actorUid: (json['actorUid'] ?? json['actor_id'] ?? '').toString(),
-    actorPseudo: json['actorPseudo'] ?? json['actor_name'] ?? '',
-    actionType: enumFromString(GuildLogActionType.values, json['actionType'] ?? json['action_type'], GuildLogActionType.join),
-    details: Map<String, dynamic>.from(json['details'] ?? {}),
-    timestamp: json['timestamp'] != null ? DateTime.parse(json['timestamp']) : DateTime.now(),
+    actorPseudo: (json['actorPseudo'] ?? json['actor_name'] ?? '').toString(),
+    actionType: GuildLogActionType.fromWire(json['actionType'] ?? json['action_type']),
+    details: json['details'] is Map ? Map<String, dynamic>.from(json['details'] as Map) : {},
+    timestamp: DateTime.tryParse(json['timestamp']?.toString() ?? '') ?? DateTime.now(),
   );
 }
 
@@ -1059,14 +1099,14 @@ class ChatMessage {
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
     id: json['id']?.toString() ?? '',
-    senderName: json['senderName'],
-    senderId: json['senderId'] ?? '',
-    text: json['text'],
-    timestamp: DateTime.parse(json['timestamp']),
-    room: json['room'],
-    isEncrypted: json['isEncrypted'] ?? false,
-    deleted: json['deleted'] ?? false,
-    deletedAt: json['deletedAt'] != null ? DateTime.parse(json['deletedAt']) : null,
+    senderName: (json['senderName'] ?? json['sender_name'] ?? '?').toString(),
+    senderId: (json['senderId'] ?? json['sender_id'] ?? '').toString(),
+    text: (json['text'] ?? '').toString(),
+    timestamp: DateTime.tryParse(json['timestamp']?.toString() ?? '') ?? DateTime.now(),
+    room: json['room']?.toString(),
+    isEncrypted: json['isEncrypted'] == true,
+    deleted: json['deleted'] == true,
+    deletedAt: json['deletedAt'] != null ? DateTime.tryParse(json['deletedAt'].toString()) : null,
   );
 }
 
@@ -1163,10 +1203,10 @@ class LeaderboardEntry {
   };
 
   factory LeaderboardEntry.fromJson(Map<String, dynamic> json) => LeaderboardEntry(
-    pseudo: json['pseudo'],
-    level: json['level'] ?? 1,
-    totalXp: json['totalXp'] ?? 0,
-    streak: json['streak'] ?? 0,
+    pseudo: (json['username'] ?? json['pseudo'] ?? '?').toString(),
+    level: (json['level'] as num?)?.toInt() ?? 1,
+    totalXp: (json['xp'] ?? json['totalXp'] as num?)?.toInt() ?? 0,
+    streak: (json['streak'] as num?)?.toInt() ?? 0,
   );
 }
 

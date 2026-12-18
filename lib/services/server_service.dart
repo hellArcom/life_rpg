@@ -138,6 +138,11 @@ class ServerService {
     return _registered!;
   }
 
+  /// Oublie l'état d'inscription en cache après une suppression de compte.
+  static void resetRegistrationCache() {
+    _registered = false;
+  }
+
   /// Sauvegarde le mot de passe utilisateur dans le stockage sécurisé.
   /// Appelé après linkAccount/registerAccount réussis.
   static Future<void> saveUserPassword(String password) async {
@@ -753,10 +758,7 @@ class ServerService {
 
   /// Exporte toutes les données utilisateur depuis le serveur (RGPD - droit à la portabilité).
   static Future<Map<String, dynamic>?> exportUserData() async {
-    final body = <String, dynamic>{
-      'device_id': await ensureDeviceId(),
-    };
-    return _post('/api/v1/account/export', body);
+    return _get('/api/v1/account/export');
   }
 
   /// Supprime toutes les données utilisateur du serveur (RGPD - droit à l'effacement).

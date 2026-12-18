@@ -241,7 +241,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               children: [
                 Expanded(child: _buildStatCard(context, t.streak, '${user.streak} ${t.days}', Icons.fireplace, Colors.orange)),
                 const SizedBox(width: 12),
-                Expanded(child: _buildStatCard(context, t.multiplier, 'x${user.xpMultiplier.toStringAsFixed(1)}', Icons.trending_up, Colors.cyan)),
+                Expanded(child: _buildStatCard(context, t.multiplier, 'x${user.effectiveXpMultiplier.toStringAsFixed(1)}', Icons.trending_up, Colors.cyan)),
                 const SizedBox(width: 12),
                 Expanded(child: _buildStatCard(context, t.quests,
                     '${gameState.quests.where((q) => q.status == QuestStatus.completed).length}',

@@ -24,7 +24,9 @@ Transforme ta vie réelle en jeu de rôle. Life RPG te permet de définir tes pr
 
 <b>Respect de la vie privée</b>
 * Pas de publicité, pas de traqueurs, aucun compte requis
+* Aucune connexion réseau au démarrage sans compte lié ; le serveur n'est contacté que si tu ouvres une fonction en ligne ou lies un compte
 * Tes données de jeu sont stockées sur ton appareil
+* Les fonctions en ligne (classement, guildes, parrainage) envoient au serveur des statistiques de jeu publiques : niveau, XP, pièces, série, badges et quêtes terminées
 * La liaison de compte est optionnelle ; elle synchronise toute ta progression, chiffrée avec ton mot de passe
 * Assistant de quêtes IA optionnel : désactivé par défaut, utilise ta propre clé API, compatible OpenAI, Gemini ou un serveur auto-hébergé compatible OpenAI
 

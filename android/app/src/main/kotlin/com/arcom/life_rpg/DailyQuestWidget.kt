@@ -24,6 +24,7 @@ class DailyQuestWidget : AppWidgetProvider() {
             questsJson: String?
         ) {
             val views = RemoteViews(context.packageName, R.layout.widget_daily_quests)
+            views.removeAllViews(R.id.widget_quests_container)
 
             if (questsJson.isNullOrEmpty() || questsJson == "[]") {
                 views.setViewVisibility(R.id.widget_quests_container, View.GONE)
@@ -36,10 +37,10 @@ class DailyQuestWidget : AppWidgetProvider() {
                     val questsArray = JSONArray(questsJson)
                     for (i in 0 until questsArray.length()) {
                         val quest = questsArray.getJSONObject(i)
-                        val questId = quest.getString("id")
-                        val title = quest.getString("title")
-                        val status = quest.getString("status")
-                        val difficulty = quest.getString("difficulty")
+                        val questId = quest.optString("id", "")
+                        val title = quest.optString("title", "")
+                        val status = quest.optString("status", "")
+                        val difficulty = quest.optString("difficulty", "")
 
                         val isCompleted = status == "completed"
                         val checkText = if (isCompleted) "\u2705" else "\u26AA"
@@ -55,7 +56,7 @@ class DailyQuestWidget : AppWidgetProvider() {
                             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                         }
                         val togglePendingIntent = PendingIntent.getActivity(
-                            context, i, toggleIntent,
+                            context, 1000 + i, toggleIntent,
                             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                         )
                         questRow.setOnClickPendingIntent(R.id.quest_row_container, togglePendingIntent)
@@ -63,6 +64,7 @@ class DailyQuestWidget : AppWidgetProvider() {
                         views.addView(R.id.widget_quests_container, questRow)
                     }
                 } catch (e: Exception) {
+                    views.removeAllViews(R.id.widget_quests_container)
                     views.setViewVisibility(R.id.widget_quests_container, View.GONE)
                     views.setViewVisibility(R.id.widget_empty_text, View.VISIBLE)
                 }

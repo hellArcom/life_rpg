@@ -28,6 +28,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.arcom.life_rpg/widget"
@@ -40,6 +41,8 @@ class MainActivity : FlutterActivity() {
     private var pendingLocationResult: MethodChannel.Result? = null
     private var locationEventSink: EventChannel.EventSink? = null
     private var locationListener: LocationListener? = null
+    private val backgroundExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -118,10 +121,28 @@ class MainActivity : FlutterActivity() {
                             openUsageAccessSettings()
                             result.success(true)
                         }
-                        "appUsageMinutesToday" ->
-                            result.success(appUsageMinutesToday(call.argument<String>("package") ?: ""))
-                        "appStreak" ->
-                            result.success(appStreak(call.argument<String>("package") ?: ""))
+                        "appUsageMinutesToday" -> {
+                            val pkg = call.argument<String>("package") ?: ""
+                            backgroundExecutor.execute {
+                                val minutes = try {
+                                    appUsageMinutesToday(pkg)
+                                } catch (_: Exception) {
+                                    0
+                                }
+                                mainHandler.post { result.success(minutes) }
+                            }
+                        }
+                        "appStreak" -> {
+                            val pkg = call.argument<String>("package") ?: ""
+                            backgroundExecutor.execute {
+                                val streak = try {
+                                    appStreak(pkg)
+                                } catch (_: Exception) {
+                                    0
+                                }
+                                mainHandler.post { result.success(streak) }
+                            }
+                        }
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
@@ -184,7 +205,6 @@ class MainActivity : FlutterActivity() {
 
     /// "granted", "denied" ou "deniedForever".
     private fun locationPermissionStatus(): String {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return "granted"
         val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
         val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
@@ -200,10 +220,6 @@ class MainActivity : FlutterActivity() {
 
     private fun requestLocationPermission(result: MethodChannel.Result) {
         if (locationPermissionStatus() == "granted") {
-            result.success("granted")
-            return
-        }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             result.success("granted")
             return
         }
@@ -224,16 +240,20 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun startLocationUpdates() {
-        if (locationPermissionStatus() != "granted") return
+        val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) return
         if (locationListener != null) return
         val manager = locationManager() ?: return
         val listener = LocationListener { location -> emitLocation(location) }
-        locationListener = listener
         val enabledProviders = try {
             manager.getProviders(true)
         } catch (_: Exception) {
             emptyList()
         }
+        var registered = false
         // Le GPS suffit : le fournisseur réseau n'existe pas sur toutes les
         // ROMs sans services Google, il est donc simplement ignoré s'il manque.
         for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
@@ -247,8 +267,13 @@ class MainActivity : FlutterActivity() {
                     listener,
                     Looper.getMainLooper(),
                 )
+                registered = true
+            } catch (_: SecurityException) {
             } catch (_: Exception) {
             }
+        }
+        if (registered) {
+            locationListener = listener
         }
     }
 
@@ -278,12 +303,16 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun requestActivityRecognition(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            result.success(true)
+            return
+        }
         if (hasActivityRecognition()) {
             result.success(true)
             return
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            result.success(true)
+        if (pendingPermissionResult != null) {
+            result.success(false)
             return
         }
         pendingPermissionResult = result
@@ -462,5 +491,11 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        stopLocationUpdates()
+        backgroundExecutor.shutdown()
+        super.onDestroy()
     }
 }

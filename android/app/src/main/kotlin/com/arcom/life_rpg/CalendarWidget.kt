@@ -42,6 +42,7 @@ class CalendarWidget : AppWidgetProvider() {
             val monthName = if (month in 1..12) monthNames[month - 1] else "MOIS"
             views.setTextViewText(R.id.widget_month_year, "$monthName $year")
 
+            views.removeAllViews(R.id.widget_day_headers)
             val dayHeaders = arrayOf("L", "M", "M", "J", "V", "S", "D")
             val headerContainer = RemoteViews(context.packageName, R.layout.widget_calendar_row)
             for (day in dayHeaders) {
@@ -51,6 +52,7 @@ class CalendarWidget : AppWidgetProvider() {
             }
             views.addView(R.id.widget_day_headers, headerContainer)
 
+            views.removeAllViews(R.id.widget_calendar_grid)
             val tempCal = Calendar.getInstance()
             tempCal.set(year, month - 1, 1)
             val firstDayOfWeek = (tempCal.get(Calendar.DAY_OF_WEEK) + 5) % 7
@@ -71,8 +73,8 @@ class CalendarWidget : AppWidgetProvider() {
                         val dayNum = dayCounter
                         cell.setTextViewText(R.id.cell_text, dayNum.toString())
                         if (dayNum == todayDay) {
-                            cell.setInt(R.id.cell_text, "setBackgroundColor", Color.parseColor("#FFC107"))
-                            cell.setTextColor(R.id.cell_text, Color.parseColor("#000000"))
+                            cell.setInt(R.id.cell_text, "setBackgroundColor", 0xFFFFC107.toInt())
+                            cell.setTextColor(R.id.cell_text, Color.BLACK)
                         }
                         dayCounter++
                     }
@@ -90,6 +92,7 @@ class CalendarWidget : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_container, openPendingIntent)
 
+            views.removeAllViews(R.id.widget_today_quests)
             if (!questsJson.isNullOrEmpty() && questsJson != "[]") {
                 views.setViewVisibility(R.id.widget_today_quests, View.VISIBLE)
                 views.setViewVisibility(R.id.widget_no_quests, View.GONE)
@@ -98,9 +101,10 @@ class CalendarWidget : AppWidgetProvider() {
                     val questsArray = JSONArray(questsJson)
                     for (i in 0 until questsArray.length().coerceAtMost(3)) {
                         val quest = questsArray.getJSONObject(i)
-                        val title = quest.getString("title")
-                        val status = quest.getString("status")
-                        val difficulty = quest.getString("difficulty")
+                        val title = quest.optString("title", "")
+                        val status = quest.optString("status", "")
+                        val difficulty = quest.optString("difficulty", "")
+                        val questId = quest.optString("id", "")
 
                         val isCompleted = status == "completed"
                         val checkText = if (isCompleted) "\u2705" else "\u26AA"
@@ -117,7 +121,6 @@ class CalendarWidget : AppWidgetProvider() {
                         questRow.setTextViewText(R.id.quest_title, title)
                         questRow.setTextViewText(R.id.quest_difficulty, diffStars)
 
-                        val questId = quest.getString("id")
                         val toggleIntent = Intent(context, MainActivity::class.java).apply {
                             action = "com.arcom.life_rpg.TOGGLE_QUEST"
                             putExtra("quest_id", questId)
