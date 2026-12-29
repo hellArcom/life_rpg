@@ -1,15 +1,5 @@
-# life_rpg
+[Téléchargement](https://github.com/hellArcom/life_rpg/releases/)
 
-## Note
-
-Life RPG à étais fait en flutter et est compatible sur android, linux et windows les autre sytème peuvent avoir des problème de compatibiliter
-
-## Téléchargement 
-- https://github.com/hellArcom/life_rpg/releases/
-
-
-
-=================================
 
 # 🚀 Life RPG
 
@@ -41,7 +31,13 @@ Place à l'aventure.
 ## 🔗 Liens
 
 🌐 Site officiel : [Life RPG](https://liferpg.dpdns.org/)
+📥 Lien fdroid : [fdroid](https://f-droid.org/packages/com.arcom.life_rpg/)
 
 ## 📄 Licence
 
 Life RPG est un logiciel libre, distribué sous licence GNU General Public License v3.0. Voir le fichier [LICENSE](LICENSE).
+
+
+## Contact : 
+📱 Insta : [@_liferpg](https://www.instagram.com/_liferpg/)
+📩 Email : argam7300@gmail.com
