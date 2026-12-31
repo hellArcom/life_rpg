@@ -33,11 +33,6 @@ Desktop.ini
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
-
 # Flutter/Dart/Pub related
 **/doc/api/
 **/ios/Flutter/.last_build_id
@@ -51,17 +46,17 @@ Desktop.ini
 /coverage/
 *.lcov
 
-# Tests : sorties générées uniquement (les sources de test/ restent versionnées)
+# Tests 
 test/**/failures/
 **/test-results/
 htmlcov/
 .pytest_cache/
 
-# Python (outils dans tool/)
+# Python 
 __pycache__/
 *.egg-info/
 
-# Builds natifs (Gradle, Kotlin, Xcode, CMake)
+# Builds natifs 
 android/build/
 android/app/build/
 ios/build/
@@ -71,18 +66,14 @@ windows/build/
 *.aab
 *.ipa
 
-# Symbolication related
 app.*.symbols
-
-# Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
 /android/app/debug
 /android/app/profile
 /android/app/release
 
-# Données personnelles / sauvegardes locales
+# Données personnelles/sauvegardes locales pour test
 life_rpg_backup.json
 
 # Notes de dev
@@ -96,7 +87,7 @@ SERVER_API.md
 android/app/src/release/
 **/google-services.json
 
-# Secrets et fichiers d'environnement
+# Secrets & fichiers d'environnement
 .env
 .env.*
 !.env.example
@@ -109,11 +100,11 @@ local.properties
 *.jks
 *.keystore
 
-# Enregistrements d'écran / vidéos de travail (les promos sont dans promo/, hors dépôt)
+# les promos pour pub le projet 
 *.mp4
 
-# Fichier vide accidentel (à la racine uniquement)
+
 /flutter
 
-# Préférences éditeur (chemins machine)
+# cache extention vscode
 .vscode/
