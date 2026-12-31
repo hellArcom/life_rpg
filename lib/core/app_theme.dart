@@ -6,7 +6,7 @@ class AppTheme {
   static const Color backgroundDark = Color(0xFF121212);
   static const Color surfaceDark = Color(0xFF1E1E1E);
 
-  static ThemeData get darkTheme {
+  static ThemeData darkTheme({String fontFamily = 'Montserrat'}) {
     return ThemeData.dark().copyWith(
       scaffoldBackgroundColor: backgroundDark,
       colorScheme: const ColorScheme.dark(
@@ -14,7 +14,7 @@ class AppTheme {
         secondary: Colors.blueAccent,
         surface: surfaceDark,
       ),
-      textTheme: ThemeData.dark().textTheme.apply(fontFamily: 'Montserrat'),
+      textTheme: ThemeData.dark().textTheme.apply(fontFamily: fontFamily),
       appBarTheme: const AppBarTheme(
         backgroundColor: backgroundDark,
         elevation: 0,
@@ -24,21 +24,21 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryGold,
           foregroundColor: Colors.black,
-          textStyle: const TextStyle(fontWeight: FontWeight.bold),
+          textStyle: TextStyle(fontWeight: FontWeight.bold, fontFamily: fontFamily),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
     );
   }
 
-  static ThemeData get lightTheme {
+  static ThemeData lightTheme({String fontFamily = 'Montserrat'}) {
     return ThemeData.light().copyWith(
       primaryColor: primaryGold,
       colorScheme: const ColorScheme.light(
         primary: primaryGold,
         secondary: secondaryBlue,
       ),
-      textTheme: ThemeData.light().textTheme.apply(fontFamily: 'Montserrat'),
+      textTheme: ThemeData.light().textTheme.apply(fontFamily: fontFamily),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
@@ -49,14 +49,14 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryGold,
           foregroundColor: Colors.black,
-          textStyle: const TextStyle(fontWeight: FontWeight.bold),
+          textStyle: TextStyle(fontWeight: FontWeight.bold, fontFamily: fontFamily),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
     );
   }
 
-  static ThemeData get darkThemeHighContrast {
+  static ThemeData darkThemeHighContrast({String fontFamily = 'Montserrat'}) {
     return ThemeData.dark().copyWith(
       scaffoldBackgroundColor: Colors.black,
       colorScheme: const ColorScheme.dark(
@@ -71,7 +71,7 @@ class AppTheme {
         outlineVariant: Colors.white70,
       ),
       textTheme: ThemeData.dark().textTheme.apply(
-        fontFamily: 'Montserrat',
+        fontFamily: fontFamily,
         bodyColor: Colors.white,
         displayColor: Colors.white,
       ),
@@ -98,7 +98,7 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryGold,
           foregroundColor: Colors.black,
-          textStyle: const TextStyle(fontWeight: FontWeight.bold),
+          textStyle: TextStyle(fontWeight: FontWeight.bold, fontFamily: fontFamily),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: const BorderSide(color: Colors.white, width: 2),
@@ -112,7 +112,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
-      inputDecorationTheme: const InputDecorationTheme(
+      inputDecorationTheme: InputDecorationTheme(
         border: OutlineInputBorder(
           borderSide: BorderSide(color: Colors.white, width: 2),
           borderRadius: BorderRadius.all(Radius.circular(12)),
@@ -125,8 +125,8 @@ class AppTheme {
           borderSide: BorderSide(color: primaryGold, width: 3),
           borderRadius: BorderRadius.all(Radius.circular(12)),
         ),
-        labelStyle: TextStyle(color: Colors.white),
-        hintStyle: TextStyle(color: Colors.white70),
+        labelStyle: TextStyle(color: Colors.white, fontFamily: fontFamily),
+        hintStyle: TextStyle(color: Colors.white70, fontFamily: fontFamily),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {
@@ -156,15 +156,15 @@ class AppTheme {
         valueIndicatorColor: primaryGold,
         valueIndicatorTextStyle: const TextStyle(color: Colors.black),
       ),
-      dialogTheme: const DialogThemeData(
+      dialogTheme: DialogThemeData(
         backgroundColor: Colors.black,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           side: BorderSide(color: Colors.white, width: 2),
           borderRadius: BorderRadius.all(Radius.circular(16)),
         ),
-        titleTextStyle: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-        contentTextStyle: TextStyle(color: Colors.white),
+        titleTextStyle: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold, fontFamily: fontFamily),
+        contentTextStyle: TextStyle(color: Colors.white, fontFamily: fontFamily),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: Colors.black,
@@ -180,12 +180,12 @@ class AppTheme {
           border: Border.all(color: Colors.black, width: 2),
           borderRadius: BorderRadius.all(Radius.circular(8)),
         ),
-        textStyle: TextStyle(color: Colors.black),
+        textStyle: TextStyle(color: Colors.black, fontFamily: fontFamily),
       ),
     );
   }
 
-  static ThemeData get lightThemeHighContrast {
+  static ThemeData lightThemeHighContrast({String fontFamily = 'Montserrat'}) {
     return ThemeData.light().copyWith(
       scaffoldBackgroundColor: Colors.white,
       colorScheme: const ColorScheme.light(
@@ -200,7 +200,7 @@ class AppTheme {
         outlineVariant: Colors.black54,
       ),
       textTheme: ThemeData.light().textTheme.apply(
-        fontFamily: 'Montserrat',
+        fontFamily: fontFamily,
         bodyColor: Colors.black,
         displayColor: Colors.black,
       ),
@@ -227,7 +227,7 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryGold,
           foregroundColor: Colors.black,
-          textStyle: const TextStyle(fontWeight: FontWeight.bold),
+          textStyle: TextStyle(fontWeight: FontWeight.bold, fontFamily: fontFamily),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: const BorderSide(color: Colors.black, width: 2),
@@ -241,7 +241,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
-      inputDecorationTheme: const InputDecorationTheme(
+      inputDecorationTheme: InputDecorationTheme(
         border: OutlineInputBorder(
           borderSide: BorderSide(color: Colors.black, width: 2),
           borderRadius: BorderRadius.all(Radius.circular(12)),
@@ -254,8 +254,8 @@ class AppTheme {
           borderSide: BorderSide(color: primaryGold, width: 3),
           borderRadius: BorderRadius.all(Radius.circular(12)),
         ),
-        labelStyle: TextStyle(color: Colors.black),
-        hintStyle: TextStyle(color: Colors.black54),
+        labelStyle: TextStyle(color: Colors.black, fontFamily: fontFamily),
+        hintStyle: TextStyle(color: Colors.black54, fontFamily: fontFamily),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {
@@ -285,15 +285,15 @@ class AppTheme {
         valueIndicatorColor: primaryGold,
         valueIndicatorTextStyle: const TextStyle(color: Colors.black),
       ),
-      dialogTheme: const DialogThemeData(
+      dialogTheme: DialogThemeData(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           side: BorderSide(color: Colors.black, width: 2),
           borderRadius: BorderRadius.all(Radius.circular(16)),
         ),
-        titleTextStyle: TextStyle(color: Colors.black, fontSize: 20, fontWeight: FontWeight.bold),
-        contentTextStyle: TextStyle(color: Colors.black),
+        titleTextStyle: TextStyle(color: Colors.black, fontSize: 20, fontWeight: FontWeight.bold, fontFamily: fontFamily),
+        contentTextStyle: TextStyle(color: Colors.black, fontFamily: fontFamily),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: Colors.white,
@@ -309,7 +309,7 @@ class AppTheme {
           border: Border.all(color: Colors.white, width: 2),
           borderRadius: BorderRadius.all(Radius.circular(8)),
         ),
-        textStyle: TextStyle(color: Colors.white),
+        textStyle: TextStyle(color: Colors.white, fontFamily: fontFamily),
       ),
     );
   }

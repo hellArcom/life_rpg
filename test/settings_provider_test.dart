@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:life_rpg_dev/core/app_theme.dart';
 import 'package:life_rpg_dev/providers/settings_provider.dart';
 
 void main() {
@@ -34,6 +35,50 @@ void main() {
     test('chaque langue proposée a un nom natif', () {
       for (final code in supportedLanguageCodes) {
         expect(kLanguageNames[code], isNotEmpty, reason: code);
+      }
+    });
+  });
+
+  group('Fin de journée', () {
+    test('minuit par défaut', () {
+      expect(SettingsState().dayEndHour, 0);
+    });
+
+    test('valeur conservée et bornée entre 0 et 23', () {
+      final restored = SettingsState.fromJson({'dayEndHour': 4});
+      expect(restored.dayEndHour, 4);
+      expect(restored.toJson()['dayEndHour'], 4);
+      expect(restored.copyWith(dayEndHour: 12).dayEndHour, 12);
+      expect(restored.copyWith(dayEndHour: 30).dayEndHour, 23);
+      expect(SettingsState.fromJson({'dayEndHour': -2}).dayEndHour, 0);
+      expect(SettingsState.fromJson({'dayEndHour': 12}).dayEndHour, 12);
+      expect(SettingsState.fromJson({'dayEndHour': 25}).dayEndHour, 23);
+    });
+  });
+
+  group('Police dyslexie', () {
+    test('désactivée par défaut et conservée', () {
+      expect(SettingsState().dyslexiaMode, isFalse);
+      final on = SettingsState().copyWith(dyslexiaMode: true);
+      expect(on.dyslexiaMode, isTrue);
+      expect(SettingsState.fromJson(on.toJson()).dyslexiaMode, isTrue);
+      expect(SettingsState.fromJson({'dyslexiaMode': true}).dyslexiaMode, isTrue);
+      expect(SettingsState.fromJson({}).dyslexiaMode, isFalse);
+    });
+
+    test('le thème utilise OpenDyslexic quand le mode est actif', () {
+      expect(AppTheme.darkTheme().textTheme.bodyMedium?.fontFamily,
+          'Montserrat');
+      final dark = AppTheme.darkTheme(fontFamily: 'OpenDyslexic');
+      final light = AppTheme.lightTheme(fontFamily: 'OpenDyslexic');
+      final darkHc =
+          AppTheme.darkThemeHighContrast(fontFamily: 'OpenDyslexic');
+      final lightHc =
+          AppTheme.lightThemeHighContrast(fontFamily: 'OpenDyslexic');
+      for (final theme in [dark, light, darkHc, lightHc]) {
+        expect(theme.textTheme.bodyMedium?.fontFamily, 'OpenDyslexic');
+        expect(theme.elevatedButtonTheme.style?.textStyle
+            ?.resolve(const <WidgetState>{})?.fontFamily, 'OpenDyslexic');
       }
     });
   });

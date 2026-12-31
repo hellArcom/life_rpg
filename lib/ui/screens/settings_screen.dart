@@ -53,6 +53,17 @@ class SettingsScreen extends ConsumerWidget {
             leading: const Icon(Icons.text_fields),
           ),
           const Divider(),
+          // Accessibility: OpenDyslexic font
+          ListTile(
+            title: Text(t.dyslexiaMode),
+            subtitle: Text(settings.dyslexiaMode ? t.enabled : t.disabled),
+            leading: const Icon(Icons.spellcheck),
+            trailing: Switch(
+              value: settings.dyslexiaMode,
+              onChanged: (v) => settingsNotifier.setDyslexiaMode(v),
+            ),
+          ),
+          const Divider(),
           // Accessibility: High contrast
           ListTile(
             title: Text(t.highContrast),
@@ -157,6 +168,14 @@ class SettingsScreen extends ConsumerWidget {
                 : null,
           ),
           const Divider(),
+          _buildSectionHeader(t.dayEndSection),
+          ListTile(
+            title: Text(t.dayEndLabel),
+            subtitle: Text(_dayEndLabel(settings.dayEndHour, t)),
+            leading: const Icon(Icons.schedule),
+            onTap: () => _showDayEndDialog(context, ref, settings.dayEndHour, t),
+          ),
+          const Divider(),
           _buildSectionHeader(t.myData),
           ListTile(
             title: Text(t.resetData),
@@ -183,6 +202,116 @@ class SettingsScreen extends ConsumerWidget {
 
   String _timeLabel(int hour, int minute) =>
       '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+
+  String _dayEndLabel(int hour, Translations t) =>
+      hour == 0 ? t.dayEndMidnight : t.dayEndAt(hour);
+
+  /// Choix de l'heure de fin de journée : minuit à 6 h ou heure libre.
+  void _showDayEndDialog(
+      BuildContext context, WidgetRef ref, int current, Translations t) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t.dayEndLabel),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t.dayEndDesc,
+                  style: TextStyle(
+                      fontSize: 13,
+                      color: Theme.of(dialogContext)
+                          .colorScheme
+                          .onSurfaceVariant)),
+              const SizedBox(height: 8),
+              for (var hour = 0; hour <= 6; hour++)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(_dayEndLabel(hour, t)),
+                  trailing: Icon(hour == current
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked),
+                  onTap: () {
+                    ref.read(settingsProvider.notifier).setDayEndHour(hour);
+                    // Recalcule tout de suite la journée en cours.
+                    ref.read(gameProvider.notifier).checkDailyPenalties();
+                    Navigator.pop(dialogContext);
+                  },
+                ),
+              const Divider(),
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.access_time),
+                title: Text(t.dayEndCustom),
+                subtitle: current > 6 ? Text(_dayEndLabel(current, t)) : null,
+                trailing: Icon(current > 6
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked),
+                onTap: () {
+                  Navigator.pop(dialogContext);
+                  _showDayEndHourPicker(context, ref, current, t);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Sélecteur libre de l'heure de fin de journée (0 à 23 h).
+  void _showDayEndHourPicker(
+      BuildContext context, WidgetRef ref, int current, Translations t) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t.dayEndLabel),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.dayEndDesc,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color:
+                        Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var hour = 0; hour < 24; hour++)
+                      ChoiceChip(
+                        label: Text(_dayEndLabel(hour, t)),
+                        selected: hour == current,
+                        onSelected: (_) {
+                          ref
+                              .read(settingsProvider.notifier)
+                              .setDayEndHour(hour);
+                          ref
+                              .read(gameProvider.notifier)
+                              .checkDailyPenalties();
+                          Navigator.pop(dialogContext);
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   /// Replanifie les deux rappels (heure et activation).
   void _applyReminders(WidgetRef ref, Translations t) {

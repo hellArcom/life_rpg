@@ -46,12 +46,14 @@ class LifeRPGApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
 
+    final String fontFamily =
+        settings.dyslexiaMode ? 'OpenDyslexic' : 'Montserrat';
     final ThemeData lightTheme = settings.highContrast
-        ? AppTheme.lightThemeHighContrast
-        : AppTheme.lightTheme;
+        ? AppTheme.lightThemeHighContrast(fontFamily: fontFamily)
+        : AppTheme.lightTheme(fontFamily: fontFamily);
     final ThemeData darkTheme = settings.highContrast
-        ? AppTheme.darkThemeHighContrast
-        : AppTheme.darkTheme;
+        ? AppTheme.darkThemeHighContrast(fontFamily: fontFamily)
+        : AppTheme.darkTheme(fontFamily: fontFamily);
 
     return MaterialApp(
       title: 'Life RPG',

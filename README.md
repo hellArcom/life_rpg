@@ -1,13 +1,4 @@
-# life_rpg
-
-## Note
-
-Life RPG à étais fait en flutter et est compatible sur android, linux et windows les autre sytème peuvent avoir des problème de compatibiliter
-
-## Téléchargement
-    https://github.com/hellArcom/life_rpg/releases/
-
-=================================
+[Téléchargement](https://github.com/hellArcom/life_rpg/releases/)
 
 
 # 🚀 Life RPG
@@ -40,12 +31,13 @@ Place à l'aventure.
 ## 🔗 Liens
 
 🌐 Site officiel : [Life RPG](https://liferpg.dpdns.org/)
+📥 Lien fdroid : [fdroid](https://f-droid.org/packages/com.arcom.life_rpg/)
 
 ## 📄 Licence
 
 Life RPG est un logiciel libre, distribué sous licence GNU General Public License v3.0. Voir le fichier [LICENSE](LICENSE).
 
-## 🎨 Ressources
 
-- Les sons `assets/sounds/success.mp3` et `assets/sounds/levelup.mp3` ont été générés par synthèse (tons sinusoïdaux) pour ce projet et sont placés dans le domaine public (CC0 1.0).
-- La police Montserrat est distribuée sous licence SIL Open Font License 1.1 (voir `assets/fonts/OFL.txt`).
+## Contact : 
+📱 Insta : [@_liferpg](https://www.instagram.com/_liferpg/)
+📩 Email : argam7300@gmail.com

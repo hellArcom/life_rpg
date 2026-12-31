@@ -75,6 +75,14 @@ class SettingsState {
   /// Teinte appliquée au personnage (0 = couleurs d'origine).
   final double characterHue;
 
+  /// Heure de fin de journée (0 = minuit, 1 à 23 = heure choisie, par
+  /// exemple 4 h du matin ou 12 h pour midi).
+  /// Les quêtes, le combo et la série changent de jour à cette heure.
+  final int dayEndHour;
+
+  /// Police OpenDyslexic pour faciliter la lecture en cas de dyslexie.
+  final bool dyslexiaMode;
+
   SettingsState({
     this.themeMode = ThemeMode.dark,
     Locale? locale,
@@ -90,6 +98,8 @@ class SettingsState {
     this.eveningReminderMinute = 0,
     this.languageChosen = false,
     this.characterHue = 0,
+    this.dayEndHour = 0,
+    this.dyslexiaMode = false,
   }) : locale = locale ?? _detectSystemLocale();
 
   SettingsState copyWith({
@@ -107,6 +117,8 @@ class SettingsState {
     int? eveningReminderMinute,
     bool? languageChosen,
     double? characterHue,
+    int? dayEndHour,
+    bool? dyslexiaMode,
   }) {
     return SettingsState(
       themeMode: themeMode ?? this.themeMode,
@@ -128,6 +140,8 @@ class SettingsState {
           (eveningReminderMinute ?? this.eveningReminderMinute).clamp(0, 59),
       languageChosen: languageChosen ?? this.languageChosen,
       characterHue: (characterHue ?? this.characterHue).clamp(0, 360),
+      dayEndHour: (dayEndHour ?? this.dayEndHour).clamp(0, 23),
+      dyslexiaMode: dyslexiaMode ?? this.dyslexiaMode,
     );
   }
 
@@ -177,6 +191,8 @@ class SettingsState {
     'eveningReminderMinute': eveningReminderMinute,
     'languageChosen': languageChosen,
     'characterHue': characterHue,
+    'dayEndHour': dayEndHour,
+    'dyslexiaMode': dyslexiaMode,
   };
 
   factory SettingsState.fromJson(Map<String, dynamic> json) {
@@ -188,6 +204,7 @@ class SettingsState {
         ? rawLanguage
         : _detectSystemLocale().languageCode;
     final rawHue = json['characterHue'];
+    final rawDayEnd = json['dayEndHour'];
     return SettingsState(
       themeMode: _enumByName(
         ThemeMode.values, json['themeMode'], ThemeMode.dark),
@@ -216,6 +233,8 @@ class SettingsState {
       languageChosen: json['languageChosen'] == true ||
           json.containsKey('languageCode'),
       characterHue: rawHue is num ? rawHue.toDouble().clamp(0, 360) : 0,
+      dayEndHour: rawDayEnd is num ? rawDayEnd.toInt().clamp(0, 23) : 0,
+      dyslexiaMode: json['dyslexiaMode'] == true,
     );
   }
 }
@@ -248,6 +267,18 @@ class SettingsNotifier extends Notifier<SettingsState> {
 
   void setCharacterHue(double hue) {
     state = state.copyWith(characterHue: hue.clamp(0, 360));
+    _save();
+  }
+
+  /// Heure de fin de journée (0 = minuit, 1 à 23 = heure personnalisée).
+  void setDayEndHour(int hour) {
+    state = state.copyWith(dayEndHour: hour.clamp(0, 23));
+    _save();
+  }
+
+  /// Active ou désactive la police OpenDyslexic.
+  void setDyslexiaMode(bool value) {
+    state = state.copyWith(dyslexiaMode: value);
     _save();
   }
 

@@ -11,6 +11,7 @@ import '../widgets/character_preview.dart';
 import 'character_customization_screen.dart';
 import 'streak_milestones_screen.dart';
 import 'evening_history_screen.dart';
+import 'share_progress_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -35,10 +36,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ref.watch(gameProvider.select((s) => s.weeklyChestProgress));
     final weeklyChestClaimed =
         ref.watch(gameProvider.select((s) => s.weeklyChestClaimed));
+    final dayEndHour = settings.dayEndHour;
     final completedToday = quests
         .where((q) =>
             q.status == QuestStatus.completed &&
-            isSameDay(q.lastCompletedDate, DateTime.now()))
+            isSameDay(q.lastCompletedDate, DateTime.now(),
+                dayEndHour: dayEndHour))
         .length;
     final unlockedBadges = allBadges.where((GameBadge b) => user.badgeIds.contains(b.id)).toList();
     final notifier = ref.read(gameProvider.notifier);
@@ -89,6 +92,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       appBar: AppBar(
         title: Text(t.heroProfile),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.share),
+            tooltip: t.shareProgress,
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ShareProgressScreen()),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.edit),
             tooltip: t.changePseudo,
@@ -193,7 +204,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       Expanded(
                         child: _buildActionCard(
                           context, '🎁', t.dailyReward,
-                          user.lastDailyRewardDate != null && isSameDay(user.lastDailyRewardDate!, DateTime.now())
+                          user.lastDailyRewardDate != null &&
+                                  isSameDay(user.lastDailyRewardDate!, DateTime.now(),
+                                      dayEndHour: dayEndHour)
                               ? '${t.dayLabel} ${user.dailyRewardDay} ✓' : '${t.dayLabel} ${(user.dailyRewardDay % 7) + 1}',
                           () => notifier.claimDailyReward(),
                         ),

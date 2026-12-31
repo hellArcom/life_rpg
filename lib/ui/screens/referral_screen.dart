@@ -5,6 +5,14 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/translations.dart';
 import '../../providers/game_provider.dart';
 
+/// Lien de téléchargement de l'application, joint au partage du parrainage.
+const String referralDownloadUrl =
+    'https://f-droid.org/packages/com.arcom.life_rpg/';
+
+/// Texte du partage de parrainage : le code du joueur et le lien de l'app.
+String buildReferralShareText(String prefix, String code) =>
+    '$prefix$code\n$referralDownloadUrl';
+
 class ReferralScreen extends ConsumerStatefulWidget {
   const ReferralScreen({super.key});
 
@@ -49,7 +57,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
     final t = ref.read(translationsProvider);
     final code = ref.read(gameProvider.notifier).ensureReferralCode();
     await Share.share(
-      '${t.referralShare}$code\nhttps://github.com/hellArcom/Life-RPG-release',
+      buildReferralShareText(t.referralShare, code),
       subject: t.referralShareSubject,
     );
   }
@@ -210,8 +218,10 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
               _resultBanner(Icons.info, Colors.amber, t.referralAlreadyUsed)
             else if (_result == 'invalid')
               _resultBanner(Icons.error, Colors.red, t.referralInvalid)
+            else if (_result == 'offline')
+              _resultBanner(Icons.wifi_off, Colors.orange, t.referralNetworkError)
             else
-              const SizedBox.shrink(), // 'offline' → aucun message
+              const SizedBox.shrink(),
           ],
         ],
       ),

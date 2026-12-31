@@ -92,6 +92,39 @@ void main() {
     expect(body['device_id'], isA<String>());
   });
 
+  test('searchLeaderboard encode q et lit rang + user_id', () async {
+    handler = (_) async => http.Response(jsonEncode({
+      'results': [
+        {'username': 'Bob', 'level': 3, 'xp': 120, 'streak': 2, 'rank': 57, 'user_id': 9}
+      ],
+      'total': 1,
+    }), 200);
+    final res = await ServerService.searchLeaderboard('bo b');
+    expect(res, hasLength(1));
+    final req = requests.single;
+    expect(req.url.path, '/api/v1/leaderboard/search');
+    expect(req.url.queryParameters['q'], 'bo b');
+    final entry = LeaderboardEntry.fromJson(res!.first);
+    expect(entry.pseudo, 'Bob');
+    expect(entry.rank, 57);
+    expect(entry.userId, 9);
+    expect(LeaderboardEntry.fromJson(entry.toJson()).rank, 57);
+  });
+
+  test('getLeaderboard garde le rang global fourni par le serveur', () async {
+    handler = (_) async => http.Response(jsonEncode({
+      'leaderboard': [
+        {'username': 'A', 'level': 9, 'xp': 900, 'streak': 4, 'rank': 1},
+        {'username': 'B', 'level': 2, 'xp': 40, 'streak': 0, 'rank': 2},
+      ],
+      'total': 2,
+    }), 200);
+    final res = await ServerService.getLeaderboard();
+    expect(res, hasLength(2));
+    expect(requests.single.url.path, '/api/v1/leaderboard');
+    expect(LeaderboardEntry.fromJson(res!.last).rank, 2);
+  });
+
   test('fetchUpdate returns version info (GET, no body)', () async {
     handler = (_) async => http.Response(jsonEncode({
       'version': '9.9.9',

@@ -8,6 +8,7 @@ import '../../core/translations.dart';
 import '../../core/utils.dart';
 import '../../models/game_models.dart';
 import '../../providers/game_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../widgets/add_quest_dialog.dart';
 import '../widgets/quick_add_quest_sheet.dart';
 
@@ -55,6 +56,7 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
     final t = ref.watch(translationsProvider);
     final quests = ref.watch(gameProvider.select((s) => s.quests));
     final categories = ref.watch(gameProvider.select((s) => s.categories));
+    final dayEndHour = ref.watch(settingsProvider).dayEndHour;
 
     // Une étape ne s'affiche que dans l'onglet de son objectif : sinon elle
     // apparaît comme une quête normale alors que sa progression compte pour
@@ -118,7 +120,7 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
               child: TabBarView(
                 children: [
                   _QuestList(
-                    quests: _apply(quests, _query, _filter),
+                    quests: _apply(quests, _query, _filter, dayEndHour),
                     showSuggestions: true,
                     onEdit: (q) => showAddQuestDialog(context,
                         initialCategory: q.category, existingQuest: q),
@@ -128,7 +130,8 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
                         inTab(quests.where(
                             (q) => q.frequency == QuestFrequency.daily)),
                         _query,
-                        _filter),
+                        _filter,
+                        dayEndHour),
                     onEdit: (q) => showAddQuestDialog(context,
                         initialCategory: q.category, existingQuest: q),
                   ),
@@ -136,7 +139,7 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
                     final categoryQuests = inTab(
                         quests.where((q) => q.category.id == cat.id));
                     return _QuestList(
-                        quests: _apply(categoryQuests, _query, _filter),
+                        quests: _apply(categoryQuests, _query, _filter, dayEndHour),
                         onEdit: (q) => showAddQuestDialog(context,
                             initialCategory: q.category, existingQuest: q));
                   }),
@@ -168,8 +171,8 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
   }
 
   /// Applique la recherche et le filtre choisi.
-  List<Quest> _apply(
-      Iterable<Quest> base, String query, QuestFilter filter) {
+  List<Quest> _apply(Iterable<Quest> base, String query, QuestFilter filter,
+      int dayEndHour) {
     final now = DateTime.now();
     return base.where((q) {
       if (query.isNotEmpty &&
@@ -182,9 +185,9 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
           return true;
         case QuestFilter.today:
           return q.frequency == QuestFrequency.daily ||
-              isSameDay(q.dueDate, now) ||
-              isSameDay(q.startTime, now) ||
-              isSameDay(q.reminderDate, now);
+              isSameDay(q.dueDate, now, dayEndHour: dayEndHour) ||
+              isSameDay(q.startTime, now, dayEndHour: dayEndHour) ||
+              isSameDay(q.reminderDate, now, dayEndHour: dayEndHour);
         case QuestFilter.overdue:
           return q.status != QuestStatus.completed &&
               q.dueDate != null &&

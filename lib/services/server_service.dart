@@ -114,11 +114,12 @@ class ServerService {
       final encrypter = encrypt.Encrypter(encrypt.AES(key, mode: encrypt.AESMode.gcm));
       final decrypted = encrypter.decrypt(encrypt.Encrypted(base64Decode(encData['data'] as String)), iv: iv);
       final decoded = jsonDecode(decrypted) as Map<String, dynamic>;
-      // Verify AAD
+      // Vérification de l'AAD. Le blob peut avoir été chiffré sur un autre
+      // appareil du même compte (réinstallation, changement de téléphone) :
+      // on contrôle le format, pas l'identifiant de l'appareil qui a chiffré.
       final aad = decoded['aad'] as String?;
-      final deviceId = _deviceId ?? 'unknown';
-      if (aad != null && !aad.startsWith('user:$deviceId:ts:')) {
-        debugPrint('ServerService: _decryptSyncData AAD mismatch');
+      if (aad != null && !RegExp(r'^user:[0-9a-f]{32}:ts:\d+$').hasMatch(aad)) {
+        debugPrint('ServerService: _decryptSyncData AAD invalide');
         return null;
       }
       return decoded['data'] as Map<String, dynamic>;
@@ -522,11 +523,18 @@ class ServerService {
     return _get('/api/v1/users/$uid/profile');
   }
 
-  /// Profil utilisateur par pseudo (recherche dans le leaderboard puis profil)
+  /// Profil utilisateur par pseudo (recherche serveur puis profil).
   static Future<Map<String, dynamic>?> getUserProfileByPseudo(String pseudo) async {
-    final leaderboard = await getLeaderboard();
-    if (leaderboard == null) return null;
-    final user = leaderboard.where((u) => u['username'] == pseudo).firstOrNull;
+    var matches = await searchLeaderboard(pseudo);
+    // Serveur plus ancien sans /leaderboard/search : on retombe sur la liste.
+    matches ??= await getLeaderboard();
+    if (matches == null) return null;
+    final normalized = pseudo.trim().toLowerCase();
+    final user = matches
+        .where((u) =>
+            (u['username'] ?? u['pseudo'] ?? '').toString().toLowerCase() ==
+            normalized)
+        .firstOrNull;
     if (user == null || user['user_id'] == null) return null;
     return getUserProfile(user['user_id'].toString());
   }
@@ -661,15 +669,19 @@ class ServerService {
 
   /// Déchiffre la réponse de sync si elle est chiffrée
   static Future<Map<String, dynamic>?> decryptSyncResponse(Map<String, dynamic> response, String password) async {
-    if (response['encrypted'] == true && response['data'] != null && response['iv'] != null && response['salt'] != null) {
-      return _decryptSyncData({
-        'data': response['data'],
-        'iv': response['iv'],
-        'salt': response['salt'],
-      }, password);
+    if (response['encrypted'] == true) {
+      final data = response['data'];
+      final iv = response['iv'];
+      final salt = response['salt'];
+      if (data is String && iv is String && salt is String) {
+        return _decryptSyncData({'data': data, 'iv': iv, 'salt': salt}, password);
+      }
+      // Réponse chiffrée incomplète ou abîmée : on ignore sans planter.
+      return null;
     }
     // Réponse non chiffrée (ancien format ou mode sans mot de passe)
-    return response['data'] as Map<String, dynamic>?;
+    final data = response['data'];
+    return data is Map ? Map<String, dynamic>.from(data) : null;
   }
 
   /// Vérifie le statut de sync
@@ -680,11 +692,25 @@ class ServerService {
     return _post('/api/v1/account/sync/status', body);
   }
 
-  /// Récupère le classement mondial des joueurs
+  /// Récupère le classement mondial complet des joueurs (tous les rangs).
   static Future<List<Map<String, dynamic>>?> getLeaderboard() async {
     final res = await _get('/api/v1/leaderboard');
     if (res != null && res['leaderboard'] is List) {
       return (res['leaderboard'] as List).cast<Map<String, dynamic>>();
+    }
+    return null;
+  }
+
+  /// Recherche un joueur par pseudo et renvoie les résultats avec leur rang
+  /// mondial. Renvoie `null` si le serveur ne connaît pas cet endpoint.
+  static Future<List<Map<String, dynamic>>?> searchLeaderboard(
+      String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return <Map<String, dynamic>>[];
+    final res =
+        await _get('/api/v1/leaderboard/search?q=${Uri.encodeQueryComponent(q)}');
+    if (res != null && res['results'] is List) {
+      return (res['results'] as List).cast<Map<String, dynamic>>();
     }
     return null;
   }

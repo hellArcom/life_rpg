@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/game_models.dart';
 import '../../providers/game_provider.dart';
+import '../../providers/settings_provider.dart';
+import '../../core/progression.dart';
 import '../../core/translations.dart';
+import '../../core/utils.dart';
 
 /// Trois chiffres de la semaine, puis un petit graphique jour par jour.
 class WeeklySummaryScreen extends ConsumerWidget {
@@ -18,13 +21,15 @@ class WeeklySummaryScreen extends ConsumerWidget {
     final totalXp = notifier.totalWeeklyXp;
     // Quêtes terminées cette semaine uniquement (pas le total à vie).
     final now = DateTime.now();
-    final weekStart =
-        DateTime(now.year, now.month, now.day - (now.weekday - 1));
+    final dayEndHour = ref.watch(settingsProvider).dayEndHour;
+    final weekStart = weekStartFor(now, dayEndHour: dayEndHour);
+    final logicalToday = dateOnly(now, dayEndHour: dayEndHour);
     final completedQuests = gameState.quests
         .where((q) =>
             q.status == QuestStatus.completed &&
             q.lastCompletedDate != null &&
-            !q.lastCompletedDate!.isBefore(weekStart))
+            !dateOnly(q.lastCompletedDate!, dayEndHour: dayEndHour)
+                .isBefore(weekStart))
         .length;
     // Jours où au moins une quête a donné de l'XP.
     final activeDays = xpLog.where((xp) => xp > 0).length;
@@ -38,7 +43,7 @@ class WeeklySummaryScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(20),
         children: [
           Text(
-            '${weekStart.day}/${weekStart.month} → ${now.day}/${now.month}',
+            '${weekStart.day}/${weekStart.month} → ${logicalToday.day}/${logicalToday.month}',
             style: TextStyle(color: grey, fontSize: 12),
           ),
           const SizedBox(height: 12),

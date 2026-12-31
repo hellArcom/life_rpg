@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'package:flutter/material.dart'; 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
-import '../models/game_models.dart'; 
+import '../models/game_models.dart';
 import '../services/audio_service.dart';
 import '../services/notification_service.dart';
 import '../services/server_service.dart';
@@ -17,6 +17,7 @@ import '../core/data_migration.dart';
 import '../core/utils.dart';
 import '../core/progression.dart';
 import '../core/translations.dart';
+import 'settings_provider.dart';
 
 Object _unset = Object();
 
@@ -28,6 +29,18 @@ int xpForLevel(int level) {
   final extra = level - 50;
   // 7000 linéaire + 40 quadratique doux
   return base + extra * 7000 + pow(extra, 2).toInt() * 40;
+}
+
+/// Fusionne le catalogue sauvegardé avec les articles par défaut : les
+/// nouveaux articles sont ajoutés, les articles existants et personnalisés
+/// sont conservés, et l'ordre des articles par défaut est respecté.
+List<ShopItem> mergeDefaultShopItems(
+    List<ShopItem> saved, List<ShopItem> defaults) {
+  final byId = {for (final item in saved) item.id: item};
+  return <ShopItem>[
+    for (final item in defaults) byId.remove(item.id) ?? item,
+    ...byId.values,
+  ];
 }
 
 /// Niveau déduit de l'XP totale (recherche linéaire, <1000 itérations max).
@@ -53,12 +66,14 @@ ChatMessage _chatMessageFromSocket(Map<String, dynamic> data, String guildId) {
   if (raw != null && RegExp(r'^\d{1,2}:\d{2}$').hasMatch(raw)) {
     final parts = raw.split(':');
     final now = DateTime.now();
-    ts = DateTime(now.year, now.month, now.day, int.parse(parts[0]), int.parse(parts[1]));
+    ts = DateTime(
+        now.year, now.month, now.day, int.parse(parts[0]), int.parse(parts[1]));
   } else {
     ts = (raw != null ? DateTime.tryParse(raw) : null) ?? DateTime.now();
   }
   return ChatMessage(
-    id: data['id']?.toString() ?? DateTime.now().millisecondsSinceEpoch.toString(),
+    id: data['id']?.toString() ??
+        DateTime.now().millisecondsSinceEpoch.toString(),
     senderId: data['sender_id']?.toString() ?? '',
     senderName: data['sender_name'] as String? ?? '?',
     text: data['content'] as String? ?? '',
@@ -89,10 +104,13 @@ class GameState {
   final List<ShopItem> shopItems;
   final List<LootBox> lootBoxes;
   final int lootBoxProgress;
+
   /// Quêtes terminées depuis le début de la semaine (coffre hebdomadaire).
   final int weeklyChestProgress;
+
   /// Lundi 00:00 de la semaine du coffre en cours.
   final DateTime? weeklyChestWeekStart;
+
   /// Coffre hebdomadaire déjà ouvert cette semaine.
   final bool weeklyChestClaimed;
   final List<int> weeklyXpLog;
@@ -152,7 +170,7 @@ class GameState {
       .where((q) => q.parentId == goalId && q.status == QuestStatus.completed)
       .length;
 
-GameState copyWith({
+  GameState copyWith({
     UserProfile? user,
     List<Skill>? skills,
     List<Quest>? quests,
@@ -195,7 +213,10 @@ GameState copyWith({
       categories: categories ?? this.categories,
       bets: bets ?? this.bets,
       availableBadges: availableBadges ?? this.availableBadges,
-      currentGuild: clearCurrentGuild == true ? null : (currentGuild ?? (this.currentGuild == _unset ? null : this.currentGuild)),
+      currentGuild: clearCurrentGuild == true
+          ? null
+          : (currentGuild ??
+              (this.currentGuild == _unset ? null : this.currentGuild)),
       availableGuilds: availableGuilds ?? this.availableGuilds,
       myGuilds: myGuilds ?? this.myGuilds,
       guildLeaderboard: guildLeaderboard ?? this.guildLeaderboard,
@@ -212,7 +233,8 @@ GameState copyWith({
       weeklyChestWeekStart: weeklyChestWeekStart ?? this.weeklyChestWeekStart,
       weeklyChestClaimed: weeklyChestClaimed ?? this.weeklyChestClaimed,
       weeklyXpLog: weeklyXpLog ?? this.weeklyXpLog,
-      lastWeeklyLogWeekStart: lastWeeklyLogWeekStart ?? this.lastWeeklyLogWeekStart,
+      lastWeeklyLogWeekStart:
+          lastWeeklyLogWeekStart ?? this.lastWeeklyLogWeekStart,
       lastPenaltyDate: lastPenaltyDate ?? this.lastPenaltyDate,
       celebrationPending: celebrationPending ?? this.celebrationPending,
       eveningLog: eveningLog ?? this.eveningLog,
@@ -224,40 +246,40 @@ GameState copyWith({
   }
 
   Map<String, dynamic> toJson() => {
-    'user': user.toJson(),
-    'skills': skills.map((s) => s.toJson()).toList(),
-    'quests': quests.map((q) => q.toJson()).toList(),
-    'rewards': rewards.map((r) => r.toJson()).toList(),
-    'categories': categories.map((c) => c.toJson()).toList(),
-    'bets': bets.map((b) => b.toJson()).toList(),
-    'availableBadges': availableBadges.map((b) => b.toJson()).toList(),
-    'shopItems': shopItems.map((s) => s.toJson()).toList(),
-    'lootBoxes': lootBoxes.map((l) => l.toJson()).toList(),
-    'lootBoxProgress': lootBoxProgress,
-    'weeklyChestProgress': weeklyChestProgress,
-    'weeklyChestWeekStart': weeklyChestWeekStart?.toIso8601String(),
-    'weeklyChestClaimed': weeklyChestClaimed,
-    'weeklyXpLog': weeklyXpLog,
-    'lastWeeklyLogWeekStart': lastWeeklyLogWeekStart?.toIso8601String(),
-    'lastPenaltyDate': lastPenaltyDate?.toIso8601String(),
-    'celebrationPending': false,
-    'eveningLog': eveningLog.map((e) => e.toJson()).toList(),
-    'dataVersion': dataVersion,
-    'isAccountLinked': isAccountLinked,
-    'guildOffline': guildOffline,
-    'currentGuild': currentGuild?.toJson(),
-    'availableGuilds': availableGuilds.map((g) => g.toJson()).toList(),
-    'myGuilds': myGuilds.map((g) => g.toJson()).toList(),
-    'guildLeaderboard': guildLeaderboard.map((g) => g.toJson()).toList(),
-    'guildMembers': guildMembers.map((m) => m.toJson()).toList(),
-    'guildInvitations': guildInvitations.map((i) => i.toJson()).toList(),
-    'guildQuests': guildQuests.map((q) => q.toJson()).toList(),
-    'guildLogs': guildLogs.map((l) => l.toJson()).toList(),
-    'guildMessages': guildMessages.map((m) => m.toJson()).toList(),
-    'leaderboard': leaderboard.map((l) => l.toJson()).toList(),
-    // Do NOT persist guild encryption keys in Hive (plaintext leak); keep only in SecureStorage
-    'guildEncryptionKeys': <String, String>{},
-  };
+        'user': user.toJson(),
+        'skills': skills.map((s) => s.toJson()).toList(),
+        'quests': quests.map((q) => q.toJson()).toList(),
+        'rewards': rewards.map((r) => r.toJson()).toList(),
+        'categories': categories.map((c) => c.toJson()).toList(),
+        'bets': bets.map((b) => b.toJson()).toList(),
+        'availableBadges': availableBadges.map((b) => b.toJson()).toList(),
+        'shopItems': shopItems.map((s) => s.toJson()).toList(),
+        'lootBoxes': lootBoxes.map((l) => l.toJson()).toList(),
+        'lootBoxProgress': lootBoxProgress,
+        'weeklyChestProgress': weeklyChestProgress,
+        'weeklyChestWeekStart': weeklyChestWeekStart?.toIso8601String(),
+        'weeklyChestClaimed': weeklyChestClaimed,
+        'weeklyXpLog': weeklyXpLog,
+        'lastWeeklyLogWeekStart': lastWeeklyLogWeekStart?.toIso8601String(),
+        'lastPenaltyDate': lastPenaltyDate?.toIso8601String(),
+        'celebrationPending': false,
+        'eveningLog': eveningLog.map((e) => e.toJson()).toList(),
+        'dataVersion': dataVersion,
+        'isAccountLinked': isAccountLinked,
+        'guildOffline': guildOffline,
+        'currentGuild': currentGuild?.toJson(),
+        'availableGuilds': availableGuilds.map((g) => g.toJson()).toList(),
+        'myGuilds': myGuilds.map((g) => g.toJson()).toList(),
+        'guildLeaderboard': guildLeaderboard.map((g) => g.toJson()).toList(),
+        'guildMembers': guildMembers.map((m) => m.toJson()).toList(),
+        'guildInvitations': guildInvitations.map((i) => i.toJson()).toList(),
+        'guildQuests': guildQuests.map((q) => q.toJson()).toList(),
+        'guildLogs': guildLogs.map((l) => l.toJson()).toList(),
+        'guildMessages': guildMessages.map((m) => m.toJson()).toList(),
+        'leaderboard': leaderboard.map((l) => l.toJson()).toList(),
+        // Do NOT persist guild encryption keys in Hive (plaintext leak); keep only in SecureStorage
+        'guildEncryptionKeys': <String, String>{},
+      };
 
   static List<T> _safeList<T>(dynamic raw, T Function(dynamic) parser) {
     if (raw is! List) return [];
@@ -285,12 +307,19 @@ GameState copyWith({
       final u = json['user'];
       if (u is Map) userJson = Map<String, dynamic>.from(u);
     } catch (_) {}
-    List<dynamic>? skillsJson = json['skills'] is List ? json['skills'] as List : null;
-    List<dynamic>? questsJson = json['quests'] is List ? json['quests'] as List : null;
-    List<dynamic>? rewardsJson = json['rewards'] is List ? json['rewards'] as List : null;
-    List<dynamic>? categoriesJson = json['categories'] is List ? json['categories'] as List : null;
-    List<dynamic>? betsJson = json['bets'] is List ? json['bets'] as List : null;
-    List<dynamic>? badgesJson = json['availableBadges'] is List ? json['availableBadges'] as List : null;
+    List<dynamic>? skillsJson =
+        json['skills'] is List ? json['skills'] as List : null;
+    List<dynamic>? questsJson =
+        json['quests'] is List ? json['quests'] as List : null;
+    List<dynamic>? rewardsJson =
+        json['rewards'] is List ? json['rewards'] as List : null;
+    List<dynamic>? categoriesJson =
+        json['categories'] is List ? json['categories'] as List : null;
+    List<dynamic>? betsJson =
+        json['bets'] is List ? json['bets'] as List : null;
+    List<dynamic>? badgesJson = json['availableBadges'] is List
+        ? json['availableBadges'] as List
+        : null;
 
     int safeInt(dynamic v, int fallback) {
       if (v is int) return v;
@@ -308,15 +337,31 @@ GameState copyWith({
     }
 
     return GameState(
-      user: userJson != null ? UserProfile.fromJson(userJson) : UserProfile(uid: '1', pseudo: 'Héros', title: 'Novice', globalXp: 0, level: 1, streak: 0),
-      skills: _safeList<Skill>(skillsJson, (s) => Skill.fromJson(s as Map<String, dynamic>)),
-      quests: _safeList<Quest>(questsJson, (q) => Quest.fromJson(q as Map<String, dynamic>)),
-      rewards: _safeList<Reward>(rewardsJson, (r) => Reward.fromJson(r as Map<String, dynamic>)),
-      categories: _safeList<SkillCategory>(categoriesJson, (c) => SkillCategory.fromJson(c as Map<String, dynamic>)),
-      bets: _safeList<Bet>(betsJson, (b) => Bet.fromJson(b as Map<String, dynamic>)),
-      availableBadges: _safeList<GameBadge>(badgesJson, (b) => GameBadge.fromJson(b as Map<String, dynamic>)),
-      shopItems: _safeList<ShopItem>(json['shopItems'], (s) => ShopItem.fromJson(s as Map<String, dynamic>)),
-      lootBoxes: _safeList<LootBox>(json['lootBoxes'], (l) => LootBox.fromJson(l as Map<String, dynamic>)),
+      user: userJson != null
+          ? UserProfile.fromJson(userJson)
+          : UserProfile(
+              uid: '1',
+              pseudo: 'Héros',
+              title: 'Novice',
+              globalXp: 0,
+              level: 1,
+              streak: 0),
+      skills: _safeList<Skill>(
+          skillsJson, (s) => Skill.fromJson(s as Map<String, dynamic>)),
+      quests: _safeList<Quest>(
+          questsJson, (q) => Quest.fromJson(q as Map<String, dynamic>)),
+      rewards: _safeList<Reward>(
+          rewardsJson, (r) => Reward.fromJson(r as Map<String, dynamic>)),
+      categories: _safeList<SkillCategory>(categoriesJson,
+          (c) => SkillCategory.fromJson(c as Map<String, dynamic>)),
+      bets: _safeList<Bet>(
+          betsJson, (b) => Bet.fromJson(b as Map<String, dynamic>)),
+      availableBadges: _safeList<GameBadge>(
+          badgesJson, (b) => GameBadge.fromJson(b as Map<String, dynamic>)),
+      shopItems: _safeList<ShopItem>(json['shopItems'],
+          (s) => ShopItem.fromJson(s as Map<String, dynamic>)),
+      lootBoxes: _safeList<LootBox>(json['lootBoxes'],
+          (l) => LootBox.fromJson(l as Map<String, dynamic>)),
       lootBoxProgress: max(0, safeInt(json['lootBoxProgress'], 0)),
       weeklyChestProgress: max(0, safeInt(json['weeklyChestProgress'], 0)),
       weeklyChestWeekStart: _safeDate(json['weeklyChestWeekStart']),
@@ -325,7 +370,8 @@ GameState copyWith({
       lastWeeklyLogWeekStart: _safeDate(json['lastWeeklyLogWeekStart']),
       lastPenaltyDate: _safeDate(json['lastPenaltyDate']),
       celebrationPending: false,
-      eveningLog: _safeList<EveningEntry>(json['eveningLog'], (e) => EveningEntry.fromJson(e as Map<String, dynamic>)),
+      eveningLog: _safeList<EveningEntry>(json['eveningLog'],
+          (e) => EveningEntry.fromJson(e as Map<String, dynamic>)),
       dataVersion: safeInt(json['dataVersion'], 0),
       isAccountLinked: json['isAccountLinked'] == true,
       guildOffline: json['guildOffline'] == true,
@@ -336,15 +382,24 @@ GameState copyWith({
         } catch (_) {}
         return null;
       })(),
-      availableGuilds: _safeList<Guild>(json['availableGuilds'], (g) => Guild.fromJson(g as Map<String, dynamic>)),
-      myGuilds: _safeList<Guild>(json['myGuilds'], (g) => Guild.fromJson(g as Map<String, dynamic>)),
-      guildLeaderboard: _safeList<Guild>(json['guildLeaderboard'], (g) => Guild.fromJson(g as Map<String, dynamic>)),
-      guildMembers: _safeList<GuildMember>(json['guildMembers'], (m) => GuildMember.fromJson(m as Map<String, dynamic>)),
-      guildInvitations: _safeList<GuildInvitation>(json['guildInvitations'], (i) => GuildInvitation.fromJson(i as Map<String, dynamic>)),
-      guildQuests: _safeList<GuildQuest>(json['guildQuests'], (q) => GuildQuest.fromJson(q as Map<String, dynamic>)),
-      guildLogs: _safeList<GuildLog>(json['guildLogs'], (l) => GuildLog.fromJson(l as Map<String, dynamic>)),
-      guildMessages: _safeList<ChatMessage>(json['guildMessages'], (m) => ChatMessage.fromJson(m as Map<String, dynamic>)),
-      leaderboard: _safeList<LeaderboardEntry>(json['leaderboard'], (l) => LeaderboardEntry.fromJson(l as Map<String, dynamic>)),
+      availableGuilds: _safeList<Guild>(json['availableGuilds'],
+          (g) => Guild.fromJson(g as Map<String, dynamic>)),
+      myGuilds: _safeList<Guild>(
+          json['myGuilds'], (g) => Guild.fromJson(g as Map<String, dynamic>)),
+      guildLeaderboard: _safeList<Guild>(json['guildLeaderboard'],
+          (g) => Guild.fromJson(g as Map<String, dynamic>)),
+      guildMembers: _safeList<GuildMember>(json['guildMembers'],
+          (m) => GuildMember.fromJson(m as Map<String, dynamic>)),
+      guildInvitations: _safeList<GuildInvitation>(json['guildInvitations'],
+          (i) => GuildInvitation.fromJson(i as Map<String, dynamic>)),
+      guildQuests: _safeList<GuildQuest>(json['guildQuests'],
+          (q) => GuildQuest.fromJson(q as Map<String, dynamic>)),
+      guildLogs: _safeList<GuildLog>(json['guildLogs'],
+          (l) => GuildLog.fromJson(l as Map<String, dynamic>)),
+      guildMessages: _safeList<ChatMessage>(json['guildMessages'],
+          (m) => ChatMessage.fromJson(m as Map<String, dynamic>)),
+      leaderboard: _safeList<LeaderboardEntry>(json['leaderboard'],
+          (l) => LeaderboardEntry.fromJson(l as Map<String, dynamic>)),
       guildEncryptionKeys: safeKeys(json['guildEncryptionKeys']),
     );
   }
@@ -375,20 +430,43 @@ Map<String, dynamic> normalizeImportedGameData(String jsonString) {
   try {
     decoded = jsonDecode(jsonString);
   } on FormatException {
-    throw const FormatException('Le fichier n’est pas un JSON valide : ce n’est pas une sauvegarde Life RPG lisible.');
+    throw const FormatException(
+        'Le fichier n’est pas un JSON valide : ce n’est pas une sauvegarde Life RPG lisible.');
   }
   if (decoded is! Map) {
-    throw const FormatException('Le fichier doit contenir un objet de sauvegarde JSON.');
+    throw const FormatException(
+        'Le fichier doit contenir un objet de sauvegarde JSON.');
   }
   final data = Map<String, dynamic>.from(decoded);
   const rootUserFields = {
-    'uid', 'pseudo', 'avatarUrl', 'title', 'globalXp', 'level', 'streak',
-    'lastCheckIn', 'badgeIds', 'badges', 'coins', 'soundVolume', 'soundEnabled',
-    'hapticLevel', 'streakFreezeDaysLeft', 'streakFreezeActive', 'dailyRewardDay',
-    'lastDailyRewardDate', 'characterParts', 'unlockedCharacterParts',
-    'xpMultiplier', 'xpBoostUntil', 'comboDays', 'lastComboDate',
-    'claimedStreakMilestones', 'referralCode',
-    'referredBy', 'referralSubmitted',
+    'uid',
+    'pseudo',
+    'avatarUrl',
+    'title',
+    'globalXp',
+    'level',
+    'streak',
+    'lastCheckIn',
+    'badgeIds',
+    'badges',
+    'coins',
+    'soundVolume',
+    'soundEnabled',
+    'hapticLevel',
+    'streakFreezeDaysLeft',
+    'streakFreezeActive',
+    'dailyRewardDay',
+    'lastDailyRewardDate',
+    'characterParts',
+    'unlockedCharacterParts',
+    'xpMultiplier',
+    'xpBoostUntil',
+    'comboDays',
+    'lastComboDate',
+    'claimedStreakMilestones',
+    'referralCode',
+    'referredBy',
+    'referralSubmitted',
   };
   const knownDataKeys = {
     'user', 'skills', 'quests', 'rewards', 'categories', 'bets',
@@ -403,26 +481,40 @@ Map<String, dynamic> normalizeImportedGameData(String jsonString) {
     'globalXp', 'level', 'coins', 'streak', 'pseudo', 'uid',
   };
   if (!data.keys.any(knownDataKeys.contains)) {
-    throw const FormatException('Aucune donnée de sauvegarde Life RPG reconnue.');
+    throw const FormatException(
+        'Aucune donnée de sauvegarde Life RPG reconnue.');
   }
   final rawUser = data['user'];
   if (rawUser != null && rawUser is! Map) {
     throw const FormatException('Le profil de la sauvegarde est invalide.');
   }
-  final user = rawUser is Map
-      ? Map<String, dynamic>.from(rawUser)
-      : <String, dynamic>{};
+  final user =
+      rawUser is Map ? Map<String, dynamic>.from(rawUser) : <String, dynamic>{};
   for (final field in rootUserFields) {
-    if (!user.containsKey(field) && data.containsKey(field)) user[field] = data[field];
+    if (!user.containsKey(field) && data.containsKey(field)) {
+      user[field] = data[field];
+    }
   }
   if (user.isNotEmpty) {
     data['user'] = _normalizeImportedNumericFields(user, {
-      'globalXp', 'level', 'streak', 'coins', 'hapticLevel',
-      'streakFreezeDaysLeft', 'dailyRewardDay', 'xpMultiplier', 'soundVolume',
+      'globalXp',
+      'level',
+      'streak',
+      'coins',
+      'hapticLevel',
+      'streakFreezeDaysLeft',
+      'dailyRewardDay',
+      'xpMultiplier',
+      'soundVolume',
       'comboDays',
     });
     final importedUser = data['user'] as Map<String, dynamic>;
-    for (final key in {'badgeIds', 'badges', 'unlockedCharacterParts', 'claimedStreakMilestones'}) {
+    for (final key in {
+      'badgeIds',
+      'badges',
+      'unlockedCharacterParts',
+      'claimedStreakMilestones'
+    }) {
       final value = importedUser[key];
       if (value != null && value is! List) {
         throw FormatException('Le champ "user.$key" doit être une liste.');
@@ -430,14 +522,17 @@ Map<String, dynamic> normalizeImportedGameData(String jsonString) {
     }
     final characterParts = importedUser['characterParts'];
     if (characterParts != null && characterParts is! Map) {
-      throw const FormatException('Le champ "user.characterParts" doit être un objet.');
+      throw const FormatException(
+          'Le champ "user.characterParts" doit être un objet.');
     }
   }
   for (final entry in {
     'lastWeeklyLogWeekStart': data['lastWeeklyLogWeekStart'],
     'lastPenaltyDate': data['lastPenaltyDate'],
   }.entries) {
-    if (entry.value != null && (entry.value is! String || DateTime.tryParse(entry.value as String) == null)) {
+    if (entry.value != null &&
+        (entry.value is! String ||
+            DateTime.tryParse(entry.value as String) == null)) {
       throw FormatException('La date du champ "${entry.key}" est invalide.');
     }
   }
@@ -452,7 +547,8 @@ Map<String, dynamic> normalizeImportedGameData(String jsonString) {
       } else if (value is String && int.tryParse(value.trim()) != null) {
         normalized.add(int.parse(value.trim()));
       } else {
-        throw const FormatException('Le journal XP hebdomadaire contient une valeur invalide.');
+        throw const FormatException(
+            'Le journal XP hebdomadaire contient une valeur invalide.');
       }
     }
     data['weeklyXpLog'] = normalized.length > 7
@@ -468,10 +564,24 @@ Map<String, dynamic> normalizeImportedGameData(String jsonString) {
     {'weeklyChestProgress'},
   )['weeklyChestProgress'];
   const listKeys = {
-    'skills', 'quests', 'rewards', 'categories', 'bets', 'availableBadges',
-    'shopItems', 'lootBoxes', 'eveningLog', 'availableGuilds', 'myGuilds',
-    'guildLeaderboard', 'guildMembers', 'guildInvitations', 'guildQuests',
-    'guildLogs', 'guildMessages', 'leaderboard',
+    'skills',
+    'quests',
+    'rewards',
+    'categories',
+    'bets',
+    'availableBadges',
+    'shopItems',
+    'lootBoxes',
+    'eveningLog',
+    'availableGuilds',
+    'myGuilds',
+    'guildLeaderboard',
+    'guildMembers',
+    'guildInvitations',
+    'guildQuests',
+    'guildLogs',
+    'guildMessages',
+    'leaderboard',
   };
   const mapKeys = {'currentGuild', 'guildEncryptionKeys'};
   for (final key in mapKeys) {
@@ -505,14 +615,18 @@ Map<String, dynamic> normalizeImportedGameData(String jsonString) {
   _validateImportedList(migrated, 'leaderboard', const {'pseudo'});
   final currentGuild = migrated['currentGuild'];
   if (currentGuild is Map &&
-      (currentGuild['id'] == null || currentGuild['name'] == null ||
-          currentGuild['id'].toString().trim().isEmpty || currentGuild['name'].toString().trim().isEmpty)) {
-    throw const FormatException('La guilde active de la sauvegarde est invalide.');
+      (currentGuild['id'] == null ||
+          currentGuild['name'] == null ||
+          currentGuild['id'].toString().trim().isEmpty ||
+          currentGuild['name'].toString().trim().isEmpty)) {
+    throw const FormatException(
+        'La guilde active de la sauvegarde est invalide.');
   }
   try {
     final state = GameState.fromJson(migrated);
     if (migrated['currentGuild'] != null && state.currentGuild == null) {
-      throw const FormatException('Le champ "currentGuild" contient des données invalides.');
+      throw const FormatException(
+          'Le champ "currentGuild" contient des données invalides.');
     }
     for (final entry in {
       'availableGuilds': state.availableGuilds,
@@ -521,7 +635,8 @@ Map<String, dynamic> normalizeImportedGameData(String jsonString) {
     }.entries) {
       final raw = migrated[entry.key] as List?;
       if (raw != null && entry.value.length != raw.length) {
-        throw FormatException('Certaines entrées du champ "${entry.key}" sont invalides.');
+        throw FormatException(
+            'Certaines entrées du champ "${entry.key}" sont invalides.');
       }
     }
     final parsedCounts = <String, int>{
@@ -547,13 +662,15 @@ Map<String, dynamic> normalizeImportedGameData(String jsonString) {
     for (final entry in parsedCounts.entries) {
       final raw = migrated[entry.key];
       if (raw is List && raw.length != entry.value) {
-        throw FormatException('Certaines entrées du champ "${entry.key}" sont invalides.');
+        throw FormatException(
+            'Certaines entrées du champ "${entry.key}" sont invalides.');
       }
     }
   } on FormatException {
     rethrow;
   } catch (error) {
-    throw FormatException('Les données de sauvegarde ne sont pas reconnues : $error');
+    throw FormatException(
+        'Les données de sauvegarde ne sont pas reconnues : $error');
   }
   return migrated;
 }
@@ -569,9 +686,10 @@ Map<String, dynamic> _normalizeImportedNumericFields(
     if (value is String) {
       final parsed = num.tryParse(value.trim());
       if (parsed != null && parsed.isFinite) {
-        normalized[field] = parsed is int || field == 'xpMultiplier' || field == 'soundVolume'
-            ? parsed
-            : parsed.toInt();
+        normalized[field] =
+            parsed is int || field == 'xpMultiplier' || field == 'soundVolume'
+                ? parsed
+                : parsed.toInt();
         continue;
       }
     }
@@ -598,17 +716,20 @@ void _validateImportedList(
     final map = Map<String, dynamic>.from(item);
     if (key == 'skills' || key == 'quests') {
       if (map['category'] is! Map) {
-        throw FormatException('La catégorie de l’entrée $i de "$key" est invalide.');
+        throw FormatException(
+            'La catégorie de l’entrée $i de "$key" est invalide.');
       }
       try {
         Map<String, dynamic>.from(map['category'] as Map);
       } catch (_) {
-        throw FormatException('La catégorie de l’entrée $i de "$key" est invalide.');
+        throw FormatException(
+            'La catégorie de l’entrée $i de "$key" est invalide.');
       }
     }
     for (final field in requiredFields) {
       if (map[field] == null || map[field].toString().trim().isEmpty) {
-        throw FormatException('Le champ "$field" manque dans l’entrée $i de "$key".');
+        throw FormatException(
+            'Le champ "$field" manque dans l’entrée $i de "$key".');
       }
     }
   }
@@ -618,9 +739,11 @@ class GameNotifier extends Notifier<GameState> {
   /// Minuteurs de quête optionnels, en mémoire pour la session en cours.
   final Map<String, Timer> _questTimers = {};
   final Map<String, DateTime> _questTimerEnds = {};
+
   /// Sessions GPS en cours pour la vérification automatique.
   final Map<String, DistanceSession> _distanceSessions = {};
   DateTime? _lastAutoVerifyAt;
+
   /// Dernier rafraîchissement de la clé de chat par guilde (anti-rafale).
   final Map<String, DateTime> _lastKeyRefreshAt = {};
   bool _chatSocketBound = false;
@@ -628,6 +751,9 @@ class GameNotifier extends Notifier<GameState> {
 
   /// Textes des notifications, dans la langue choisie par l'utilisateur.
   Translations get _t => ref.read(translationsProvider);
+
+  /// Heure de fin de journée choisie dans les réglages (0 = minuit).
+  int get _dayEndHour => ref.read(settingsProvider).dayEndHour;
 
   @override
   GameState build() {
@@ -653,7 +779,8 @@ class GameNotifier extends Notifier<GameState> {
       final savedData = OfflineManager.getData('game_data');
       if (savedData != null && savedData is Map<String, dynamic>) {
         final rawVersion = savedData['dataVersion'];
-        final needsMigration = rawVersion is! int || rawVersion < currentDataVersion;
+        final needsMigration =
+            rawVersion is! int || rawVersion < currentDataVersion;
         if (needsMigration) {
           final existingBackup = OfflineManager.getData('game_data_backup');
           if (existingBackup == null) {
@@ -668,9 +795,12 @@ class GameNotifier extends Notifier<GameState> {
         // Recalcule le niveau avec la nouvelle courbe adoucie si incohérent
         final correctLevel = calculateLevelFromXp(loaded.user.globalXp);
         if (loaded.user.level != correctLevel) {
-          loaded = loaded.copyWith(user: loaded.user.copyWith(level: correctLevel));
+          loaded =
+              loaded.copyWith(user: loaded.user.copyWith(level: correctLevel));
           // Corrige aussi les niveaux de compétences
-          final fixedSkills = loaded.skills.map((s) => s.copyWith(level: calculateLevelFromXp(s.xp))).toList();
+          final fixedSkills = loaded.skills
+              .map((s) => s.copyWith(level: calculateLevelFromXp(s.xp)))
+              .toList();
           loaded = loaded.copyWith(skills: fixedSkills);
           OfflineManager.saveData('game_data', loaded.toJson());
         }
@@ -687,20 +817,38 @@ class GameNotifier extends Notifier<GameState> {
           loaded = refreshedChest;
           OfflineManager.saveData('game_data', loaded.toJson());
         }
-        Future.microtask(() { try { checkBadges(); } catch (_) {} });
+        // Les sauvegardes plus anciennes n'ont pas les articles ajoutés
+        // depuis (Lunettes, Masque, Chapeau) : on complète le catalogue.
+        final withShop = _withShopCatalog(loaded);
+        if (!identical(withShop, loaded)) {
+          loaded = withShop;
+          OfflineManager.saveData('game_data', loaded.toJson());
+        }
+        Future.microtask(() {
+          try {
+            checkBadges();
+          } catch (_) {}
+        });
         return loaded;
       }
     } catch (e, stacktrace) {
-      debugPrint("Erreur critique lors du chargement des données: $e\n$stacktrace");
+      debugPrint(
+          "Erreur critique lors du chargement des données: $e\n$stacktrace");
       // Sauvegarde illisible : on tente la copie de secours avant de repartir
       // sur un état vide, pour ne pas effacer la progression en silence.
       try {
         final backup = OfflineManager.getData('game_data_backup');
         if (backup is Map<String, dynamic>) {
-          final restored = GameState.fromJson(migrateData(backup));
-          debugPrint('Sauvegarde principale illisible : restauration du backup.');
+          final restored =
+              _withShopCatalog(GameState.fromJson(migrateData(backup)));
+          debugPrint(
+              'Sauvegarde principale illisible : restauration du backup.');
           OfflineManager.saveData('game_data', restored.toJson());
-          Future.microtask(() { try { checkBadges(); } catch (_) {} });
+          Future.microtask(() {
+            try {
+              checkBadges();
+            } catch (_) {}
+          });
           return restored;
         }
       } catch (backupError) {
@@ -711,30 +859,81 @@ class GameNotifier extends Notifier<GameState> {
   }
 
   List<SkillCategory> get defaultCategories => [
-    SkillCategory(id: '1', label: 'Physique', iconName: 'fitness_center'),
-    SkillCategory(id: '2', label: 'Mental', iconName: 'menu_book'),
-    SkillCategory(id: '3', label: 'Discipline', iconName: 'timer'),
-    SkillCategory(id: '4', label: 'Social', iconName: 'groups'),
-    SkillCategory(id: '5', label: 'Créativité', iconName: 'palette'),
-  ];
+        SkillCategory(id: '1', label: 'Physique', iconName: 'fitness_center'),
+        SkillCategory(id: '2', label: 'Mental', iconName: 'menu_book'),
+        SkillCategory(id: '3', label: 'Discipline', iconName: 'timer'),
+        SkillCategory(id: '4', label: 'Social', iconName: 'groups'),
+        SkillCategory(id: '5', label: 'Créativité', iconName: 'palette'),
+      ];
 
   GameState _buildDefaultState() {
     final defaultBadges = [
-      GameBadge(id: 'xp_1000', title: 'Apprenti motivé', description: 'Atteindre 1000 XP globale', icon: '✨'),
-      GameBadge(id: 'quest_10', title: 'Persévérant', description: 'Terminer 10 quêtes', icon: '📜'),
-      GameBadge(id: 'streak_3', title: 'Régulier', description: 'Maintenir une série de 3 jours', icon: '🔥'),
-      GameBadge(id: 'level_10', title: 'Vétéran', description: 'Atteindre le niveau 10', icon: '🎖️'),
-      GameBadge(id: 'focus_5', title: 'Moine Novice', description: 'Rester concentré 5 min', icon: '🧘'),
-      GameBadge(id: 'focus_10', title: 'Esprit Calme', description: 'Rester concentré 10 min', icon: '🧠'),
-      GameBadge(id: 'focus_20', title: 'Maître Zen', description: 'Rester concentré 20 min', icon: '💎'),
-      GameBadge(id: 'focus_60', title: 'Concentration Absolue', description: 'Rester concentré 1 heure', icon: '🌀'),
-      GameBadge(id: 'loot_10', title: 'Chasseur de Coffres', description: 'Ouvrir 10 coffres', icon: '🎁', isUnlocked: true),
-      GameBadge(id: 'coins_500', title: 'Économiseur', description: 'Accumuler 500 pièces', icon: '💰', isUnlocked: true),
+      GameBadge(
+          id: 'xp_1000',
+          title: 'Apprenti motivé',
+          description: 'Atteindre 1000 XP globale',
+          icon: '✨'),
+      GameBadge(
+          id: 'quest_10',
+          title: 'Persévérant',
+          description: 'Terminer 10 quêtes',
+          icon: '📜'),
+      GameBadge(
+          id: 'streak_3',
+          title: 'Régulier',
+          description: 'Maintenir une série de 3 jours',
+          icon: '🔥'),
+      GameBadge(
+          id: 'level_10',
+          title: 'Vétéran',
+          description: 'Atteindre le niveau 10',
+          icon: '🎖️'),
+      GameBadge(
+          id: 'focus_5',
+          title: 'Moine Novice',
+          description: 'Rester concentré 5 min',
+          icon: '🧘'),
+      GameBadge(
+          id: 'focus_10',
+          title: 'Esprit Calme',
+          description: 'Rester concentré 10 min',
+          icon: '🧠'),
+      GameBadge(
+          id: 'focus_20',
+          title: 'Maître Zen',
+          description: 'Rester concentré 20 min',
+          icon: '💎'),
+      GameBadge(
+          id: 'focus_60',
+          title: 'Concentration Absolue',
+          description: 'Rester concentré 1 heure',
+          icon: '🌀'),
+      GameBadge(
+          id: 'loot_10',
+          title: 'Chasseur de Coffres',
+          description: 'Ouvrir 10 coffres',
+          icon: '🎁',
+          isUnlocked: true),
+      GameBadge(
+          id: 'coins_500',
+          title: 'Économiseur',
+          description: 'Accumuler 500 pièces',
+          icon: '💰',
+          isUnlocked: true),
     ];
 
     return GameState(
-      user: UserProfile(uid: '1', pseudo: 'Héros', title: 'Novice', globalXp: 0, level: 1, streak: 0),
-      skills: defaultCategories.map((cat) => Skill(category: cat, xp: 0, level: 1, xpHistory: List.filled(7, 0))).toList(),
+      user: UserProfile(
+          uid: '1',
+          pseudo: 'Héros',
+          title: 'Novice',
+          globalXp: 0,
+          level: 1,
+          streak: 0),
+      skills: defaultCategories
+          .map((cat) => Skill(
+              category: cat, xp: 0, level: 1, xpHistory: List.filled(7, 0)))
+          .toList(),
       quests: [],
       rewards: [],
       categories: defaultCategories,
@@ -746,29 +945,177 @@ class GameNotifier extends Notifier<GameState> {
     );
   }
 
+  /// Ajoute les articles par défaut absents du catalogue sauvegardé.
+  GameState _withShopCatalog(GameState state) {
+    final merged = mergeDefaultShopItems(state.shopItems, _defaultShopItems());
+    if (merged.length == state.shopItems.length) return state;
+    return state.copyWith(shopItems: merged);
+  }
+
   List<ShopItem> _defaultShopItems() => [
-    ShopItem(id: 'hat_1', name: 'Casquette Rouge', description: 'Une casquette stylée', icon: '🧢', cost: 50, type: 'character_part', value: 'hat_1'),
-    ShopItem(id: 'hat_3', name: 'Couronne Royale', description: 'Une couronne de roi', icon: '👑', cost: 200, type: 'character_part', value: 'hat_3'),
-    ShopItem(id: 'acc_3', name: 'Diadème Étincelant', description: 'Un diadème précieux', icon: '💎', cost: 150, type: 'character_part', value: 'acc_3'),
-    ShopItem(id: 'hat_4', name: 'Salière Aventurier', description: 'Une salière pratique', icon: '🧢', cost: 100, type: 'character_part', value: 'hat_4'),
-    ShopItem(id: 'hat_5', name: 'Chapeau Magique', description: 'Un chapeau de mage étoilé', icon: '🎩', cost: 120, type: 'character_part', value: 'hat_5'),
-    ShopItem(id: 'acc_4', name: 'Breloques d\'Or', description: 'Breloques chatoyantes', icon: '🔮', cost: 90, type: 'character_part', value: 'acc_4'),
-    ShopItem(id: 'hair_6', name: 'Cheveux Indigo', description: 'Des cheveux teints en indigo', icon: '💜', cost: 40, type: 'character_part', value: 'hair_6'),
-    ShopItem(id: 'hair_7', name: 'Cheveux Roux', description: 'Une teinte rousse flamboyante', icon: '🟠', cost: 60, type: 'character_part', value: 'hair_7'),
-    ShopItem(id: 'outfit_6', name: 'Tenue de Ranger', description: 'Tenue d\'aventurier des forêts', icon: '🏹', cost: 60, type: 'character_part', value: 'outfit_6'),
-    ShopItem(id: 'outfit_7', name: 'Tenue d\'Écuyer', description: 'Une armure légère d\'écuyer', icon: '🛡️', cost: 80, type: 'character_part', value: 'outfit_7'),
-    ShopItem(id: 'title_legend', name: 'Titre: Légende Vivante', description: 'Titre exclusif dans votre profil', icon: '🏆', cost: 300, type: 'title', value: 'Légende Vivante'),
-    ShopItem(id: 'title_sage', name: 'Titre: Sage Ancien', description: 'Titre mystique pour votre profil', icon: '📜', cost: 200, type: 'title', value: 'Sage Ancien'),
-    ShopItem(id: 'freeze_1', name: 'Gel de Série ×1', description: 'Protège votre série pour un jour', icon: '🧊', cost: 50, type: 'streak_freeze'),
-    ShopItem(id: 'freeze_3', name: 'Gel de Série ×3', description: 'Protège votre série 3 jours', icon: '🧊🧊🧊', cost: 120, type: 'streak_freeze'),
-    ShopItem(id: 'boost_x2', name: 'Boost XP ×2 (24h)', description: 'Doublez vos XP pendant 24h', icon: '⚡', cost: 80, type: 'boost'),
-  ];
+        ShopItem(
+            id: 'hat_1',
+            name: 'Casquette Rouge',
+            description: 'Une casquette stylée',
+            icon: '🧢',
+            cost: 50,
+            type: 'character_part',
+            value: 'hat_1'),
+        ShopItem(
+            id: 'hat_2',
+            name: 'Chapeau',
+            description: 'Un chapeau classique',
+            icon: '👒',
+            cost: 80,
+            type: 'character_part',
+            value: 'hat_2'),
+        ShopItem(
+            id: 'hat_3',
+            name: 'Couronne Royale',
+            description: 'Une couronne de roi',
+            icon: '👑',
+            cost: 200,
+            type: 'character_part',
+            value: 'hat_3'),
+        ShopItem(
+            id: 'acc_1',
+            name: 'Lunettes',
+            description: 'Des lunettes élégantes',
+            icon: '👓',
+            cost: 60,
+            type: 'character_part',
+            value: 'acc_1'),
+        ShopItem(
+            id: 'acc_2',
+            name: 'Masque',
+            description: 'Un masque mystérieux',
+            icon: '🎭',
+            cost: 80,
+            type: 'character_part',
+            value: 'acc_2'),
+        ShopItem(
+            id: 'acc_3',
+            name: 'Diadème Étincelant',
+            description: 'Un diadème précieux',
+            icon: '💎',
+            cost: 150,
+            type: 'character_part',
+            value: 'acc_3'),
+        ShopItem(
+            id: 'hat_4',
+            name: 'Salière Aventurier',
+            description: 'Une salière pratique',
+            icon: '🧢',
+            cost: 100,
+            type: 'character_part',
+            value: 'hat_4'),
+        ShopItem(
+            id: 'hat_5',
+            name: 'Chapeau Magique',
+            description: 'Un chapeau de mage étoilé',
+            icon: '🎩',
+            cost: 120,
+            type: 'character_part',
+            value: 'hat_5'),
+        ShopItem(
+            id: 'acc_4',
+            name: 'Breloques d\'Or',
+            description: 'Breloques chatoyantes',
+            icon: '🔮',
+            cost: 90,
+            type: 'character_part',
+            value: 'acc_4'),
+        ShopItem(
+            id: 'hair_6',
+            name: 'Cheveux Indigo',
+            description: 'Des cheveux teints en indigo',
+            icon: '💜',
+            cost: 40,
+            type: 'character_part',
+            value: 'hair_6'),
+        ShopItem(
+            id: 'hair_7',
+            name: 'Cheveux Roux',
+            description: 'Une teinte rousse flamboyante',
+            icon: '🟠',
+            cost: 60,
+            type: 'character_part',
+            value: 'hair_7'),
+        ShopItem(
+            id: 'outfit_6',
+            name: 'Tenue de Ranger',
+            description: 'Tenue d\'aventurier des forêts',
+            icon: '🏹',
+            cost: 60,
+            type: 'character_part',
+            value: 'outfit_6'),
+        ShopItem(
+            id: 'outfit_7',
+            name: 'Tenue d\'Écuyer',
+            description: 'Une armure légère d\'écuyer',
+            icon: '🛡️',
+            cost: 80,
+            type: 'character_part',
+            value: 'outfit_7'),
+        ShopItem(
+            id: 'title_legend',
+            name: 'Titre: Légende Vivante',
+            description: 'Titre exclusif dans votre profil',
+            icon: '🏆',
+            cost: 300,
+            type: 'title',
+            value: 'Légende Vivante'),
+        ShopItem(
+            id: 'title_sage',
+            name: 'Titre: Sage Ancien',
+            description: 'Titre mystique pour votre profil',
+            icon: '📜',
+            cost: 200,
+            type: 'title',
+            value: 'Sage Ancien'),
+        ShopItem(
+            id: 'freeze_1',
+            name: 'Gel de Série ×1',
+            description: 'Protège votre série pour un jour',
+            icon: '🧊',
+            cost: 50,
+            type: 'streak_freeze'),
+        ShopItem(
+            id: 'freeze_3',
+            name: 'Gel de Série ×3',
+            description: 'Protège votre série 3 jours',
+            icon: '🧊🧊🧊',
+            cost: 120,
+            type: 'streak_freeze'),
+        ShopItem(
+            id: 'boost_x2',
+            name: 'Boost XP ×2 (24h)',
+            description: 'Doublez vos XP pendant 24h',
+            icon: '⚡',
+            cost: 80,
+            type: 'boost'),
+      ];
 
   List<LootBox> _defaultLootBoxes() => [
-    LootBox(id: 'box_bronze', name: 'Coffre Bronze', icon: '📦', questsRequired: 3, possibleBadgeIds: ['loot_3', 'coins_50']),
-    LootBox(id: 'box_silver', name: 'Coffre Argent', icon: '🎁', questsRequired: 7, possibleBadgeIds: ['loot_7', 'coins_100']),
-    LootBox(id: 'box_gold', name: 'Coffre Or', icon: '🏆', questsRequired: 15, possibleBadgeIds: ['loot_15', 'coins_300']),
-  ];
+        LootBox(
+            id: 'box_bronze',
+            name: 'Coffre Bronze',
+            icon: '📦',
+            questsRequired: 3,
+            possibleBadgeIds: ['loot_3', 'coins_50']),
+        LootBox(
+            id: 'box_silver',
+            name: 'Coffre Argent',
+            icon: '🎁',
+            questsRequired: 7,
+            possibleBadgeIds: ['loot_7', 'coins_100']),
+        LootBox(
+            id: 'box_gold',
+            name: 'Coffre Or',
+            icon: '🏆',
+            questsRequired: 15,
+            possibleBadgeIds: ['loot_15', 'coins_300']),
+      ];
 
   Timer? _saveTimer;
   int _saveCounter = 0;
@@ -789,22 +1136,27 @@ class GameNotifier extends Notifier<GameState> {
 
         final user = state.user;
         final now = DateTime.now();
+        final dayEnd = _dayEndHour;
+        // Journée logique (tient compte de la fin de journée décalée).
+        final logicalToday = dateOnly(now, dayEndHour: dayEnd);
         final todayQuests = state.quests.where((q) {
           if (q.frequency == QuestFrequency.daily) return true;
-          if (q.dueDate != null &&
-              q.dueDate!.year == now.year &&
-              q.dueDate!.month == now.month &&
-              q.dueDate!.day == now.day) {
+          if (isSameDay(q.dueDate, now, dayEndHour: dayEnd)) {
             return true;
           }
           return false;
         }).toList();
-        final dailyQuests = todayQuests.where((q) => q.frequency == QuestFrequency.daily).take(5).toList();
+        final dailyQuests = todayQuests
+            .where((q) => q.frequency == QuestFrequency.daily)
+            .take(5)
+            .toList();
 
         // Les widgets natifs coûtent 4 appels de plateforme : on ne les met à
         // jour que si quelque chose d'affiché a réellement changé.
-        final widgetFingerprint = '${user.level}|${user.globalXp}|${user.streak}|'
+        final widgetFingerprint =
+            '${user.level}|${user.globalXp}|${user.streak}|'
             '${user.coins}|${user.currentTitle}|${todayQuests.length}|'
+            '${logicalToday.year}-${logicalToday.month}-${logicalToday.day}|'
             '${dailyQuests.map((q) => '${q.title}:${q.status.name}').join(',')}';
         if (widgetFingerprint != _lastWidgetFingerprint) {
           _lastWidgetFingerprint = widgetFingerprint;
@@ -824,9 +1176,9 @@ class GameNotifier extends Notifier<GameState> {
           );
           WidgetService.updateDailyQuestsWidget(dailyQuests);
           WidgetService.updateCalendarWidget(
-            year: now.year,
-            month: now.month,
-            todayDay: now.day,
+            year: logicalToday.year,
+            month: logicalToday.month,
+            todayDay: logicalToday.day,
             quests: todayQuests,
           );
         }
@@ -935,21 +1287,24 @@ class GameNotifier extends Notifier<GameState> {
   /// Quêtes terminées aujourd'hui (toutes fréquences confondues).
   int get completedToday {
     final now = DateTime.now();
+    final dayEnd = _dayEndHour;
     return state.quests
         .where((q) =>
             q.status == QuestStatus.completed &&
-            isSameDay(q.lastCompletedDate, now))
+            isSameDay(q.lastCompletedDate, now, dayEndHour: dayEnd))
         .length;
   }
 
   void addCoins(int amount, {bool save = true}) {
-    state = state.copyWith(user: state.user.copyWith(coins: max(0, state.user.coins + amount)));
+    state = state.copyWith(
+        user: state.user.copyWith(coins: max(0, state.user.coins + amount)));
     if (save) _saveAllToHive();
   }
 
   bool spendCoins(int amount) {
     if (state.user.coins < amount) return false;
-    state = state.copyWith(user: state.user.copyWith(coins: state.user.coins - amount));
+    state = state.copyWith(
+        user: state.user.copyWith(coins: state.user.coins - amount));
     _saveAllToHive();
     return true;
   }
@@ -963,27 +1318,29 @@ class GameNotifier extends Notifier<GameState> {
     if (item.type == 'character_part' && item.value != null) {
       if (state.user.unlockedCharacterParts.contains(item.value)) {
         NotificationService.showFeedback(
-          _t.notif('alreadyOwnedTitle'), _t.notif('alreadyOwnedItem'));
+            _t.notif('alreadyOwnedTitle'), _t.notif('alreadyOwnedItem'));
         return false;
       }
     }
     if (item.type == 'title' && item.value != null) {
       if (state.user.badgeIds.contains('title_${item.value}')) {
         NotificationService.showFeedback(
-          _t.notif('alreadyOwnedTitle'), _t.notif('alreadyOwnedTitleItem'));
+            _t.notif('alreadyOwnedTitle'), _t.notif('alreadyOwnedTitleItem'));
         return false;
       }
     }
 
     if (!spendCoins(item.cost)) {
       NotificationService.showFeedback(
-        _t.notEnoughCoins, _t.notif('noCoinsBody'));
+          _t.notEnoughCoins, _t.notif('noCoinsBody'));
       return false;
     }
-    
+
     if (item.type == 'streak_freeze') {
       final count = item.id == 'freeze_3' ? 3 : 1;
-      state = state.copyWith(user: state.user.copyWith(streakFreezeDaysLeft: state.user.streakFreezeDaysLeft + count));
+      state = state.copyWith(
+          user: state.user.copyWith(
+              streakFreezeDaysLeft: state.user.streakFreezeDaysLeft + count));
       NotificationService.showFeedback(
         _t.notif('purchaseTitle'),
         _t.notif('freezeExtended', {'days': count}),
@@ -991,7 +1348,8 @@ class GameNotifier extends Notifier<GameState> {
     } else if (item.type == 'title') {
       final currentBadgeIds = List<String>.from(state.user.badgeIds);
       currentBadgeIds.add('title_${item.value}');
-      state = state.copyWith(user: state.user.copyWith(badgeIds: currentBadgeIds));
+      state =
+          state.copyWith(user: state.user.copyWith(badgeIds: currentBadgeIds));
       NotificationService.showFeedback(
         _t.notif('purchaseTitle'),
         _t.notif('titleUnlockedBody', {'name': item.value ?? ''}),
@@ -1000,9 +1358,14 @@ class GameNotifier extends Notifier<GameState> {
       final parts = List<String>.from(state.user.unlockedCharacterParts);
       parts.add(item.value!);
       final currentParts = Map<String, String>.from(state.user.characterParts);
-      final cat = UserProfile.allParts.where((p) => p.id == item.value).firstOrNull?.category;
+      final cat = UserProfile.allParts
+          .where((p) => p.id == item.value)
+          .firstOrNull
+          ?.category;
       if (cat != null) currentParts[cat] = item.value!;
-      state = state.copyWith(user: state.user.copyWith(unlockedCharacterParts: parts, characterParts: currentParts));
+      state = state.copyWith(
+          user: state.user.copyWith(
+              unlockedCharacterParts: parts, characterParts: currentParts));
       NotificationService.showFeedback(
         _t.notif('partUnlockedTitle'),
         _t.notif('partUnlockedBody', {'name': item.name}),
@@ -1011,9 +1374,9 @@ class GameNotifier extends Notifier<GameState> {
       final until = DateTime.now().add(const Duration(hours: 24));
       state = state.copyWith(user: state.user.copyWith(xpBoostUntil: until));
       NotificationService.showFeedback(
-        _t.notif('boostTitle'), _t.notif('boostBody'));
+          _t.notif('boostTitle'), _t.notif('boostBody'));
     }
-    
+
     _saveAllToHive();
     return true;
   }
@@ -1024,28 +1387,35 @@ class GameNotifier extends Notifier<GameState> {
     final now = DateTime.now();
     final user = state.user;
     final lastReward = user.lastDailyRewardDate;
+    final dayEnd = _dayEndHour;
     int newDay = 1;
-    
-    if (lastReward != null && isSameDay(lastReward, now)) return;
-    
-    if (lastReward != null && now.difference(lastReward).inHours < 48) {
+
+    if (lastReward != null && isSameDay(lastReward, now, dayEndHour: dayEnd)) {
+      return;
+    }
+
+    // Série quotidienne : continuer si la dernière récompense date de la
+    // journée de jeu précédente, repartir à 1 sinon.
+    if (lastReward != null &&
+        daysBetweenDates(lastReward, now, dayEndHour: dayEnd) == 1) {
       newDay = (user.dailyRewardDay % 7) + 1;
     }
-    
+
     final rewards = [10, 15, 25, 40, 60, 80, 150];
     final coinsGained = rewards[newDay - 1];
     final newMultiplier = min(2.0, (user.xpMultiplier + 0.1).toDouble());
-    
-    state = state.copyWith(user: state.user.copyWith(
+
+    state = state.copyWith(
+        user: state.user.copyWith(
       coins: user.coins + coinsGained,
       dailyRewardDay: newDay,
       lastDailyRewardDate: now,
       streak: user.streak + 1,
       xpMultiplier: newMultiplier,
     ));
-    
+
     _checkStreakMilestones();
-    
+
     NotificationService.showFeedback(
       _t.notif('dailyRewardTitle'),
       _t.notif('dailyRewardBody', {
@@ -1055,7 +1425,8 @@ class GameNotifier extends Notifier<GameState> {
       }),
     );
     if (state.user.soundVolume > 0 || state.user.hapticLevel > 0) {
-      AudioService.playSuccess(volume: state.user.soundVolume, hapticLevel: state.user.hapticLevel);
+      AudioService.playSuccess(
+          volume: state.user.soundVolume, hapticLevel: state.user.hapticLevel);
     }
     _saveAllToHive();
   }
@@ -1064,7 +1435,11 @@ class GameNotifier extends Notifier<GameState> {
 
   void checkDailyPenalties() {
     final now = DateTime.now();
-    if (state.lastPenaltyDate != null && isSameDay(state.lastPenaltyDate!, now)) return;
+    final dayEnd = _dayEndHour;
+    if (state.lastPenaltyDate != null &&
+        isSameDay(state.lastPenaltyDate!, now, dayEndHour: dayEnd)) {
+      return;
+    }
     state = _refreshWeeklyChest(state);
 
     int streakFreezeLeft = state.user.streakFreezeDaysLeft;
@@ -1076,19 +1451,26 @@ class GameNotifier extends Notifier<GameState> {
     // restaient cochées pour toujours.
     final resetQuests = state.quests.map((q) {
       if (q.status != QuestStatus.completed) return q;
-      if (!shouldResetCompletedQuest(q.frequency, q.lastCompletedDate, now)) {
+      if (!shouldResetCompletedQuest(q.frequency, q.lastCompletedDate, now,
+          dayEndHour: dayEnd)) {
         return q;
       }
       return q.copyWith(status: QuestStatus.todo);
     }).toList();
 
     int penalty = 0;
-    for (final quest in state.quests.where((q) => q.frequency == QuestFrequency.daily)) {
+    for (final quest
+        in state.quests.where((q) => q.frequency == QuestFrequency.daily)) {
       // Une quête créée aujourd'hui n'a pas encore eu l'occasion d'être faite.
-      if (daysBetweenDates(quest.createdAt, now) < 1) continue;
+      if (daysBetweenDates(quest.createdAt, now, dayEndHour: dayEnd) < 1) {
+        continue;
+      }
       final last = quest.lastCompletedDate;
       // Faite aujourd'hui ou hier : rien à signaler.
-      if (last != null && daysBetweenDates(last, now) <= 1) continue;
+      if (last != null &&
+          daysBetweenDates(last, now, dayEndHour: dayEnd) <= 1) {
+        continue;
+      }
       if (streakFreezeLeft > 0) {
         streakFreezeLeft--;
         usedFreeze = true;
@@ -1100,7 +1482,8 @@ class GameNotifier extends Notifier<GameState> {
     // La série se casse après une journée entière sans récompense quotidienne.
     bool streakBroken = false;
     final lastReward = state.user.lastDailyRewardDate;
-    if (lastReward != null && daysBetweenDates(lastReward, now) >= 2) {
+    if (lastReward != null &&
+        daysBetweenDates(lastReward, now, dayEndHour: dayEnd) >= 2) {
       if (streakFreezeLeft > 0) {
         streakFreezeLeft--;
         usedFreeze = true;
@@ -1111,7 +1494,8 @@ class GameNotifier extends Notifier<GameState> {
 
     final user = state.user;
     // Un jour complet sans combo validé remet le compteur à zéro.
-    final comboExpired = isComboExpired(user.lastComboDate, now);
+    final comboExpired =
+        isComboExpired(user.lastComboDate, now, dayEndHour: dayEnd);
     int? newGlobalXp;
     int? newCoins;
 
@@ -1136,11 +1520,11 @@ class GameNotifier extends Notifier<GameState> {
 
     if (streakBroken) {
       NotificationService.showFeedback(
-        _t.notif('streakLostTitle'), _t.notif('streakLostBody'));
+          _t.notif('streakLostTitle'), _t.notif('streakLostBody'));
     }
     if (usedFreeze) {
       NotificationService.showFeedback(
-        _t.notif('freezeUsedTitle'), _t.notif('freezeUsedBody'));
+          _t.notif('freezeUsedTitle'), _t.notif('freezeUsedBody'));
     }
     if (penalty > 0) {
       NotificationService.showFeedback(
@@ -1158,9 +1542,11 @@ class GameNotifier extends Notifier<GameState> {
 
   void activateStreakFreeze() {
     if (!spendCoins(50)) return;
-    state = state.copyWith(user: state.user.copyWith(streakFreezeDaysLeft: state.user.streakFreezeDaysLeft + 1));
+    state = state.copyWith(
+        user: state.user.copyWith(
+            streakFreezeDaysLeft: state.user.streakFreezeDaysLeft + 1));
     NotificationService.showFeedback(
-      _t.notif('streakFrozenTitle'), _t.notif('streakFrozenBody'));
+        _t.notif('streakFrozenTitle'), _t.notif('streakFrozenBody'));
     _saveAllToHive();
   }
 
@@ -1168,18 +1554,23 @@ class GameNotifier extends Notifier<GameState> {
 
   /// Quêtes à terminer dans la journée pour valider le combo.
   static const int comboDailyTarget = 3;
+
   /// Quêtes à terminer dans la semaine pour ouvrir le coffre hebdomadaire.
   static const int weeklyChestTarget = 10;
 
   /// Lundi 00:00 de la semaine en cours.
-  DateTime get _currentWeekStart => weekStartFor(DateTime.now());
+  DateTime get _currentWeekStart =>
+      weekStartFor(DateTime.now(), dayEndHour: _dayEndHour);
 
   /// Remet le coffre hebdomadaire à zéro si la semaine a changé.
   GameState _refreshWeeklyChest(GameState s) {
-    if (shouldResetWeeklyChest(s.weeklyChestWeekStart, DateTime.now())) {
+    final now = DateTime.now();
+    final dayEnd = _dayEndHour;
+    if (shouldResetWeeklyChest(s.weeklyChestWeekStart, now,
+        dayEndHour: dayEnd)) {
       return s.copyWith(
         weeklyChestProgress: 0,
-        weeklyChestWeekStart: weekStartFor(DateTime.now()),
+        weeklyChestWeekStart: weekStartFor(now, dayEndHour: dayEnd),
         weeklyChestClaimed: false,
       );
     }
@@ -1189,10 +1580,11 @@ class GameNotifier extends Notifier<GameState> {
   /// Valide le combo du jour dès la 3e quête terminée.
   void _updateDailyCombo(List<Quest> quests) {
     final now = DateTime.now();
+    final dayEnd = _dayEndHour;
     final completed = quests
         .where((q) =>
             q.status == QuestStatus.completed &&
-            isSameDay(q.lastCompletedDate, now))
+            isSameDay(q.lastCompletedDate, now, dayEndHour: dayEnd))
         .length;
     final result = resolveDailyCombo(
       completedToday: completed,
@@ -1200,6 +1592,7 @@ class GameNotifier extends Notifier<GameState> {
       lastComboDate: state.user.lastComboDate,
       dailyTarget: comboDailyTarget,
       now: now,
+      dayEndHour: dayEnd,
     );
     if (result == null) return;
     state = state.copyWith(
@@ -1250,8 +1643,9 @@ class GameNotifier extends Notifier<GameState> {
 
   String? openLootBox({String? boxId}) {
     if (state.lootBoxes.isEmpty) return null;
-    final eligible =
-        state.lootBoxes.where((b) => state.lootBoxProgress >= b.questsRequired).toList();
+    final eligible = state.lootBoxes
+        .where((b) => state.lootBoxProgress >= b.questsRequired)
+        .toList();
     if (eligible.isEmpty) return null;
 
     LootBox? box;
@@ -1285,7 +1679,8 @@ class GameNotifier extends Notifier<GameState> {
 
     // Build localized message using current locale (fallback to fr-style if needed)
     final t = ref.read(translationsProvider);
-    final msg = '+$coinReward ${t.coinsLabel.toLowerCase()}${gotBadge ? '\n🎲 ${t.lootBoxBadgeUnlocked}' : ''}';
+    final msg =
+        '+$coinReward ${t.coinsLabel.toLowerCase()}${gotBadge ? '\n🎲 ${t.lootBoxBadgeUnlocked}' : ''}';
     return msg;
   }
 
@@ -1296,12 +1691,14 @@ class GameNotifier extends Notifier<GameState> {
   // ====== AUDIO / HAPTICS ======
 
   void setSoundVolume(double volume) {
-    state = state.copyWith(user: state.user.copyWith(soundVolume: volume.clamp(0.0, 1.0)));
+    state = state.copyWith(
+        user: state.user.copyWith(soundVolume: volume.clamp(0.0, 1.0)));
     _saveAllToHive();
   }
 
   void setHapticLevel(int level) {
-    state = state.copyWith(user: state.user.copyWith(hapticLevel: level.clamp(0, 3)));
+    state = state.copyWith(
+        user: state.user.copyWith(hapticLevel: level.clamp(0, 3)));
     _saveAllToHive();
   }
 
@@ -1309,21 +1706,38 @@ class GameNotifier extends Notifier<GameState> {
 
   void checkBadges() {
     final user = state.user;
-    final completedQuestsCount = state.quests.where((q) => q.status == QuestStatus.completed).length;
+    final completedQuestsCount =
+        state.quests.where((q) => q.status == QuestStatus.completed).length;
     final currentBadgeIds = List<String>.from(user.badgeIds);
     bool changed = false;
 
-    if (user.globalXp >= 1000) changed = _unlockBadge(currentBadgeIds, 'xp_1000', 'Apprenti motivé') || changed;
-    if (completedQuestsCount >= 10) changed = _unlockBadge(currentBadgeIds, 'quest_10', 'Persévérant') || changed;
-    if (user.streak >= 3) changed = _unlockBadge(currentBadgeIds, 'streak_3', 'Régulier') || changed;
-    if (user.level >= 10) changed = _unlockBadge(currentBadgeIds, 'level_10', 'Vétéran') || changed;
-    if (user.coins >= 500) changed = _unlockBadge(currentBadgeIds, 'coins_500', 'Économiseur') || changed;
+    if (user.globalXp >= 1000) {
+      changed = _unlockBadge(currentBadgeIds, 'xp_1000', 'Apprenti motivé') ||
+          changed;
+    }
+    if (completedQuestsCount >= 10) {
+      changed =
+          _unlockBadge(currentBadgeIds, 'quest_10', 'Persévérant') || changed;
+    }
+    if (user.streak >= 3) {
+      changed =
+          _unlockBadge(currentBadgeIds, 'streak_3', 'Régulier') || changed;
+    }
+    if (user.level >= 10) {
+      changed = _unlockBadge(currentBadgeIds, 'level_10', 'Vétéran') || changed;
+    }
+    if (user.coins >= 500) {
+      changed =
+          _unlockBadge(currentBadgeIds, 'coins_500', 'Économiseur') || changed;
+    }
 
     if (changed) {
       state = state.copyWith(user: user.copyWith(badgeIds: currentBadgeIds));
       if (state.user.soundVolume > 0 || state.user.hapticLevel > 0) {
-      AudioService.playLevelUp(volume: state.user.soundVolume, hapticLevel: state.user.hapticLevel);
-    }
+        AudioService.playLevelUp(
+            volume: state.user.soundVolume,
+            hapticLevel: state.user.hapticLevel);
+      }
       _saveAllToHive();
     }
   }
@@ -1363,10 +1777,14 @@ class GameNotifier extends Notifier<GameState> {
           parts[part.category] = part.id;
         }
       }
-      state = state.copyWith(user: user.copyWith(unlockedCharacterParts: currentParts, characterParts: parts));
+      state = state.copyWith(
+          user: user.copyWith(
+              unlockedCharacterParts: currentParts, characterParts: parts));
       if (state.user.soundVolume > 0 || state.user.hapticLevel > 0) {
-      AudioService.playLevelUp(volume: state.user.soundVolume, hapticLevel: state.user.hapticLevel);
-    }
+        AudioService.playLevelUp(
+            volume: state.user.soundVolume,
+            hapticLevel: state.user.hapticLevel);
+      }
       _saveAllToHive();
     }
   }
@@ -1385,7 +1803,10 @@ class GameNotifier extends Notifier<GameState> {
       if (user.streak >= milestone && !current.contains(milestone)) {
         current.add(milestone);
         final coins = UserProfile.milestoneCoins[milestone] ?? 0;
-        state = state.copyWith(user: state.user.copyWith(coins: state.user.coins + coins, claimedStreakMilestones: current));
+        state = state.copyWith(
+            user: state.user.copyWith(
+                coins: state.user.coins + coins,
+                claimedStreakMilestones: current));
         changed = true;
         NotificationService.showFeedback(
           _t.notif('milestoneTitle'),
@@ -1396,35 +1817,39 @@ class GameNotifier extends Notifier<GameState> {
 
     if (changed) {
       if (state.user.soundVolume > 0 || state.user.hapticLevel > 0) {
-      AudioService.playLevelUp(volume: state.user.soundVolume, hapticLevel: state.user.hapticLevel);
-    }
+        AudioService.playLevelUp(
+            volume: state.user.soundVolume,
+            hapticLevel: state.user.hapticLevel);
+      }
       _saveAllToHive();
     }
   }
 
   List<Map<String, dynamic>> getStreakMilestones() {
     final user = state.user;
-    return UserProfile.streakMilestones.map((day) => <String, dynamic>{
-      'day': day,
-      'coins': UserProfile.milestoneCoins[day],
-      'claimed': user.hasClaimedMilestone(day),
-    }).toList();
+    return UserProfile.streakMilestones
+        .map((day) => <String, dynamic>{
+              'day': day,
+              'coins': UserProfile.milestoneCoins[day],
+              'claimed': user.hasClaimedMilestone(day),
+            })
+        .toList();
   }
 
   // ====== QUESTION DU SOIR ======
 
   bool canSubmitEveningEntry() {
     final today = DateTime.now();
-    return !state.eveningLog.any((e) =>
-      e.date.year == today.year &&
-      e.date.month == today.month &&
-      e.date.day == today.day);
+    final dayEnd = _dayEndHour;
+    return !state.eveningLog
+        .any((e) => isSameDay(e.date, today, dayEndHour: dayEnd));
   }
 
   void submitEveningEntry(String text, String mood) {
     if (!canSubmitEveningEntry()) return;
     const coinReward = 10;
-    final entry = EveningEntry(date: DateTime.now(), text: text, mood: mood, coinReward: coinReward);
+    final entry = EveningEntry(
+        date: DateTime.now(), text: text, mood: mood, coinReward: coinReward);
     state = state.copyWith(
       eveningLog: [...state.eveningLog, entry],
       user: state.user.copyWith(coins: state.user.coins + coinReward),
@@ -1452,7 +1877,8 @@ class GameNotifier extends Notifier<GameState> {
     if (entry == null) return;
     state = state.copyWith(
       eveningLog: state.eveningLog.where((e) => e.id != id).toList(),
-      user: state.user.copyWith(coins: max(0, state.user.coins - entry.coinReward)),
+      user: state.user
+          .copyWith(coins: max(0, state.user.coins - entry.coinReward)),
     );
     NotificationService.showFeedback(
       _t.notif('eveningDeletedTitle'),
@@ -1467,14 +1893,26 @@ class GameNotifier extends Notifier<GameState> {
     final bonus = levelBonusFactor(state.user.level);
     final xpGain = (minutes * 5 * bonus * _activeXpMultiplier).round();
     final newGlobalXp = state.user.globalXp + xpGain;
-    
+
     final currentBadgeIds = List<String>.from(state.user.badgeIds);
 
     final focusPrefix = _t.notif('badgeFocusTitle');
-    if (minutes >= 60) _unlockBadge(currentBadgeIds, 'focus_60', 'Concentration Absolue', prefix: focusPrefix);
-    if (minutes >= 20) _unlockBadge(currentBadgeIds, 'focus_20', 'Maître Zen', prefix: focusPrefix);
-    if (minutes >= 10) _unlockBadge(currentBadgeIds, 'focus_10', 'Esprit Calme', prefix: focusPrefix);
-    if (minutes >= 5) _unlockBadge(currentBadgeIds, 'focus_5', 'Moine Novice', prefix: focusPrefix);
+    if (minutes >= 60) {
+      _unlockBadge(currentBadgeIds, 'focus_60', 'Concentration Absolue',
+          prefix: focusPrefix);
+    }
+    if (minutes >= 20) {
+      _unlockBadge(currentBadgeIds, 'focus_20', 'Maître Zen',
+          prefix: focusPrefix);
+    }
+    if (minutes >= 10) {
+      _unlockBadge(currentBadgeIds, 'focus_10', 'Esprit Calme',
+          prefix: focusPrefix);
+    }
+    if (minutes >= 5) {
+      _unlockBadge(currentBadgeIds, 'focus_5', 'Moine Novice',
+          prefix: focusPrefix);
+    }
 
     state = state.copyWith(
       user: state.user.copyWith(
@@ -1557,7 +1995,8 @@ class GameNotifier extends Notifier<GameState> {
     if (linkedQuestIds.isEmpty) return 300;
     final linked = state.quests.where((q) => linkedQuestIds.contains(q.id));
     if (linked.isEmpty) return 300;
-    return linked.fold(0, (sum, q) => sum + q.difficulty.xpBase * betXpMultiplier);
+    return linked.fold(
+        0, (sum, q) => sum + q.difficulty.xpBase * betXpMultiplier);
   }
 
   void addBet(Bet bet) {
@@ -1589,8 +2028,16 @@ class GameNotifier extends Notifier<GameState> {
         }
         bool allCompleted = true;
         for (final qId in bet.linkedQuestIds) {
-          final fallbackCategory = state.categories.isNotEmpty ? state.categories.first : SkillCategory(id: '0', label: 'Général');
-          final quest = state.quests.firstWhere((q) => q.id == qId, orElse: () => Quest(id: '', title: '', description: '', difficulty: Difficulty.easy, category: fallbackCategory));
+          final fallbackCategory = state.categories.isNotEmpty
+              ? state.categories.first
+              : SkillCategory(id: '0', label: 'Général');
+          final quest = state.quests.firstWhere((q) => q.id == qId,
+              orElse: () => Quest(
+                  id: '',
+                  title: '',
+                  description: '',
+                  difficulty: Difficulty.easy,
+                  category: fallbackCategory));
           if (quest.id.isEmpty || quest.status != QuestStatus.completed) {
             allCompleted = false;
             break;
@@ -1611,7 +2058,8 @@ class GameNotifier extends Notifier<GameState> {
     if (xpAdjustment != 0) {
       final newGlobalXp = max(0, state.user.globalXp + xpAdjustment);
       state = state.copyWith(
-        user: state.user.copyWith(globalXp: newGlobalXp, level: _calculateLevel(newGlobalXp)),
+        user: state.user.copyWith(
+            globalXp: newGlobalXp, level: _calculateLevel(newGlobalXp)),
         bets: updatedBets,
       );
       _saveAllToHive();
@@ -1622,11 +2070,16 @@ class GameNotifier extends Notifier<GameState> {
   }
 
   void addCategory(String label, String iconName) {
-    final newCategory = SkillCategory(id: DateTime.now().toString(), label: label, iconName: iconName);
-    state = state.copyWith(
-      categories: [...state.categories, newCategory],
-      skills: [...state.skills, Skill(category: newCategory, xp: 0, level: 1, xpHistory: List.filled(7, 0))]
-    );
+    final newCategory = SkillCategory(
+        id: DateTime.now().toString(), label: label, iconName: iconName);
+    state = state.copyWith(categories: [
+      ...state.categories,
+      newCategory
+    ], skills: [
+      ...state.skills,
+      Skill(
+          category: newCategory, xp: 0, level: 1, xpHistory: List.filled(7, 0))
+    ]);
     _saveAllToHive();
   }
 
@@ -1664,18 +2117,25 @@ class GameNotifier extends Notifier<GameState> {
 
   void renameCategory(String categoryId, String newLabel) {
     state = state.copyWith(
-      categories: state.categories.map((c) => c.id == categoryId ? SkillCategory(id: c.id, label: newLabel, iconName: c.iconName) : c).toList(),
-      skills: state.skills.map((s) {
-        if (s.category.id == categoryId) {
-          return Skill(
-            category: SkillCategory(id: s.category.id, label: newLabel, iconName: s.category.iconName),
-            xp: s.xp, level: s.level,
-            xpHistory: List.from(s.xpHistory),
-          );
-        }
-        return s;
-      }).toList()
-    );
+        categories: state.categories
+            .map((c) => c.id == categoryId
+                ? SkillCategory(id: c.id, label: newLabel, iconName: c.iconName)
+                : c)
+            .toList(),
+        skills: state.skills.map((s) {
+          if (s.category.id == categoryId) {
+            return Skill(
+              category: SkillCategory(
+                  id: s.category.id,
+                  label: newLabel,
+                  iconName: s.category.iconName),
+              xp: s.xp,
+              level: s.level,
+              xpHistory: List.from(s.xpHistory),
+            );
+          }
+          return s;
+        }).toList());
     _saveAllToHive();
   }
 
@@ -1689,7 +2149,7 @@ class GameNotifier extends Notifier<GameState> {
 
   void importData(String jsonString) {
     final migrated = normalizeImportedGameData(jsonString);
-    final parsedState = GameState.fromJson(migrated);
+    final parsedState = _withShopCatalog(GameState.fromJson(migrated));
 
     // L'ancien état disparaît : ses rappels, ses minuteurs et son suivi GPS
     // ne doivent pas continuer à tourner.
@@ -1750,44 +2210,57 @@ class GameNotifier extends Notifier<GameState> {
         'serie': user.streak,
         'code_parrainage': user.referralCode,
       },
-      'competences': state.skills.map((s) => {
-        'categorie': s.category.label,
-        'niveau': s.level,
-        'xp': s.xp,
-        'historique_xp': s.xpHistory,
-      }).toList(),
-      'quetes': state.quests.map((q) => {
-        'titre': q.title,
-        'description': q.description,
-        'difficulte': q.difficulty.name,
-        'frequence': q.frequency.name,
-        'statut': q.status.name,
-        'categorie': q.category.label,
-        'recompense_xp': q.xpRewardValue,
-        'date_creation': q.createdAt.toIso8601String(),
-        'derniere_completion': q.lastCompletedDate?.toIso8601String(),
-      }).toList(),
-      'recompenses': state.rewards.map((r) => {
-        'titre': r.title,
-        'description': r.description,
-      }).toList(),
-      'paris': state.bets.map((b) => {
-        'titre': b.title,
-        'statut': b.status.name,
-        'recompense_xp': b.rewardXp,
-        'penalite_xp': b.penaltyXp,
-        'date_echeance': b.deadline.toIso8601String(),
-      }).toList(),
-      'journal_soiree': state.eveningLog.map((e) => {
-        'date': e.date.toIso8601String(),
-        'texte': e.text,
-        'humeur': e.mood,
-        'recompense_pieces': e.coinReward,
-      }).toList(),
-      'badges': state.availableBadges.where((b) => user.badgeIds.contains(b.id)).map((b) => {
-        'titre': b.title,
-        'description': b.description,
-      }).toList(),
+      'competences': state.skills
+          .map((s) => {
+                'categorie': s.category.label,
+                'niveau': s.level,
+                'xp': s.xp,
+                'historique_xp': s.xpHistory,
+              })
+          .toList(),
+      'quetes': state.quests
+          .map((q) => {
+                'titre': q.title,
+                'description': q.description,
+                'difficulte': q.difficulty.name,
+                'frequence': q.frequency.name,
+                'statut': q.status.name,
+                'categorie': q.category.label,
+                'recompense_xp': q.xpRewardValue,
+                'date_creation': q.createdAt.toIso8601String(),
+                'derniere_completion': q.lastCompletedDate?.toIso8601String(),
+              })
+          .toList(),
+      'recompenses': state.rewards
+          .map((r) => {
+                'titre': r.title,
+                'description': r.description,
+              })
+          .toList(),
+      'paris': state.bets
+          .map((b) => {
+                'titre': b.title,
+                'statut': b.status.name,
+                'recompense_xp': b.rewardXp,
+                'penalite_xp': b.penaltyXp,
+                'date_echeance': b.deadline.toIso8601String(),
+              })
+          .toList(),
+      'journal_soiree': state.eveningLog
+          .map((e) => {
+                'date': e.date.toIso8601String(),
+                'texte': e.text,
+                'humeur': e.mood,
+                'recompense_pieces': e.coinReward,
+              })
+          .toList(),
+      'badges': state.availableBadges
+          .where((b) => user.badgeIds.contains(b.id))
+          .map((b) => {
+                'titre': b.title,
+                'description': b.description,
+              })
+          .toList(),
       'personnalisation': {
         'parties_equipees': user.characterParts,
         'parties_debloquees': user.unlockedCharacterParts,
@@ -1905,7 +2378,8 @@ class GameNotifier extends Notifier<GameState> {
 
   /// Synchronisation au lancement : enregistre l'app + ping + applique les
   /// récompenses de parrainage en attente + synchronise les données de compte.
-  Future<void> syncWithServer({String mode = 'merge', bool silent = false}) async {
+  Future<void> syncWithServer(
+      {String mode = 'merge', bool silent = false}) async {
     try {
       final code = ensureReferralCode();
       if (!await ServerService.isRegistered()) {
@@ -1938,7 +2412,7 @@ class GameNotifier extends Notifier<GameState> {
       if (!state.isAccountLinked) {
         state = state.copyWith(guildOffline: true);
       }
-      
+
       // Récupérer le mot de passe stocké pour le chiffrement E2E
       final password = await ServerService.getUserPassword();
       await _syncAccountData(mode, password: password, silent: silent);
@@ -1950,7 +2424,8 @@ class GameNotifier extends Notifier<GameState> {
     }
   }
 
-  Future<void> _syncAccountData(String mode, {String? password, bool silent = false}) async {
+  Future<void> _syncAccountData(String mode,
+      {String? password, bool silent = false}) async {
     try {
       final hasPassword = password != null && password.isNotEmpty;
       final isFreshInstall = state.quests.isEmpty &&
@@ -1966,12 +2441,14 @@ class GameNotifier extends Notifier<GameState> {
           password: password,
         );
         if (pull != null && pull['encrypted'] == true) {
-          final remote = await ServerService.decryptSyncResponse(pull, password);
+          final remote =
+              await ServerService.decryptSyncResponse(pull, password);
           if (remote != null &&
               remote['quests'] is List &&
               (remote['quests'] as List).isNotEmpty) {
             final linked = state.isAccountLinked;
-            state = GameState.fromJson(migrateData(remote)).copyWith(isAccountLinked: linked);
+            state = _withShopCatalog(GameState.fromJson(migrateData(remote)))
+                .copyWith(isAccountLinked: linked);
             _saveAllToHive(force: true);
             if (!silent) {
               await NotificationService.showFeedback(
@@ -1996,7 +2473,8 @@ class GameNotifier extends Notifier<GameState> {
       final localData = hasPassword
           ? <String, dynamic>{...state.toJson(), ...publicStats}
           : publicStats;
-      final res = await ServerService.syncData(localData, mode: mode, password: password);
+      final res = await ServerService.syncData(localData,
+          mode: mode, password: password);
       if (res == null) {
         if (!silent) {
           await NotificationService.showFeedback(
@@ -2007,12 +2485,14 @@ class GameNotifier extends Notifier<GameState> {
       // Déchiffrer la réponse si chiffrement E2E utilisé
       Map<String, dynamic>? data;
       if (password != null && password.isNotEmpty) {
-        final serverData = await ServerService.decryptSyncResponse(res, password);
+        final serverData =
+            await ServerService.decryptSyncResponse(res, password);
         if (serverData != null) {
           data = serverData;
         } else {
           // Decryption failed - password may have changed on web
-          debugPrint('_syncAccountData: decryption failed, password may have changed on web');
+          debugPrint(
+              '_syncAccountData: decryption failed, password may have changed on web');
           if (!silent) {
             await NotificationService.showFeedback(
                 'Sync', _t.notif('syncPasswordChanged'));
@@ -2023,19 +2503,28 @@ class GameNotifier extends Notifier<GameState> {
         // Non-encrypted fallback
         data = Map<String, dynamic>.from(res['data'] as Map);
       }
-      
+
       if (data != null) {
         // Max-merge : garder le maximum entre local et serveur
         final remoteLevel = (data['level'] as num?)?.toInt();
         final remoteGlobalXp = (data['globalXp'] as num?)?.toInt();
         final remoteCoins = (data['coins'] as num?)?.toInt();
         final remoteStreak = (data['streak'] as num?)?.toInt();
-        final newLevel = remoteLevel != null ? max(state.user.level, remoteLevel) : state.user.level;
-        final newGlobalXp = remoteGlobalXp != null ? max(state.user.globalXp, remoteGlobalXp) : state.user.globalXp;
-        final newCoins = remoteCoins != null ? max(state.user.coins, remoteCoins) : state.user.coins;
-        final newStreak = remoteStreak != null ? max(state.user.streak, remoteStreak) : state.user.streak;
-        
-        state = state.copyWith(user: state.user.copyWith(
+        final newLevel = remoteLevel != null
+            ? max(state.user.level, remoteLevel)
+            : state.user.level;
+        final newGlobalXp = remoteGlobalXp != null
+            ? max(state.user.globalXp, remoteGlobalXp)
+            : state.user.globalXp;
+        final newCoins = remoteCoins != null
+            ? max(state.user.coins, remoteCoins)
+            : state.user.coins;
+        final newStreak = remoteStreak != null
+            ? max(state.user.streak, remoteStreak)
+            : state.user.streak;
+
+        state = state.copyWith(
+            user: state.user.copyWith(
           level: newLevel,
           globalXp: newGlobalXp,
           coins: newCoins,
@@ -2069,40 +2558,74 @@ class GameNotifier extends Notifier<GameState> {
     }
   }
 
+  /// Format d'un code de parrainage : 6 à 10 caractères A-Z ou 2-9.
+  bool _isValidReferralCode(String code) =>
+      RegExp(r'^[A-Z2-9]{6,10}$').hasMatch(code);
+
+  /// Applique la récompense du filleul, une seule fois.
+  void _grantRefereeReward(String code) {
+    final newXp = state.user.globalXp + refereeRewardXp;
+    state = state.copyWith(
+      user: state.user.copyWith(
+        coins: state.user.coins + refereeRewardCoins,
+        globalXp: newXp,
+        level: _calculateLevel(newXp),
+        referredBy: code,
+        referralSubmitted: true,
+      ),
+    );
+    NotificationService.showFeedback(
+      _t.notif('referralTitle'),
+      _t.notif('referralBody', {
+        'coins': refereeRewardCoins,
+        'xp': refereeRewardXp,
+      }),
+    );
+    _saveAllToHive();
+  }
+
   /// Soumet le code d'un ami. Renvoie un statut pour l'écran :
   /// 'ok' | 'self' | 'already' | 'invalid' | 'offline'.
   Future<String> submitReferral(String entered) async {
-    final user = state.user;
-    final myCode = ensureReferralCode();
     final code = entered.trim().toUpperCase();
-    if (code.isEmpty) return 'invalid';
+    var myCode = ensureReferralCode();
+    if (!_isValidReferralCode(code)) return 'invalid';
+    if (state.user.referralSubmitted) return 'already';
     if (code == myCode) return 'self';
-    if (user.referralSubmitted) return 'already';
 
     try {
+      // S'assure que l'appareil est connu du serveur avant d'envoyer le code :
+      // sans ça, une ancienne version (ou une inscription échouée) recevait
+      // « invalid » pour un code pourtant valide.
+      if (!await ServerService.isRegistered()) {
+        final reg = await ServerService.register(myCode);
+        if (reg == null) return 'offline';
+        _adoptServerReferralCode(reg['referral_code']);
+        myCode = ensureReferralCode();
+        if (code == myCode) return 'self';
+      }
       final res = await ServerService.submitReferral(code);
       if (res == null) return 'offline';
+      final serverCode = res['referral_code'];
+      if (serverCode is String && serverCode.isNotEmpty) {
+        _adoptServerReferralCode(serverCode);
+      }
       final status = res['status'];
       if (status == 'ok') {
-        final newXp = state.user.globalXp + refereeRewardXp;
-        state = state.copyWith(
-          user: state.user.copyWith(
-            coins: state.user.coins + refereeRewardCoins,
-            globalXp: newXp,
-            level: _calculateLevel(newXp),
-            referredBy: code,
-            referralSubmitted: true,
-          ),
-        );
-        NotificationService.showFeedback(
-          _t.notif('referralTitle'),
-          _t.notif('referralBody', {
-            'coins': refereeRewardCoins,
-            'xp': refereeRewardXp,
-          }),
-        );
-        _saveAllToHive();
+        _grantRefereeReward(code);
         return 'ok';
+      }
+      if (status == 'already') {
+        // Réponse précédente perdue (timeout, fermeture de l'app) : le serveur
+        // connaît déjà ce parrain, on récupère la récompense du filleul.
+        final referredBy = res['referred_by'];
+        if (!state.user.referralSubmitted &&
+            referredBy is String &&
+            referredBy.toUpperCase() == code) {
+          _grantRefereeReward(code);
+          return 'ok';
+        }
+        return 'already';
       }
       return status is String ? status : 'invalid';
     } catch (e) {
@@ -2161,7 +2684,8 @@ class GameNotifier extends Notifier<GameState> {
         'xp': totalXpGain,
       }),
     );
-    await OfflineManager.saveData('applied_server_rewards', [...applied, ...newlyApplied]);
+    await OfflineManager.saveData(
+        'applied_server_rewards', [...applied, ...newlyApplied]);
     _saveAllToHive();
   }
 
@@ -2189,7 +2713,7 @@ class GameNotifier extends Notifier<GameState> {
         !skipCooldown &&
         DateTime.now().difference(quest.createdAt).inMinutes < 3) {
       NotificationService.showFeedback(
-        _t.notif('tooEarlyTitle'), _t.notif('tooEarlyBody'));
+          _t.notif('tooEarlyTitle'), _t.notif('tooEarlyBody'));
       return false;
     }
 
@@ -2210,7 +2734,8 @@ class GameNotifier extends Notifier<GameState> {
     final newGlobalXp = max(0, state.user.globalXp + xpAdjustment);
 
     final updatedSkills = List<Skill>.from(state.skills);
-    final skillIndex = updatedSkills.indexWhere((s) => s.category.id == quest.category.id);
+    final skillIndex =
+        updatedSkills.indexWhere((s) => s.category.id == quest.category.id);
     if (skillIndex != -1) {
       final skill = updatedSkills[skillIndex];
       final newSkillXp = max(0, skill.xp + xpAdjustment);
@@ -2223,7 +2748,9 @@ class GameNotifier extends Notifier<GameState> {
 
     if (isNowCompleted) {
       if (state.user.soundVolume > 0 || state.user.hapticLevel > 0) {
-        AudioService.playSuccess(volume: state.user.soundVolume, hapticLevel: state.user.hapticLevel);
+        AudioService.playSuccess(
+            volume: state.user.soundVolume,
+            hapticLevel: state.user.hapticLevel);
       }
       addCoins(quest.xpRewardValue ~/ 10 + 1, save: false);
       addLootBoxProgress(save: false);
@@ -2252,7 +2779,8 @@ class GameNotifier extends Notifier<GameState> {
       state = _refreshWeeklyChest(state);
       if (!state.weeklyChestClaimed &&
           lastDone != null &&
-          !lastDone.isBefore(_currentWeekStart)) {
+          !dateOnly(lastDone, dayEndHour: _dayEndHour)
+              .isBefore(_currentWeekStart)) {
         state = state.copyWith(
           weeklyChestProgress: max(0, state.weeklyChestProgress - 1),
         );
@@ -2260,7 +2788,8 @@ class GameNotifier extends Notifier<GameState> {
     }
 
     state = state.copyWith(
-      user: state.user.copyWith(globalXp: newGlobalXp, level: _calculateLevel(newGlobalXp)),
+      user: state.user
+          .copyWith(globalXp: newGlobalXp, level: _calculateLevel(newGlobalXp)),
       quests: updatedQuests,
       skills: updatedSkills,
     );
@@ -2555,11 +3084,11 @@ class GameNotifier extends Notifier<GameState> {
   Future<void> joinGuild(String guildId) async {
     final res = await ServerService.joinGuild(guildId);
     if (res == null) {
-      NotificationService.showFeedback(
-        _t.error, _t.notif('guildJoinFail'));
+      NotificationService.showFeedback(_t.error, _t.notif('guildJoinFail'));
       return;
     }
-    final errorMsg = res['error'] is Map ? res['error']['message'] : res['error'];
+    final errorMsg =
+        res['error'] is Map ? res['error']['message'] : res['error'];
     if (errorMsg != null) {
       NotificationService.showFeedback(_t.error, errorMsg.toString());
       return;
@@ -2581,8 +3110,7 @@ class GameNotifier extends Notifier<GameState> {
     if (guild == null) return;
     final res = await ServerService.leaveGuild(guild.id, showLog: showLog);
     if (res == null) {
-      NotificationService.showFeedback(
-        _t.error, _t.notif('guildLeaveFail'));
+      NotificationService.showFeedback(_t.error, _t.notif('guildLeaveFail'));
       return;
     }
     // Handle encryption key rotation from server
@@ -2596,14 +3124,21 @@ class GameNotifier extends Notifier<GameState> {
     if (newKey != null) {
       debugPrint('leaveGuild: server rotated the guild encryption key');
     }
-    state = state.copyWith(clearCurrentGuild: true, guildMembers: [], guildMessages: [], myGuilds: []);
+    state = state.copyWith(
+        clearCurrentGuild: true,
+        guildMembers: [],
+        guildMessages: [],
+        myGuilds: []);
     ChatService.leaveCurrentRoom();
     _saveAllToHive();
     NotificationService.showFeedback(
-      _t.notif('guildTitle'), _t.notif('guildLeft'));
+        _t.notif('guildTitle'), _t.notif('guildLeft'));
   }
 
-  Future<bool> createGuild(String name, String description, String tag, {
+  Future<bool> createGuild(
+    String name,
+    String description,
+    String tag, {
     GuildJoinType joinType = GuildJoinType.open,
     int minLevel = 0,
     int maxMembers = 50,
@@ -2618,18 +3153,17 @@ class GameNotifier extends Notifier<GameState> {
       logoUrl: logoUrl,
     );
     if (res == null) {
-      NotificationService.showFeedback(
-        _t.error, _t.notif('guildCreateFail'));
+      NotificationService.showFeedback(_t.error, _t.notif('guildCreateFail'));
       return false;
     }
-    final errorMsg = res['error'] is Map ? res['error']['message'] : res['error'];
+    final errorMsg =
+        res['error'] is Map ? res['error']['message'] : res['error'];
     if (errorMsg != null) {
       NotificationService.showFeedback(_t.error, errorMsg.toString());
       return false;
     }
     await _refreshMyGuilds();
-    NotificationService.showFeedback(
-      _t.success, _t.notif('guildCreated'));
+    NotificationService.showFeedback(_t.success, _t.notif('guildCreated'));
     return true;
   }
 
@@ -2680,16 +3214,17 @@ class GameNotifier extends Notifier<GameState> {
       debugPrint('_connectChat: calling getGuildChatKey for guild ${guild.id}');
       var res = await ServerService.getGuildChatKey(guild.id);
       var key = res?['key'] as String?;
-      
+
       // Retry once if key fetch failed
       if (key == null) {
-        debugPrint('_connectChat: getGuildChatKey returned null, retrying once...');
+        debugPrint(
+            '_connectChat: getGuildChatKey returned null, retrying once...');
         final retryRes = await ServerService.getGuildChatKey(guild.id);
         res = retryRes;
         key = retryRes?['key'] as String?;
         debugPrint('_connectChat: retry getGuildChatKey result: $key');
       }
-      
+
       // Fallback: use secure storage cached encryption key if server fetch failed
       var encryptionKeys = <String>[];
       if (res != null && res['keys'] is List) {
@@ -2698,66 +3233,80 @@ class GameNotifier extends Notifier<GameState> {
       if (key == null) {
         final cachedKeys = await ServerService.getGuildEncryptionKeys(guild.id);
         encryptionKeys = {...cachedKeys, ...encryptionKeys}.toList();
-        key = cachedKeys.isNotEmpty ? cachedKeys.first : await ServerService.getGuildEncryptionKey(guild.id);
+        key = cachedKeys.isNotEmpty
+            ? cachedKeys.first
+            : await ServerService.getGuildEncryptionKey(guild.id);
         if (key != null) {
-          debugPrint('_connectChat: using secure storage cached encryption key for guild ${guild.id}');
+          debugPrint(
+              '_connectChat: using secure storage cached encryption key for guild ${guild.id}');
         } else {
-          debugPrint('_connectChat: WARNING - no encryption key available (server fetch failed and no secure storage cache)');
+          debugPrint(
+              '_connectChat: WARNING - no encryption key available (server fetch failed and no secure storage cache)');
         }
       } else {
         if (!encryptionKeys.contains(key)) encryptionKeys.add(key);
         await ServerService.saveGuildEncryptionKeys(guild.id, encryptionKeys);
-        debugPrint('_connectChat: encryption keys cached in secure storage for guild ${guild.id}');
+        debugPrint(
+            '_connectChat: encryption keys cached in secure storage for guild ${guild.id}');
       }
       if (key != null && !encryptionKeys.contains(key)) encryptionKeys.add(key);
-      
-      debugPrint('_connectChat: encryption key = ${key != null ? "SET (${key.length} chars)" : "NULL"}');
+
+      debugPrint(
+          '_connectChat: encryption key = ${key != null ? "SET (${key.length} chars)" : "NULL"}');
       debugPrint('_connectChat: calling ChatService.connect()');
       await ChatService.connect();
       debugPrint('_connectChat: ChatService.connect() returned');
       debugPrint('_connectChat: calling joinGuildRoom');
-      await ChatService.joinGuildRoom(guild.id, encryptionKey: key, encryptionKeys: encryptionKeys);
+      await ChatService.joinGuildRoom(guild.id,
+          encryptionKey: key, encryptionKeys: encryptionKeys);
       debugPrint('_connectChat: joinGuildRoom returned');
 
       // Bind socket reception handlers once per notifier (avoiding stale closures)
       if (!_chatSocketBound) {
-        debugPrint('_connectChat: _chatSocketBound=false, registering callbacks');
+        debugPrint(
+            '_connectChat: _chatSocketBound=false, registering callbacks');
         ChatService.clearCallbacks();
         _chatSocketBound = true;
 
         ChatService.onHistory((data) {
           if (!ref.mounted) return;
-          debugPrint('_connectChat: onHistory callback fired, data keys: ${data.keys.toList()}');
+          debugPrint(
+              '_connectChat: onHistory callback fired, data keys: ${data.keys.toList()}');
           final list = (data['messages'] as List<dynamic>?) ?? [];
-          debugPrint('_connectChat: onHistory received ${list.length} raw messages');
+          debugPrint(
+              '_connectChat: onHistory received ${list.length} raw messages');
           final messages = list
               .whereType<Map>()
-              .map((m) => _chatMessageFromSocket(Map<String, dynamic>.from(m), _activeGuildId ?? guild.id))
+              .map((m) => _chatMessageFromSocket(
+                  Map<String, dynamic>.from(m), _activeGuildId ?? guild.id))
               .toList();
-          debugPrint('_connectChat: onHistory parsed ${messages.length} ChatMessages');
+          debugPrint(
+              '_connectChat: onHistory parsed ${messages.length} ChatMessages');
           state = state.copyWith(guildMessages: messages);
           _saveAllToHive();
-          debugPrint('_connectChat: onHistory state updated with ${messages.length} messages, saved to Hive');
+          debugPrint(
+              '_connectChat: onHistory state updated with ${messages.length} messages, saved to Hive');
         });
 
         ChatService.onMessage((data) {
           if (!ref.mounted) return;
-          debugPrint('_connectChat: onMessage callback fired, sender=${data['sender_name']}');
+          debugPrint(
+              '_connectChat: onMessage callback fired, sender=${data['sender_name']}');
           final msg = _chatMessageFromSocket(data, _activeGuildId ?? guild.id);
           if (msg.room != 'guild_$_activeGuildId') {
-            debugPrint('_connectChat: onMessage room mismatch (msg.room=${msg.room}, expected=guild_$_activeGuildId), ignoring');
+            debugPrint(
+                '_connectChat: onMessage room mismatch (msg.room=${msg.room}, expected=guild_$_activeGuildId), ignoring');
             return;
           }
-          
+
           // Deduplication: if this message matches a temp message (same text & room), replace it
           // No timestamp comparison because server returns HH:mm (seconds=0) while temp has real seconds
           final messages = List<ChatMessage>.from(state.guildMessages);
-          final tempIndex = messages.indexWhere((m) => 
-            m.id.startsWith('temp_') && 
-            m.text == msg.text &&
-            m.room == msg.room
-          );
-          
+          final tempIndex = messages.indexWhere((m) =>
+              m.id.startsWith('temp_') &&
+              m.text == msg.text &&
+              m.room == msg.room);
+
           if (tempIndex != -1) {
             // Replace temp message with server message (which has the real ID and correct sender_name)
             messages[tempIndex] = msg;
@@ -2765,7 +3314,8 @@ class GameNotifier extends Notifier<GameState> {
             debugPrint('_connectChat: onMessage deduplicated temp message');
           } else {
             state = state.copyWith(guildMessages: [...messages, msg]);
-            debugPrint('_connectChat: onMessage added new message, total=${messages.length + 1}');
+            debugPrint(
+                '_connectChat: onMessage added new message, total=${messages.length + 1}');
             // Show notification if message is from another user (not self)
             if (msg.senderId != state.user.uid) {
               NotificationService.showGuildMessageNotification(
@@ -2813,12 +3363,14 @@ class GameNotifier extends Notifier<GameState> {
           if (!ref.mounted) return;
           final guildId = _activeGuildId;
           if (guildId == null) return;
-          debugPrint('_connectChat: decryption failure detected, re-fetching guild key');
+          debugPrint(
+              '_connectChat: decryption failure detected, re-fetching guild key');
           _refreshGuildEncryptionKey(guildId);
         });
       } else {
         // Re-attach to the freshly selected guild's room
-        debugPrint('_connectChat: _chatSocketBound=true, clearing guildMessages and re-attaching');
+        debugPrint(
+            '_connectChat: _chatSocketBound=true, clearing guildMessages and re-attaching');
         state = state.copyWith(guildMessages: []);
       }
       debugPrint('_connectChat: END');
@@ -2842,7 +3394,9 @@ class GameNotifier extends Notifier<GameState> {
       final key = res?['key'] as String?;
       if (key != null) {
         // Ignore a delayed response if the user has switched guilds meanwhile.
-        if (_activeGuildId != guildId || state.currentGuild?.id != guildId) return;
+        if (_activeGuildId != guildId || state.currentGuild?.id != guildId) {
+          return;
+        }
         final keys = res?['keys'] is List
             ? (res!['keys'] as List).whereType<String>().toList()
             : <String>[];
@@ -2851,10 +3405,13 @@ class GameNotifier extends Notifier<GameState> {
         } else {
           await ServerService.saveGuildEncryptionKey(guildId, key);
         }
-        debugPrint('_refreshGuildEncryptionKey: key refreshed and cached in secure storage');
-        await ChatService.joinGuildRoom(guildId, encryptionKey: key, encryptionKeys: keys);
+        debugPrint(
+            '_refreshGuildEncryptionKey: key refreshed and cached in secure storage');
+        await ChatService.joinGuildRoom(guildId,
+            encryptionKey: key, encryptionKeys: keys);
       } else {
-        debugPrint('_refreshGuildEncryptionKey: failed to fetch key from server');
+        debugPrint(
+            '_refreshGuildEncryptionKey: failed to fetch key from server');
       }
     } catch (e, stack) {
       debugPrint('_refreshGuildEncryptionKey: error $e\n$stack');
@@ -2867,14 +3424,15 @@ class GameNotifier extends Notifier<GameState> {
       if (membersData != null) {
         final membersJson = membersData['members'] as List<dynamic>?;
         if (membersJson != null) {
-          final members = membersJson.map((m) => GuildMember.fromJson(m as Map<String, dynamic>)).toList();
+          final members = membersJson
+              .map((m) => GuildMember.fromJson(m as Map<String, dynamic>))
+              .toList();
           state = state.copyWith(guildMembers: members);
         }
       }
     } catch (e) {
       debugPrint('loadGuildMembers error: $e');
-      NotificationService.showFeedback(
-        _t.error, _t.notif('guildMembersFail'));
+      NotificationService.showFeedback(_t.error, _t.notif('guildMembersFail'));
     }
   }
 
@@ -2918,7 +3476,8 @@ class GameNotifier extends Notifier<GameState> {
         currentGuild: guild,
         guildMembers: guild.members,
       );
-      final updatedMyGuilds = state.myGuilds.map((g) => g.id == guildId ? guild : g).toList();
+      final updatedMyGuilds =
+          state.myGuilds.map((g) => g.id == guildId ? guild : g).toList();
       state = state.copyWith(myGuilds: updatedMyGuilds);
       _saveAllToHive();
     }
@@ -2936,7 +3495,8 @@ class GameNotifier extends Notifier<GameState> {
 
   /// Affiche un retour utilisateur basé sur la réponse serveur et retourne
   /// true si l'opération a réussi (pas d'erreur), false sinon.
-  Future<bool> _notifyServerResult(Map<String, dynamic>? res, String defaultError) async {
+  Future<bool> _notifyServerResult(
+      Map<String, dynamic>? res, String defaultError) async {
     if (res == null) {
       NotificationService.showFeedback(_t.error, defaultError);
       return false;
@@ -2954,7 +3514,8 @@ class GameNotifier extends Notifier<GameState> {
 
   Future<void> kickMember(String guildId, String targetUid) async {
     final res = await ServerService.kickMember(guildId, targetUid);
-    if (res != null && await _notifyServerResult(res, _t.notif('guildKickFail'))) {
+    if (res != null &&
+        await _notifyServerResult(res, _t.notif('guildKickFail'))) {
       // Handle encryption key rotation from server
       final newKey = res['encryption_key'] as String?;
       if (newKey != null) {
@@ -2965,9 +3526,11 @@ class GameNotifier extends Notifier<GameState> {
               : <String>[];
           if (!keys.contains(newKey)) keys.add(newKey);
           await ServerService.saveGuildEncryptionKeys(guildId, keys);
-          await ChatService.joinGuildRoom(guildId, encryptionKey: newKey, encryptionKeys: keys);
+          await ChatService.joinGuildRoom(guildId,
+              encryptionKey: newKey, encryptionKeys: keys);
         }
-        debugPrint('kickMember: encryption key rotated and cached in secure storage');
+        debugPrint(
+            'kickMember: encryption key rotated and cached in secure storage');
       }
       await _refreshGuildData(guildId);
     }
@@ -2975,7 +3538,8 @@ class GameNotifier extends Notifier<GameState> {
 
   Future<void> promoteMember(String guildId, String targetUid) async {
     final res = await ServerService.promoteMember(guildId, targetUid);
-    if (res != null && await _notifyServerResult(res, _t.notif('guildPromoteFail'))) {
+    if (res != null &&
+        await _notifyServerResult(res, _t.notif('guildPromoteFail'))) {
       // Handle encryption key rotation from server
       final newKey = res['encryption_key'] as String?;
       if (newKey != null) {
@@ -2986,9 +3550,11 @@ class GameNotifier extends Notifier<GameState> {
               : <String>[];
           if (!keys.contains(newKey)) keys.add(newKey);
           await ServerService.saveGuildEncryptionKeys(guildId, keys);
-          await ChatService.joinGuildRoom(guildId, encryptionKey: newKey, encryptionKeys: keys);
+          await ChatService.joinGuildRoom(guildId,
+              encryptionKey: newKey, encryptionKeys: keys);
         }
-        debugPrint('promoteMember: encryption key rotated and cached in secure storage');
+        debugPrint(
+            'promoteMember: encryption key rotated and cached in secure storage');
       }
       await _refreshGuildData(guildId);
     }
@@ -2996,7 +3562,8 @@ class GameNotifier extends Notifier<GameState> {
 
   Future<void> demoteMember(String guildId, String targetUid) async {
     final res = await ServerService.demoteMember(guildId, targetUid);
-    if (res != null && await _notifyServerResult(res, _t.notif('guildDemoteFail'))) {
+    if (res != null &&
+        await _notifyServerResult(res, _t.notif('guildDemoteFail'))) {
       // Handle encryption key rotation from server
       final newKey = res['encryption_key'] as String?;
       if (newKey != null) {
@@ -3007,9 +3574,11 @@ class GameNotifier extends Notifier<GameState> {
               : <String>[];
           if (!keys.contains(newKey)) keys.add(newKey);
           await ServerService.saveGuildEncryptionKeys(guildId, keys);
-          await ChatService.joinGuildRoom(guildId, encryptionKey: newKey, encryptionKeys: keys);
+          await ChatService.joinGuildRoom(guildId,
+              encryptionKey: newKey, encryptionKeys: keys);
         }
-        debugPrint('demoteMember: encryption key rotated and cached in secure storage');
+        debugPrint(
+            'demoteMember: encryption key rotated and cached in secure storage');
       }
       await _refreshGuildData(guildId);
     }
@@ -3017,7 +3586,8 @@ class GameNotifier extends Notifier<GameState> {
 
   Future<void> transferOwnership(String guildId, String targetUid) async {
     final res = await ServerService.transferOwnership(guildId, targetUid);
-    if (res != null && await _notifyServerResult(res, _t.notif('guildTransferFail'))) {
+    if (res != null &&
+        await _notifyServerResult(res, _t.notif('guildTransferFail'))) {
       // Handle encryption key rotation from server
       final newKey = res['encryption_key'] as String?;
       if (newKey != null) {
@@ -3028,15 +3598,18 @@ class GameNotifier extends Notifier<GameState> {
               : <String>[];
           if (!keys.contains(newKey)) keys.add(newKey);
           await ServerService.saveGuildEncryptionKeys(guildId, keys);
-          await ChatService.joinGuildRoom(guildId, encryptionKey: newKey, encryptionKeys: keys);
+          await ChatService.joinGuildRoom(guildId,
+              encryptionKey: newKey, encryptionKeys: keys);
         }
-        debugPrint('transferOwnership: encryption key rotated and cached in secure storage');
+        debugPrint(
+            'transferOwnership: encryption key rotated and cached in secure storage');
       }
       await _refreshGuildData(guildId);
     }
   }
 
-  Future<void> updateGuildSettings(String guildId, {
+  Future<void> updateGuildSettings(
+    String guildId, {
     String? name,
     String? description,
     String? logoUrl,
@@ -3044,7 +3617,8 @@ class GameNotifier extends Notifier<GameState> {
     int? minLevel,
     int? maxMembers,
   }) async {
-    final res = await ServerService.updateGuild(guildId,
+    final res = await ServerService.updateGuild(
+      guildId,
       name: name,
       description: description,
       logoUrl: logoUrl,
@@ -3089,17 +3663,19 @@ class GameNotifier extends Notifier<GameState> {
     }
   }
 
-  Future<void> createGuildQuest(String guildId, {
+  Future<void> createGuildQuest(
+    String guildId, {
     required String title,
     required String description,
     required int xpReward,
     required int coinReward,
   }) async {
-    final res = await ServerService.createGuildQuest(guildId, title, description, xpReward, coinReward);
+    final res = await ServerService.createGuildQuest(
+        guildId, title, description, xpReward, coinReward);
     if (await _notifyServerResult(res, _t.notif('guildQuestCreateFail'))) {
       await loadGuildQuests(guildId);
       NotificationService.showFeedback(
-        _t.success, _t.notif('guildQuestCreated'));
+          _t.success, _t.notif('guildQuestCreated'));
     }
   }
 
@@ -3108,7 +3684,7 @@ class GameNotifier extends Notifier<GameState> {
     if (await _notifyServerResult(res, _t.notif('guildQuestCompleteFail'))) {
       await loadGuildQuests(guildId);
       NotificationService.showFeedback(
-        _t.success, _t.notif('guildQuestCompleted'));
+          _t.success, _t.notif('guildQuestCompleted'));
     }
   }
 
@@ -3117,7 +3693,7 @@ class GameNotifier extends Notifier<GameState> {
     if (await _notifyServerResult(res, _t.notif('guildQuestCancelFail'))) {
       await loadGuildQuests(guildId);
       NotificationService.showFeedback(
-        _t.success, _t.notif('guildQuestCancelled'));
+          _t.success, _t.notif('guildQuestCancelled'));
     }
   }
 
@@ -3152,14 +3728,16 @@ class GameNotifier extends Notifier<GameState> {
     } catch (_) {}
     final data = await ServerService.getLeaderboard();
     if (data != null) {
-      final entries = data.map((e) => LeaderboardEntry(
-        pseudo: (e['username'] ?? e['pseudo'] ?? '?').toString(),
-        level: (e['level'] as num?)?.toInt() ?? 1,
-        totalXp: (e['xp'] ?? e['totalXp'] as num?)?.toInt() ?? 0,
-        streak: (e['streak'] as num?)?.toInt() ?? 0,
-      )).toList();
+      final entries = data.map(LeaderboardEntry.fromJson).toList();
       state = state.copyWith(leaderboard: entries);
     }
+  }
+
+  /// Recherche un joueur par pseudo et renvoie son rang mondial.
+  Future<List<LeaderboardEntry>?> searchLeaderboard(String query) async {
+    final data = await ServerService.searchLeaderboard(query);
+    if (data == null) return null;
+    return data.map(LeaderboardEntry.fromJson).toList();
   }
 
   // ====== PROFIL PUBLIC ======
@@ -3222,9 +3800,10 @@ class GameNotifier extends Notifier<GameState> {
     for (int attempt = 1; attempt <= maxAttempts; attempt++) {
       success = ChatService.sendMessage(trimmed);
       if (success) break;
-      
+
       if (attempt < maxAttempts) {
-        debugPrint('sendGuildMessage: attempt $attempt failed, refreshing key and retrying...');
+        debugPrint(
+            'sendGuildMessage: attempt $attempt failed, refreshing key and retrying...');
         // Re-fetch encryption key and re-join room
         await _refreshGuildEncryptionKey(guildId);
         await Future.delayed(const Duration(milliseconds: 500));
@@ -3234,9 +3813,11 @@ class GameNotifier extends Notifier<GameState> {
     if (!success) {
       // Remove temp message on failure and show error
       state = state.copyWith(
-        guildMessages: state.guildMessages.where((m) => m.id != tempId).toList(),
+        guildMessages:
+            state.guildMessages.where((m) => m.id != tempId).toList(),
       );
-      debugPrint('sendGuildMessage: failed after $maxAttempts attempts, temp message removed');
+      debugPrint(
+          'sendGuildMessage: failed after $maxAttempts attempts, temp message removed');
       NotificationService.showFeedback('Chat', _t.notif('chatSendFail'));
     }
   }
@@ -3250,15 +3831,19 @@ class GameNotifier extends Notifier<GameState> {
   void _addWeeklyXp(int amount) {
     if (amount <= 0) return;
     final now = DateTime.now();
-    final thisMonday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
+    final today = dateOnly(now, dayEndHour: _dayEndHour);
+    final thisMonday =
+        DateTime(today.year, today.month, today.day - (today.weekday - 1));
     final lastWeekStart = state.lastWeeklyLogWeekStart;
 
-    bool newWeek = lastWeekStart == null || !isSameDay(lastWeekStart, thisMonday);
+    bool newWeek =
+        lastWeekStart == null || !isSameDay(lastWeekStart, thisMonday);
     if (newWeek) {
-      state = state.copyWith(weeklyXpLog: List.filled(7, 0), lastWeeklyLogWeekStart: thisMonday);
+      state = state.copyWith(
+          weeklyXpLog: List.filled(7, 0), lastWeeklyLogWeekStart: thisMonday);
     }
 
-    final idx = now.weekday - 1; // Monday=0 … Sunday=6
+    final idx = today.weekday - 1; // Monday=0 … Sunday=6
     var log = List<int>.from(state.weeklyXpLog);
     if (log.length != 7) log = List.filled(7, 0);
     log[idx] += amount;
@@ -3266,7 +3851,8 @@ class GameNotifier extends Notifier<GameState> {
   }
 }
 
-final gameProvider = NotifierProvider<GameNotifier, GameState>(GameNotifier.new);
+final gameProvider =
+    NotifierProvider<GameNotifier, GameState>(GameNotifier.new);
 
 enum ServerStatus {
   unknown,
@@ -3275,7 +3861,8 @@ enum ServerStatus {
   disconnected,
 }
 
-  class ServerStatusNotifier extends Notifier<ServerStatus> with WidgetsBindingObserver {
+class ServerStatusNotifier extends Notifier<ServerStatus>
+    with WidgetsBindingObserver {
   Timer? _timer;
   bool _paused = false;
 
@@ -3316,7 +3903,10 @@ enum ServerStatus {
       if (!ref.mounted) return;
       if (res != null) {
         final status = res['status'] as String?;
-        if (status == 'ok' || status == 'registered' || status == 'existing' || status == 'created') {
+        if (status == 'ok' ||
+            status == 'registered' ||
+            status == 'existing' ||
+            status == 'created') {
           state = ServerStatus.connected;
         } else {
           state = ServerStatus.warning;
@@ -3330,4 +3920,6 @@ enum ServerStatus {
   }
 }
 
-final serverStatusProvider = NotifierProvider<ServerStatusNotifier, ServerStatus>(ServerStatusNotifier.new);
+final serverStatusProvider =
+    NotifierProvider<ServerStatusNotifier, ServerStatus>(
+        ServerStatusNotifier.new);

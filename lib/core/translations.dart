@@ -160,6 +160,9 @@ class Translations {
 
   // Calendar
   String get calendarPlanning => get('calendarPlanning');
+  String get calendarFormatMonth => get('calendarFormatMonth');
+  String get calendarFormatTwoWeeks => get('calendarFormatTwoWeeks');
+  String get calendarFormatWeek => get('calendarFormatWeek');
   String get noEvents => get('noEvents');
   String get allDay => get('allDay');
   String get betLabel => get('betLabel');
@@ -188,6 +191,7 @@ class Translations {
 
   // Shop
   String get shop => get('shop');
+  String get shopPreview => get('shopPreview');
   String get buy => get('buy');
   String get notEnoughCoins => get('notEnoughCoins');
   String get streakFreezeLabel => get('streakFreezeLabel');
@@ -460,6 +464,31 @@ class Translations {
   String get copied => get('copied');
   String get referralShare => get('referralShare');
   String get referralShareSubject => get('referralShareSubject');
+  String get referralNetworkError => get('referralNetworkError');
+
+  // Fin de journée décalée
+  String get dayEndSection => get('dayEndSection');
+  String get dayEndLabel => get('dayEndLabel');
+  String get dayEndDesc => get('dayEndDesc');
+  String get dayEndMidnight => get('dayEndMidnight');
+  String dayEndAt(int hour) => notif('dayEndAt', {'hour': hour});
+  String get dayEndCustom => get('dayEndCustom');
+
+  // Police adaptée à la dyslexie (OpenDyslexic)
+  String get dyslexiaMode => get('dyslexiaMode');
+
+  // Carte de progression partageable
+  String get shareProgress => get('shareProgress');
+  String get shareProgressTitle => get('shareProgressTitle');
+  String get shareProgressSubject => get('shareProgressSubject');
+  String get shareCopied => get('shareCopied');
+  String get copySummary => get('copySummary');
+
+  // Classement : recherche de joueur
+  String get searchPlayer => get('searchPlayer');
+  String get searchResults => get('searchResults');
+  String get noPlayerFound => get('noPlayerFound');
+  String get leaderboardOffline => get('leaderboardOffline');
 
   // Others
   String get globalLeaderboard => get('globalLeaderboard');
@@ -688,6 +717,9 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'deuteranopia': 'Deutéranopie (vert)',
     'tritanopia': 'Tritanopie (bleu)',
     'calendarPlanning': 'CALENDRIER & PLANNING',
+    'calendarFormatMonth': 'Mois',
+    'calendarFormatTwoWeeks': '2 semaines',
+    'calendarFormatWeek': 'Semaine',
     'noEvents': 'Aucun événement pour ce jour',
     'allDay': 'Toute la journée',
     'betLabel': 'PARI',
@@ -1032,6 +1064,12 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'shop_hat_3_desc': 'Une couronne de roi',
     'shop_acc_3_name': 'Diadème Étincelant',
     'shop_acc_3_desc': 'Un diadème précieux',
+    'shop_acc_1_name': 'Lunettes',
+    'shop_acc_1_desc': 'Des lunettes élégantes',
+    'shop_acc_2_name': 'Masque',
+    'shop_acc_2_desc': 'Un masque mystérieux',
+    'shop_hat_2_name': 'Chapeau',
+    'shop_hat_2_desc': 'Un chapeau classique',
     'shop_hat_4_name': 'Salière Aventurier',
     'shop_hat_4_desc': 'Une salière pratique',
     'shop_hat_5_name': 'Chapeau Magique',
@@ -1228,6 +1266,9 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'deuteranopia': 'Deuteranopia (green)',
     'tritanopia': 'Tritanopia (blue)',
     'calendarPlanning': 'CALENDAR & PLANNING',
+    'calendarFormatMonth': 'Month',
+    'calendarFormatTwoWeeks': '2 weeks',
+    'calendarFormatWeek': 'Week',
     'noEvents': 'No events for this day',
     'allDay': 'All day',
     'betLabel': 'BET',
@@ -1572,6 +1613,12 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'shop_hat_3_desc': 'A king\'s crown',
     'shop_acc_3_name': 'Sparkling Diadem',
     'shop_acc_3_desc': 'A precious diadem',
+    'shop_acc_1_name': 'Glasses',
+    'shop_acc_1_desc': 'Stylish glasses',
+    'shop_acc_2_name': 'Mask',
+    'shop_acc_2_desc': 'A mysterious mask',
+    'shop_hat_2_name': 'Hat',
+    'shop_hat_2_desc': 'A classic hat',
     'shop_hat_4_name': 'Explorer\'s Cap',
     'shop_hat_4_desc': 'A practical explorer cap',
     'shop_hat_5_name': 'Magic Hat',
@@ -1877,6 +1924,9 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'buy': 'Comprar',
     'calendar': 'Calendario',
     'calendarPlanning': 'CALENDARIO Y PLANIFICACIÓN',
+    'calendarFormatMonth': 'Mes',
+    'calendarFormatTwoWeeks': '2 semanas',
+    'calendarFormatWeek': 'Semana',
     'cancel': 'Cancelar',
     'cat_Créativité': 'Creatividad',
     'cat_Discipline': 'Disciplina',
@@ -2062,6 +2112,12 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'shop_hat_3_desc': 'Una corona de rey',
     'shop_acc_3_name': 'Diadema Brillante',
     'shop_acc_3_desc': 'Una diadema preciosa',
+    'shop_acc_1_name': 'Gafas',
+    'shop_acc_1_desc': 'Gafas elegantes',
+    'shop_acc_2_name': 'Máscara',
+    'shop_acc_2_desc': 'Una máscara misteriosa',
+    'shop_hat_2_name': 'Sombrero',
+    'shop_hat_2_desc': 'Un sombrero clásico',
     'shop_hat_4_name': 'Gorra Explorador',
     'shop_hat_4_desc': 'Una gorra práctica',
     'shop_hat_5_name': 'Sombrero Mágico',
@@ -2351,6 +2407,9 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'buy': '购买',
     'calendar': '日历',
     'calendarPlanning': '日历与计划',
+    'calendarFormatMonth': '月',
+    'calendarFormatTwoWeeks': '2周',
+    'calendarFormatWeek': '周',
     'cancel': '取消',
     'cat_Créativité': '创造力',
     'cat_Discipline': '纪律',
@@ -2538,6 +2597,12 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'shop_hat_3_desc': '国王的皇冠',
     'shop_acc_3_name': '闪耀头饰',
     'shop_acc_3_desc': '珍贵的头饰',
+    'shop_acc_1_name': '眼镜',
+    'shop_acc_1_desc': '时尚的眼镜',
+    'shop_acc_2_name': '面具',
+    'shop_acc_2_desc': '神秘的面具',
+    'shop_hat_2_name': '帽子',
+    'shop_hat_2_desc': '一顶经典的帽子',
     'shop_hat_4_name': '探险帽',
     'shop_hat_4_desc': '实用的探险帽',
     'shop_hat_5_name': '魔法帽',
@@ -2792,6 +2857,9 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'buy': 'खरीदें',
     'calendar': 'कैलेंडर',
     'calendarPlanning': 'कैलेंडर और योजना',
+    'calendarFormatMonth': 'महीना',
+    'calendarFormatTwoWeeks': '2 सप्ताह',
+    'calendarFormatWeek': 'सप्ताह',
     'cancel': 'रद्द करें',
     'cat_Créativité': 'रचनात्मकता',
     'cat_Discipline': 'अनुशासन',
@@ -2980,6 +3048,12 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'shop_hat_3_desc': 'राजा का मुकुट',
     'shop_acc_3_name': 'चमकदार मुकुट',
     'shop_acc_3_desc': 'कीमती मुकुट',
+    'shop_acc_1_name': 'चश्मा',
+    'shop_acc_1_desc': 'स्टाइलिश चश्मा',
+    'shop_acc_2_name': 'मुखौटा',
+    'shop_acc_2_desc': 'एक रहस्यमय मुखौटा',
+    'shop_hat_2_name': 'टोपी',
+    'shop_hat_2_desc': 'एक क्लासिक टोपी',
     'shop_hat_4_name': 'अन्वेषक टोपी',
     'shop_hat_4_desc': 'व्यावहारिक टोपी',
     'shop_hat_5_name': 'जादुई टोपी',
@@ -3234,6 +3308,9 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'buy': 'شراء',
     'calendar': 'التقويم',
     'calendarPlanning': 'التقويم والتخطيط',
+    'calendarFormatMonth': 'شهر',
+    'calendarFormatTwoWeeks': 'أسبوعان',
+    'calendarFormatWeek': 'أسبوع',
     'cancel': 'إلغاء',
     'cat_Créativité': 'إبداع',
     'cat_Discipline': 'انضباط',
@@ -3422,6 +3499,12 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'shop_hat_3_desc': 'تاج الملك',
     'shop_acc_3_name': 'تاج لامع',
     'shop_acc_3_desc': 'تاج ثمين',
+    'shop_acc_1_name': 'نظارات',
+    'shop_acc_1_desc': 'نظارات أنيقة',
+    'shop_acc_2_name': 'قناع',
+    'shop_acc_2_desc': 'قناع غامض',
+    'shop_hat_2_name': 'قبعة',
+    'shop_hat_2_desc': 'قبعة كلاسيكية',
     'shop_hat_4_name': 'قبعة المستكشف',
     'shop_hat_4_desc': 'قبعة عملية',
     'shop_hat_5_name': 'قبعة سحرية',
@@ -3676,6 +3759,9 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'buy': 'Comprar',
     'calendar': 'Calendário',
     'calendarPlanning': 'CALENDÁRIO E PLANEJAMENTO',
+    'calendarFormatMonth': 'Mês',
+    'calendarFormatTwoWeeks': '2 semanas',
+    'calendarFormatWeek': 'Semana',
     'cancel': 'Cancelar',
     'cat_Créativité': 'Criatividade',
     'cat_Discipline': 'Disciplina',
@@ -3864,6 +3950,12 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'shop_hat_3_desc': 'Coroa de rei',
     'shop_acc_3_name': 'Diadema Brilhante',
     'shop_acc_3_desc': 'Diadema precioso',
+    'shop_acc_1_name': 'Óculos',
+    'shop_acc_1_desc': 'Óculos elegantes',
+    'shop_acc_2_name': 'Máscara',
+    'shop_acc_2_desc': 'Uma máscara misteriosa',
+    'shop_hat_2_name': 'Chapéu',
+    'shop_hat_2_desc': 'Um chapéu clássico',
     'shop_hat_4_name': 'Boné Explorador',
     'shop_hat_4_desc': 'Boné prático',
     'shop_hat_5_name': 'Chapéu Mágico',
@@ -4118,6 +4210,9 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'buy': 'Купить',
     'calendar': 'Календарь',
     'calendarPlanning': 'КАЛЕНДАРЬ И ПЛАНИРОВАНИЕ',
+    'calendarFormatMonth': 'Месяц',
+    'calendarFormatTwoWeeks': '2 недели',
+    'calendarFormatWeek': 'Неделя',
     'cancel': 'Отмена',
     'cat_Créativité': 'Творчество',
     'cat_Discipline': 'Дисциплина',
@@ -4306,6 +4401,12 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'shop_hat_3_desc': 'Корона короля',
     'shop_acc_3_name': 'Сверкающая диадема',
     'shop_acc_3_desc': 'Драгоценная диадема',
+    'shop_acc_1_name': 'Очки',
+    'shop_acc_1_desc': 'Стильные очки',
+    'shop_acc_2_name': 'Маска',
+    'shop_acc_2_desc': 'Таинственная маска',
+    'shop_hat_2_name': 'Шляпа',
+    'shop_hat_2_desc': 'Классическая шляпа',
     'shop_hat_4_name': 'Кепка исследователя',
     'shop_hat_4_desc': 'Практичная кепка',
     'shop_hat_5_name': 'Волшебная шляпа',
@@ -4560,6 +4661,9 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'buy': 'Kaufen',
     'calendar': 'Kalender',
     'calendarPlanning': 'KALENDER & PLANUNG',
+    'calendarFormatMonth': 'Monat',
+    'calendarFormatTwoWeeks': '2 Wochen',
+    'calendarFormatWeek': 'Woche',
     'cancel': 'Abbrechen',
     'cat_Créativité': 'Kreativität',
     'cat_Discipline': 'Disziplin',
@@ -4748,6 +4852,12 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'shop_hat_3_desc': 'Krone des Königs',
     'shop_acc_3_name': 'Funkelndes Diadem',
     'shop_acc_3_desc': 'Kostbares Diadem',
+    'shop_acc_1_name': 'Brille',
+    'shop_acc_1_desc': 'Stilvolle Brille',
+    'shop_acc_2_name': 'Maske',
+    'shop_acc_2_desc': 'Eine geheimnisvolle Maske',
+    'shop_hat_2_name': 'Hut',
+    'shop_hat_2_desc': 'Ein klassischer Hut',
     'shop_hat_4_name': 'Entdeckermütze',
     'shop_hat_4_desc': 'Praktische Entdeckermütze',
     'shop_hat_5_name': 'Zauberhut',
@@ -5002,6 +5112,9 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'buy': '購入',
     'calendar': 'カレンダー',
     'calendarPlanning': 'カレンダー＆計画',
+    'calendarFormatMonth': '月',
+    'calendarFormatTwoWeeks': '2週間',
+    'calendarFormatWeek': '週',
     'cancel': 'キャンセル',
     'cat_Créativité': '創造性',
     'cat_Discipline': '自律',
@@ -5189,6 +5302,12 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'shop_hat_3_desc': '王の冠',
     'shop_acc_3_name': '輝くティアラ',
     'shop_acc_3_desc': '貴重なティアラ',
+    'shop_acc_1_name': 'メガネ',
+    'shop_acc_1_desc': 'おしゃれなメガネ',
+    'shop_acc_2_name': 'マスク',
+    'shop_acc_2_desc': '神秘的なマスク',
+    'shop_hat_2_name': '帽子',
+    'shop_hat_2_desc': 'クラシックな帽子',
     'shop_hat_4_name': '探検帽',
     'shop_hat_4_desc': '実用的な探検帽',
     'shop_hat_5_name': '魔法の帽子',
@@ -5443,6 +5562,9 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'buy': 'Mua',
     'calendar': 'Lịch',
     'calendarPlanning': 'LỊCH & KẾ HOẠCH',
+    'calendarFormatMonth': 'Tháng',
+    'calendarFormatTwoWeeks': '2 tuần',
+    'calendarFormatWeek': 'Tuần',
     'cancel': 'Hủy',
     'cat_Créativité': 'Sáng tạo',
     'cat_Discipline': 'Kỷ luật',
@@ -5631,6 +5753,12 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'shop_hat_3_desc': 'Vương miện của vua',
     'shop_acc_3_name': 'Vương miện Lấp lánh',
     'shop_acc_3_desc': 'Vương miện quý giá',
+    'shop_acc_1_name': 'Kính',
+    'shop_acc_1_desc': 'Kính thời trang',
+    'shop_acc_2_name': 'Mặt nạ',
+    'shop_acc_2_desc': 'Mặt nạ bí ẩn',
+    'shop_hat_2_name': 'Mũ',
+    'shop_hat_2_desc': 'Mũ cổ điển',
     'shop_hat_4_name': 'Mũ Thám hiểm',
     'shop_hat_4_desc': 'Mũ thực dụng',
     'shop_hat_5_name': 'Mũ Phép thuật',
@@ -5885,6 +6013,9 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'buy': 'Satın al',
     'calendar': 'Takvim',
     'calendarPlanning': 'TAKVİM & PLANLAMA',
+    'calendarFormatMonth': 'Ay',
+    'calendarFormatTwoWeeks': '2 hafta',
+    'calendarFormatWeek': 'Hafta',
     'cancel': 'İptal',
     'cat_Créativité': 'Yaratıcılık',
     'cat_Discipline': 'Disiplin',
@@ -6073,6 +6204,12 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'shop_hat_3_desc': 'Kral tacı',
     'shop_acc_3_name': 'Parlayan Taç',
     'shop_acc_3_desc': 'Değerli taç',
+    'shop_acc_1_name': 'Gözlük',
+    'shop_acc_1_desc': 'Şık gözlük',
+    'shop_acc_2_name': 'Maske',
+    'shop_acc_2_desc': 'Gizemli bir maske',
+    'shop_hat_2_name': 'Şapka',
+    'shop_hat_2_desc': 'Klasik bir şapka',
     'shop_hat_4_name': 'Kaşif Şapkası',
     'shop_hat_4_desc': 'Pratik kaşif şapkası',
     'shop_hat_5_name': 'Sihirli Şapka',
@@ -6327,6 +6464,9 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'buy': 'Beli',
     'calendar': 'Kalender',
     'calendarPlanning': 'KALENDER & PERENCANAAN',
+    'calendarFormatMonth': 'Bulan',
+    'calendarFormatTwoWeeks': '2 minggu',
+    'calendarFormatWeek': 'Minggu',
     'cancel': 'Batal',
     'cat_Créativité': 'Kreativitas',
     'cat_Discipline': 'Disiplin',
@@ -6515,6 +6655,12 @@ final Map<String, Map<String, String>> _baseTranslationsData = {
     'shop_hat_3_desc': 'Mahkota raja',
     'shop_acc_3_name': 'Diadem Berkilau',
     'shop_acc_3_desc': 'Diadem berharga',
+    'shop_acc_1_name': 'Kacamata',
+    'shop_acc_1_desc': 'Kacamata bergaya',
+    'shop_acc_2_name': 'Topeng',
+    'shop_acc_2_desc': 'Topeng misterius',
+    'shop_hat_2_name': 'Topi',
+    'shop_hat_2_desc': 'Topi klasik',
     'shop_hat_4_name': 'Topi Penjelajah',
     'shop_hat_4_desc': 'Topi praktis penjelajah',
     'shop_hat_5_name': 'Topi Sihir',
@@ -7239,16 +7385,19 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'previewLocked': 'Aperçu — verrouillé',
     'previewHint': 'Vous pouvez regarder. Débloquez la pièce pour l\'équiper.',
     'previewClose': 'Fermer l\'aperçu',
+    'shopPreview': 'Aperçu',
   },
   'en': {
     'previewLocked': 'Preview — locked',
     'previewHint': 'You can look. Unlock the item to equip it.',
     'previewClose': 'Close preview',
+    'shopPreview': 'Preview',
   },
   'es': {
     'previewLocked': 'Vista previa — bloqueado',
     'previewHint': 'Puedes mirar. Desbloquea la pieza para equiparla.',
     'previewClose': 'Cerrar vista previa',
+    'shopPreview': 'Vista previa',
     'donate': 'Hacer una donación',
     'donateDesc': 'Apoya el desarrollo de la aplicación',
     'guildOffline': 'Sin conexión — datos en caché',
@@ -7267,6 +7416,7 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'previewLocked': '预览 — 未解锁',
     'previewHint': '可以预览。解锁后即可装备。',
     'previewClose': '关闭预览',
+    'shopPreview': '预览',
     'donate': '捐赠',
     'donateDesc': '支持应用开发',
     'guildOffline': '离线 — 使用缓存数据',
@@ -7318,6 +7468,7 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'previewLocked': 'पूर्वावलोकन — लॉक',
     'previewHint': 'देख सकते हैं। पहनने के लिए अनलॉक करें।',
     'previewClose': 'पूर्वावलोकन बंद करें',
+    'shopPreview': 'पूर्वावलोकन',
     'donate': 'दान करें',
     'donateDesc': 'ऐप के विकास का समर्थन करें',
     'guildOffline': 'ऑफ़लाइन — कैश डेटा',
@@ -7369,6 +7520,7 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'previewLocked': 'معاينة — مقفل',
     'previewHint': 'يمكنك المشاهدة. افتح العنصر للارتداء.',
     'previewClose': 'إغلاق المعاينة',
+    'shopPreview': 'معاينة',
     'donate': 'تبرّع',
     'donateDesc': 'ادعم تطوير التطبيق',
     'guildOffline': 'غير متصل — بيانات مخزنة',
@@ -7420,6 +7572,7 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'previewLocked': 'Pré-visualização — bloqueado',
     'previewHint': 'Pode ver. Desbloqueie a peça para equipar.',
     'previewClose': 'Fechar pré-visualização',
+    'shopPreview': 'Pré-visualização',
     'donate': 'Fazer uma doação',
     'donateDesc': 'Apoie o desenvolvimento da aplicação',
     'guildOffline': 'Sem ligação — dados em cache',
@@ -7471,6 +7624,7 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'previewLocked': 'Просмотр — закрыто',
     'previewHint': 'Можно посмотреть. Откройте предмет, чтобы надеть.',
     'previewClose': 'Закрыть просмотр',
+    'shopPreview': 'Просмотр',
     'donate': 'Поддержать',
     'donateDesc': 'Поддержите развитие приложения',
     'guildOffline': 'Не в сети — данные из кэша',
@@ -7522,6 +7676,7 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'previewLocked': 'Vorschau — gesperrt',
     'previewHint': 'Du kannst schauen. Schalte das Teil frei, um es anzulegen.',
     'previewClose': 'Vorschau schließen',
+    'shopPreview': 'Vorschau',
     'donate': 'Spenden',
     'donateDesc': 'Unterstütze die Entwicklung der App',
     'guildOffline': 'Offline — Daten aus dem Cache',
@@ -7573,6 +7728,7 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'previewLocked': 'プレビュー — ロック中',
     'previewHint': '見ることはできます。解除すると装備できます。',
     'previewClose': 'プレビューを閉じる',
+    'shopPreview': 'プレビュー',
     'donate': '寄付する',
     'donateDesc': 'アプリの開発を支援する',
     'guildOffline': 'オフライン — キャッシュデータ',
@@ -7624,6 +7780,7 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'previewLocked': 'Xem trước — đã khóa',
     'previewHint': 'Bạn có thể xem. Mở khóa để trang bị.',
     'previewClose': 'Đóng xem trước',
+    'shopPreview': 'Xem trước',
     'donate': 'Quyên góp',
     'donateDesc': 'Ủng hộ phát triển ứng dụng',
     'guildOffline': 'Ngoại tuyến — dữ liệu trong bộ nhớ tạm',
@@ -7675,6 +7832,7 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'previewLocked': 'Önizleme — kilitli',
     'previewHint': 'Bakabilirsin. Kuşanmak için parçayı aç.',
     'previewClose': 'Önizlemeyi kapat',
+    'shopPreview': 'Önizleme',
     'donate': 'Bağış yap',
     'donateDesc': 'Uygulama geliştirmesini destekle',
     'guildOffline': 'Çevrimdışı — önbellek verileri',
@@ -7726,6 +7884,7 @@ const Map<String, Map<String, String>> _extraTranslations = {
     'previewLocked': 'Pratinjau — terkunci',
     'previewHint': 'Anda bisa melihat. Buka bagian ini untuk memakainya.',
     'previewClose': 'Tutup pratinjau',
+    'shopPreview': 'Pratinjau',
     'donate': 'Beri donasi',
     'donateDesc': 'Dukung pengembangan aplikasi',
     'guildOffline': 'Luring — data tembolok',
@@ -8037,8 +8196,315 @@ Map<String, Map<String, String>> _mergeTranslations(
   return merged;
 }
 
-final Map<String, Map<String, String>> _translationsData =
-    _mergeTranslations(_baseTranslationsData);
+/// Textes de la version 1.1.1 : fin de journée décalée, carte de progression
+/// partageable, recherche dans le classement, parrainage hors ligne.
+const Map<String, Map<String, String>> _v111Translations = {
+  'fr': {
+    'dayEndSection': 'JOURNÉE',
+    'dayEndLabel': 'Fin de journée',
+    'dayEndDesc':
+        'Les quêtes, le combo et la série changent de jour à cette heure.',
+    'dayEndMidnight': 'Minuit (00:00)',
+    'dayEndAt': 'À {hour} h',
+    'dayEndCustom': 'Choisir une autre heure…',
+    'dyslexiaMode': 'Police dyslexie',
+    'shareProgress': 'Partager ma progression',
+    'shareProgressTitle': 'Ma progression',
+    'shareProgressSubject': 'Ma progression Life RPG',
+    'shareSummary':
+        'Regarde ma progression sur Life RPG : niveau {level}, {xp} XP, série de {streak} jours !',
+    'shareCopied': 'Résumé copié !',
+    'copySummary': 'Copier le résumé',
+    'searchPlayer': 'Rechercher un joueur',
+    'searchResults': 'Résultats',
+    'noPlayerFound': 'Aucun joueur trouvé.',
+    'leaderboardOffline':
+        'Classement indisponible. Vérifiez votre connexion et réessayez.',
+    'referralNetworkError':
+        'Connexion impossible. Vérifiez votre réseau et réessayez.',
+  },
+  'en': {
+    'dayEndSection': 'DAY',
+    'dayEndLabel': 'Day end',
+    'dayEndDesc':
+        'Quests, combo and streak roll over to the next day at this time.',
+    'dayEndMidnight': 'Midnight (00:00)',
+    'dayEndAt': 'At {hour}:00',
+    'dayEndCustom': 'Choose another time…',
+    'dyslexiaMode': 'Dyslexia-friendly font',
+    'shareProgress': 'Share my progress',
+    'shareProgressTitle': 'My progress',
+    'shareProgressSubject': 'My Life RPG progress',
+    'shareSummary':
+        'Check out my progress on Life RPG: level {level}, {xp} XP, {streak}-day streak!',
+    'shareCopied': 'Summary copied!',
+    'copySummary': 'Copy summary',
+    'searchPlayer': 'Search a player',
+    'searchResults': 'Results',
+    'noPlayerFound': 'No player found.',
+    'leaderboardOffline':
+        'Leaderboard unavailable. Check your connection and try again.',
+    'referralNetworkError':
+        'Connection failed. Check your network and try again.',
+  },
+  'es': {
+    'dayEndSection': 'DÍA',
+    'dayEndLabel': 'Fin del día',
+    'dayEndDesc':
+        'Las misiones, el combo y la racha cambian de día a esta hora.',
+    'dayEndMidnight': 'Medianoche (00:00)',
+    'dayEndAt': 'A las {hour}:00',
+    'dayEndCustom': 'Elegir otra hora…',
+    'dyslexiaMode': 'Fuente para dislexia',
+    'shareProgress': 'Compartir mi progreso',
+    'shareProgressTitle': 'Mi progreso',
+    'shareProgressSubject': 'Mi progreso en Life RPG',
+    'shareSummary':
+        'Mira mi progreso en Life RPG: nivel {level}, {xp} XP, racha de {streak} días.',
+    'shareCopied': '¡Resumen copiado!',
+    'copySummary': 'Copiar resumen',
+    'searchPlayer': 'Buscar un jugador',
+    'searchResults': 'Resultados',
+    'noPlayerFound': 'No se encontró ningún jugador.',
+    'leaderboardOffline':
+        'Clasificación no disponible. Comprueba tu conexión e inténtalo de nuevo.',
+    'referralNetworkError':
+        'Conexión imposible. Comprueba tu red e inténtalo de nuevo.',
+  },
+  'zh': {
+    'dayEndSection': '每日',
+    'dayEndLabel': '一天结束时间',
+    'dayEndDesc': '任务、连击和连续天数将在此时间切换到下一天。',
+    'dayEndMidnight': '午夜 (00:00)',
+    'dayEndAt': '{hour}:00',
+    'dayEndCustom': '选择其他时间…',
+    'dyslexiaMode': '阅读障碍友好字体',
+    'shareProgress': '分享我的进度',
+    'shareProgressTitle': '我的进度',
+    'shareProgressSubject': '我的 Life RPG 进度',
+    'shareSummary':
+        '看看我在 Life RPG 的进度：等级 {level}，{xp} XP，连续 {streak} 天！',
+    'shareCopied': '摘要已复制！',
+    'copySummary': '复制摘要',
+    'searchPlayer': '搜索玩家',
+    'searchResults': '结果',
+    'noPlayerFound': '未找到玩家。',
+    'leaderboardOffline': '排行榜不可用。请检查网络后重试。',
+    'referralNetworkError': '连接失败。请检查网络后重试。',
+  },
+  'hi': {
+    'dayEndSection': 'दिन',
+    'dayEndLabel': 'दिन का अंत',
+    'dayEndDesc': 'इस समय क्वेस्ट, कॉम्बो और स्ट्रीक अगले दिन में बदल जाते हैं।',
+    'dayEndMidnight': 'मध्यरात्रि (00:00)',
+    'dayEndAt': 'सुबह {hour}:00',
+    'dayEndCustom': 'दूसरा समय चुनें…',
+    'dyslexiaMode': 'डिस्लेक्सिया-अनुकूल फ़ॉन्ट',
+    'shareProgress': 'मेरी प्रगति साझा करें',
+    'shareProgressTitle': 'मेरी प्रगति',
+    'shareProgressSubject': 'मेरी Life RPG प्रगति',
+    'shareSummary':
+        'Life RPG पर मेरी प्रगति देखें: स्तर {level}, {xp} XP, {streak} दिन की स्ट्रीक!',
+    'shareCopied': 'सारांश कॉपी हो गया!',
+    'copySummary': 'सारांश कॉपी करें',
+    'searchPlayer': 'खिलाड़ी खोजें',
+    'searchResults': 'परिणाम',
+    'noPlayerFound': 'कोई खिलाड़ी नहीं मिला।',
+    'leaderboardOffline': 'रैंकिंग उपलब्ध नहीं। कनेक्शन जाँचें और फिर कोशिश करें।',
+    'referralNetworkError': 'कनेक्शन विफल। नेटवर्क जाँचें और फिर कोशिश करें।',
+  },
+  'ar': {
+    'dayEndSection': 'اليوم',
+    'dayEndLabel': 'نهاية اليوم',
+    'dayEndDesc': 'تتغير المهام والتتابع والستريك إلى اليوم التالي في هذا الوقت.',
+    'dayEndMidnight': 'منتصف الليل (00:00)',
+    'dayEndAt': 'الساعة {hour}:00',
+    'dayEndCustom': 'اختيار وقت آخر…',
+    'dyslexiaMode': 'خط مناسب لعسر القراءة',
+    'shareProgress': 'شارك تقدمي',
+    'shareProgressTitle': 'تقدمي',
+    'shareProgressSubject': 'تقدمي في Life RPG',
+    'shareSummary':
+        'انظر إلى تقدمي في Life RPG: المستوى {level}، {xp} XP، سلسلة {streak} أيام!',
+    'shareCopied': 'تم نسخ الملخص!',
+    'copySummary': 'نسخ الملخص',
+    'searchPlayer': 'ابحث عن لاعب',
+    'searchResults': 'النتائج',
+    'noPlayerFound': 'لم يتم العثور على لاعب.',
+    'leaderboardOffline': 'الترتيب غير متاح. تحقق من اتصالك وأعد المحاولة.',
+    'referralNetworkError': 'فشل الاتصال. تحقق من الشبكة وأعد المحاولة.',
+  },
+  'pt': {
+    'dayEndSection': 'DIA',
+    'dayEndLabel': 'Fim do dia',
+    'dayEndDesc':
+        'Missões, combo e sequência mudam de dia neste horário.',
+    'dayEndMidnight': 'Meia-noite (00:00)',
+    'dayEndAt': 'Às {hour}:00',
+    'dayEndCustom': 'Escolher outro horário…',
+    'dyslexiaMode': 'Fonte para dislexia',
+    'shareProgress': 'Compartilhar meu progresso',
+    'shareProgressTitle': 'Meu progresso',
+    'shareProgressSubject': 'Meu progresso no Life RPG',
+    'shareSummary':
+        'Veja meu progresso no Life RPG: nível {level}, {xp} XP, sequência de {streak} dias!',
+    'shareCopied': 'Resumo copiado!',
+    'copySummary': 'Copiar resumo',
+    'searchPlayer': 'Buscar um jogador',
+    'searchResults': 'Resultados',
+    'noPlayerFound': 'Nenhum jogador encontrado.',
+    'leaderboardOffline':
+        'Classificação indisponível. Verifique sua conexão e tente novamente.',
+    'referralNetworkError':
+        'Falha na conexão. Verifique sua rede e tente novamente.',
+  },
+  'ru': {
+    'dayEndSection': 'ДЕНЬ',
+    'dayEndLabel': 'Конец дня',
+    'dayEndDesc':
+        'Задания, комбо и серия переходят на следующий день в это время.',
+    'dayEndMidnight': 'Полночь (00:00)',
+    'dayEndAt': 'В {hour}:00',
+    'dayEndCustom': 'Выбрать другое время…',
+    'dyslexiaMode': 'Шрифт для дислексии',
+    'shareProgress': 'Поделиться прогрессом',
+    'shareProgressTitle': 'Мой прогресс',
+    'shareProgressSubject': 'Мой прогресс в Life RPG',
+    'shareSummary':
+        'Посмотри мой прогресс в Life RPG: уровень {level}, {xp} XP, серия {streak} дней!',
+    'shareCopied': 'Сводка скопирована!',
+    'copySummary': 'Копировать сводку',
+    'searchPlayer': 'Найти игрока',
+    'searchResults': 'Результаты',
+    'noPlayerFound': 'Игрок не найден.',
+    'leaderboardOffline':
+        'Рейтинг недоступен. Проверьте подключение и повторите попытку.',
+    'referralNetworkError':
+        'Не удалось подключиться. Проверьте сеть и повторите попытку.',
+  },
+  'de': {
+    'dayEndSection': 'TAG',
+    'dayEndLabel': 'Tagesende',
+    'dayEndDesc':
+        'Quests, Combo und Serie wechseln zu dieser Uhrzeit auf den nächsten Tag.',
+    'dayEndMidnight': 'Mitternacht (00:00)',
+    'dayEndAt': 'Um {hour}:00',
+    'dayEndCustom': 'Andere Uhrzeit wählen…',
+    'dyslexiaMode': 'Legasthenie-freundliche Schrift',
+    'shareProgress': 'Meinen Fortschritt teilen',
+    'shareProgressTitle': 'Mein Fortschritt',
+    'shareProgressSubject': 'Mein Life RPG Fortschritt',
+    'shareSummary':
+        'Schau dir meinen Fortschritt in Life RPG an: Level {level}, {xp} XP, {streak} Tage Serie!',
+    'shareCopied': 'Zusammenfassung kopiert!',
+    'copySummary': 'Zusammenfassung kopieren',
+    'searchPlayer': 'Spieler suchen',
+    'searchResults': 'Ergebnisse',
+    'noPlayerFound': 'Kein Spieler gefunden.',
+    'leaderboardOffline':
+        'Rangliste nicht verfügbar. Verbindung prüfen und erneut versuchen.',
+    'referralNetworkError':
+        'Verbindung fehlgeschlagen. Netzwerk prüfen und erneut versuchen.',
+  },
+  'ja': {
+    'dayEndSection': '1日',
+    'dayEndLabel': '1日の終わり',
+    'dayEndDesc': 'この時刻にクエスト・コンボ・連続日数が翌日に切り替わります。',
+    'dayEndMidnight': '深夜0時 (00:00)',
+    'dayEndAt': '{hour}時00分',
+    'dayEndCustom': '別の時刻を選ぶ…',
+    'dyslexiaMode': 'ディスレクシア向けフォント',
+    'shareProgress': '進捗を共有',
+    'shareProgressTitle': '私の進捗',
+    'shareProgressSubject': 'Life RPG の進捗',
+    'shareSummary':
+        'Life RPG の進捗を見てね：レベル {level}、{xp} XP、{streak}日連続！',
+    'shareCopied': '要約をコピーしました！',
+    'copySummary': '要約をコピー',
+    'searchPlayer': 'プレイヤーを検索',
+    'searchResults': '検索結果',
+    'noPlayerFound': 'プレイヤーが見つかりません。',
+    'leaderboardOffline': 'ランキングを取得できません。接続を確認して再試行してください。',
+    'referralNetworkError': '接続できません。ネットワークを確認して再試行してください。',
+  },
+  'vi': {
+    'dayEndSection': 'NGÀY',
+    'dayEndLabel': 'Kết thúc ngày',
+    'dayEndDesc':
+        'Nhiệm vụ, chuỗi combo và chuỗi ngày chuyển sang ngày mới vào giờ này.',
+    'dayEndMidnight': 'Nửa đêm (00:00)',
+    'dayEndAt': 'Lúc {hour}:00',
+    'dayEndCustom': 'Chọn giờ khác…',
+    'dyslexiaMode': 'Phông chữ cho chứng khó đọc',
+    'shareProgress': 'Chia sẻ tiến độ',
+    'shareProgressTitle': 'Tiến độ của tôi',
+    'shareProgressSubject': 'Tiến độ Life RPG của tôi',
+    'shareSummary':
+        'Xem tiến độ của tôi trên Life RPG: cấp {level}, {xp} XP, chuỗi {streak} ngày!',
+    'shareCopied': 'Đã sao chép tóm tắt!',
+    'copySummary': 'Sao chép tóm tắt',
+    'searchPlayer': 'Tìm người chơi',
+    'searchResults': 'Kết quả',
+    'noPlayerFound': 'Không tìm thấy người chơi.',
+    'leaderboardOffline':
+        'Bảng xếp hạng không khả dụng. Kiểm tra kết nối và thử lại.',
+    'referralNetworkError':
+        'Không thể kết nối. Kiểm tra mạng và thử lại.',
+  },
+  'tr': {
+    'dayEndSection': 'GÜN',
+    'dayEndLabel': 'Gün sonu',
+    'dayEndDesc':
+        'Görevler, kombo ve seri bu saatte yeni güne geçer.',
+    'dayEndMidnight': 'Gece yarısı (00:00)',
+    'dayEndAt': 'Saat {hour}:00',
+    'dayEndCustom': 'Başka bir saat seç…',
+    'dyslexiaMode': 'Disleksi dostu yazı tipi',
+    'shareProgress': 'İlerlememi paylaş',
+    'shareProgressTitle': 'İlerlemem',
+    'shareProgressSubject': 'Life RPG ilerlemem',
+    'shareSummary':
+        'Life RPG ilerlememe bak: seviye {level}, {xp} XP, {streak} günlük seri!',
+    'shareCopied': 'Özet kopyalandı!',
+    'copySummary': 'Özeti kopyala',
+    'searchPlayer': 'Oyuncu ara',
+    'searchResults': 'Sonuçlar',
+    'noPlayerFound': 'Oyuncu bulunamadı.',
+    'leaderboardOffline':
+        'Sıralama kullanılamıyor. Bağlantını kontrol et ve tekrar dene.',
+    'referralNetworkError':
+        'Bağlantı kurulamadı. Ağını kontrol et ve tekrar dene.',
+  },
+  'id': {
+    'dayEndSection': 'HARI',
+    'dayEndLabel': 'Akhir hari',
+    'dayEndDesc':
+        'Misi, kombo, dan rangkaian hari berganti ke hari berikutnya pada jam ini.',
+    'dayEndMidnight': 'Tengah malam (00:00)',
+    'dayEndAt': 'Pukul {hour}:00',
+    'dayEndCustom': 'Pilih waktu lain…',
+    'dyslexiaMode': 'Font ramah disleksia',
+    'shareProgress': 'Bagikan kemajuan saya',
+    'shareProgressTitle': 'Kemajuan saya',
+    'shareProgressSubject': 'Kemajuan Life RPG saya',
+    'shareSummary':
+        'Lihat kemajuan saya di Life RPG: level {level}, {xp} XP, rangkaian {streak} hari!',
+    'shareCopied': 'Ringkasan disalin!',
+    'copySummary': 'Salin ringkasan',
+    'searchPlayer': 'Cari pemain',
+    'searchResults': 'Hasil',
+    'noPlayerFound': 'Pemain tidak ditemukan.',
+    'leaderboardOffline':
+        'Peringkat tidak tersedia. Periksa koneksi dan coba lagi.',
+    'referralNetworkError':
+        'Koneksi gagal. Periksa jaringan dan coba lagi.',
+  },
+};
+
+final Map<String, Map<String, String>> _translationsData = {
+  ..._mergeTranslations(_baseTranslationsData).map((lang, data) =>
+      MapEntry(lang, {...data, ...?_v111Translations[lang]})),
+};
 
 final translationsProvider = Provider<Translations>((ref) {
   final locale = ref.watch(settingsProvider).locale;

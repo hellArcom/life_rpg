@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_rpg_dev/core/progression.dart';
+import 'package:life_rpg_dev/core/utils.dart';
 import 'package:life_rpg_dev/models/game_models.dart';
 import 'package:life_rpg_dev/providers/game_provider.dart';
 
@@ -200,6 +201,101 @@ void main() {
       expect(
         shouldResetCompletedQuest(QuestFrequency.once, DateTime(2020, 1, 1), now),
         isFalse,
+      );
+    });
+  });
+
+  group('Fin de journée décalée (dayEndHour)', () {
+    test('1 h du matin appartient encore à la veille avec un décalage de 4 h', () {
+      final lateNight = DateTime(2026, 12, 12, 1, 30);
+      expect(dateOnly(lateNight, dayEndHour: 4), DateTime(2026, 12, 11));
+      expect(dateOnly(lateNight), DateTime(2026, 12, 12));
+      expect(
+        isSameDay(lateNight, DateTime(2026, 12, 11, 22), dayEndHour: 4),
+        isTrue,
+      );
+      expect(isSameDay(lateNight, DateTime(2026, 12, 11, 22)), isFalse);
+      expect(
+        daysBetweenDates(
+            DateTime(2026, 12, 11, 23), lateNight, dayEndHour: 4),
+        0,
+      );
+      expect(daysBetweenDates(DateTime(2026, 12, 11, 23), lateNight), 1);
+    });
+
+    test('quête quotidienne : reset à 4 h, pas à 2 h du matin', () {
+      final done = DateTime(2026, 12, 11, 22);
+      expect(
+        shouldResetCompletedQuest(
+            QuestFrequency.daily, done, DateTime(2026, 12, 12, 2),
+            dayEndHour: 4),
+        isFalse,
+      );
+      expect(
+        shouldResetCompletedQuest(
+            QuestFrequency.daily, done, DateTime(2026, 12, 12, 4),
+            dayEndHour: 4),
+        isTrue,
+      );
+    });
+
+    test('semaine : lundi 2 h avec fin à 4 h reste dans la semaine passée', () {
+      // Lundi 14 décembre 2026 à 2 h → journée de jeu du dimanche 13.
+      final mondayEarly = DateTime(2026, 12, 14, 2);
+      expect(weekStartFor(mondayEarly, dayEndHour: 4), DateTime(2026, 12, 7));
+      expect(
+        shouldResetWeeklyChest(DateTime(2026, 12, 7), mondayEarly,
+            dayEndHour: 4),
+        isFalse,
+      );
+      expect(
+        shouldResetWeeklyChest(
+            DateTime(2026, 12, 7), DateTime(2026, 12, 14, 4),
+            dayEndHour: 4),
+        isTrue,
+      );
+    });
+
+    test('combo : la soirée et 1 h du matin restent la même journée', () {
+      expect(
+        resolveDailyCombo(
+          completedToday: 3,
+          comboDays: 4,
+          lastComboDate: DateTime(2026, 12, 11, 23),
+          dailyTarget: 3,
+          now: DateTime(2026, 12, 12, 1),
+          dayEndHour: 4,
+        ),
+        isNull,
+      );
+      final next = resolveDailyCombo(
+        completedToday: 3,
+        comboDays: 4,
+        lastComboDate: DateTime(2026, 12, 11, 23),
+        dailyTarget: 3,
+        now: DateTime(2026, 12, 12, 5),
+        dayEndHour: 4,
+      );
+      expect(next!.comboDays, 5);
+    });
+
+    test('heure personnalisée : fin de journée à midi', () {
+      final morning = DateTime(2026, 12, 12, 11, 30);
+      final noon = DateTime(2026, 12, 12, 12);
+      expect(dateOnly(morning, dayEndHour: 12), DateTime(2026, 12, 11));
+      expect(dateOnly(noon, dayEndHour: 12), DateTime(2026, 12, 12));
+      expect(
+        isSameDay(morning, DateTime(2026, 12, 11, 20), dayEndHour: 12),
+        isTrue,
+      );
+      expect(isSameDay(morning, DateTime(2026, 12, 11, 20)), isFalse);
+      expect(
+        daysBetweenDates(noon, DateTime(2026, 12, 13, 11), dayEndHour: 12),
+        0,
+      );
+      expect(
+        daysBetweenDates(noon, DateTime(2026, 12, 13, 12), dayEndHour: 12),
+        1,
       );
     });
   });

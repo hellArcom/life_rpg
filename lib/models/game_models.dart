@@ -1188,11 +1188,19 @@ class LeaderboardEntry {
   final int totalXp;
   final int streak;
 
+  /// Rang mondial calculé par le serveur (null pour les anciennes données).
+  final int? rank;
+
+  /// Identifiant serveur du joueur (pour ouvrir son profil).
+  final int? userId;
+
   LeaderboardEntry({
     required this.pseudo,
     required this.level,
     required this.totalXp,
     required this.streak,
+    this.rank,
+    this.userId,
   });
 
   Map<String, dynamic> toJson() => {
@@ -1200,6 +1208,8 @@ class LeaderboardEntry {
     'level': level,
     'totalXp': totalXp,
     'streak': streak,
+    if (rank != null) 'rank': rank,
+    if (userId != null) 'userId': userId,
   };
 
   factory LeaderboardEntry.fromJson(Map<String, dynamic> json) => LeaderboardEntry(
@@ -1207,6 +1217,8 @@ class LeaderboardEntry {
     level: (json['level'] as num?)?.toInt() ?? 1,
     totalXp: (json['xp'] ?? json['totalXp'] as num?)?.toInt() ?? 0,
     streak: (json['streak'] as num?)?.toInt() ?? 0,
+    rank: (json['rank'] as num?)?.toInt(),
+    userId: (json['user_id'] ?? json['userId'] as num?)?.toInt(),
   );
 }
 
