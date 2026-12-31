@@ -5,11 +5,11 @@ import '../../models/game_models.dart';
 import '../../providers/game_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../widgets/character_preview.dart';
+import '../widgets/profile_cosmetics.dart';
 
 bool _alreadyOwned(ShopItem item, UserProfile user) {
-  if (item.type == 'character_part' && item.value != null) {
-    return user.unlockedCharacterParts.contains(item.value);
-  }
+  final partId = item.partId;
+  if (partId != null) return user.hasPart(partId);
   if (item.type == 'title' && item.value != null) {
     return user.badgeIds.contains('title_${item.value}');
   }
@@ -187,9 +187,9 @@ class _ShopItemPreviewSheet extends ConsumerWidget {
     final theme = Theme.of(context);
 
     final previewParts = Map<String, String>.from(user.characterParts);
-    final part = item.type == 'character_part' && item.value != null
-        ? UserProfile.allParts.where((p) => p.id == item.value).firstOrNull
-        : null;
+    final part = item.partId == null
+        ? null
+        : UserProfile.allParts.where((p) => p.id == item.partId).firstOrNull;
     if (part != null) previewParts[part.category] = part.id;
 
     return SafeArea(
@@ -265,6 +265,83 @@ class _ShopItemPreviewSheet extends ConsumerWidget {
     Map<String, String> previewParts,
     CharacterPartDefinition? part,
   ) {
+    if (item.type == 'title' || part?.category == 'title') {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        decoration: BoxDecoration(
+          color: Colors.amber.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.amber, width: 1.5),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(item.icon, style: const TextStyle(fontSize: 44)),
+            const SizedBox(height: 4),
+            Text(
+              (part != null
+                      ? t.get('part_${part.id}')
+                      : item.value ?? _itemName(t, item))
+                  .toUpperCase(),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.2,
+                color: Colors.amber,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              user.pseudo,
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (part != null &&
+        const {'frame', 'background'}.contains(part.category)) {
+      final background = profileBackground(previewParts);
+      return Container(
+        width: 240,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: background,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ProfileAvatar(
+              parts: previewParts,
+              size: 120,
+              glow: Theme.of(context).colorScheme.primary,
+              hue: settings.characterHue,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              user.pseudo,
+              style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: background == null ? null : Colors.white),
+            ),
+            Text(
+              profileTitleText(t, user).toUpperCase(),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.amber),
+            ),
+          ],
+        ),
+      );
+    }
+
     if (part != null) {
       return Container(
         width: 200,
@@ -286,41 +363,6 @@ class _ShopItemPreviewSheet extends ConsumerWidget {
           hue: settings.characterHue,
           mood:
               user.comboDays > 0 ? CharacterMood.happy : CharacterMood.neutral,
-        ),
-      );
-    }
-
-    if (item.type == 'title') {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        decoration: BoxDecoration(
-          color: Colors.amber.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.amber, width: 1.5),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(item.icon, style: const TextStyle(fontSize: 44)),
-            const SizedBox(height: 4),
-            Text(
-              (item.value ?? _itemName(t, item)).toUpperCase(),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
-                color: Colors.amber,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              user.pseudo,
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
         ),
       );
     }

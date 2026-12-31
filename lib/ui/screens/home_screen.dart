@@ -8,6 +8,7 @@ import '../../core/utils.dart';
 import '../widgets/xp_bar.dart';
 import '../widgets/celebration_overlay.dart';
 import '../widgets/character_preview.dart';
+import '../widgets/profile_cosmetics.dart';
 import 'character_customization_screen.dart';
 import 'streak_milestones_screen.dart';
 import 'evening_history_screen.dart';
@@ -37,6 +38,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final weeklyChestClaimed =
         ref.watch(gameProvider.select((s) => s.weeklyChestClaimed));
     final dayEndHour = settings.dayEndHour;
+    final background = profileBackground(user.characterParts);
     final completedToday = quests
         .where((q) =>
             q.status == QuestStatus.completed &&
@@ -111,70 +113,75 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            // Section Avatar & Skin Évolutif
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                Container(
-                  width: 120,
-                  height: 120,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
-                        Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-                CharacterPreview(
-                  parts: user.characterParts,
-                  size: 100,
-                  hue: settings.characterHue,
-                  mood: user.comboDays > 0
-                      ? CharacterMood.happy
-                      : CharacterMood.neutral,
-                ),
-                Positioned(
-                  bottom: 0,
-                  right: 0,
-                  child: Semantics(
-                    button: true,
-                    label: t.customize,
-                    child: Tooltip(
-                      message: t.customize,
-                      child: GestureDetector(
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CharacterCustomizationScreen())),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary,
-                            shape: BoxShape.circle,
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(background == null ? 0 : 16),
+              decoration: BoxDecoration(
+                gradient: background,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Column(
+                children: [
+                  // Section Avatar & Skin Évolutif
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      ProfileAvatar(
+                        parts: user.characterParts,
+                        size: 100,
+                        glow: Theme.of(context).colorScheme.primary,
+                        hue: settings.characterHue,
+                        mood: user.comboDays > 0
+                            ? CharacterMood.happy
+                            : CharacterMood.neutral,
+                      ),
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: Semantics(
+                          button: true,
+                          label: t.customize,
+                          child: Tooltip(
+                            message: t.customize,
+                            child: GestureDetector(
+                              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CharacterCustomizationScreen())),
+                              child: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.edit, size: 16, color: Colors.white),
+                              ),
+                            ),
                           ),
-                          child: const Icon(Icons.edit, size: 16, color: Colors.white),
                         ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    user.pseudo,
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: background == null
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.white,
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              user.pseudo,
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.primary,
+                  Text(
+                    profileTitleText(t, user).toUpperCase(),
+                    style: const TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 2),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${t.levelPrefix} ${user.level}',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: background == null ? null : Colors.white),
+                  ),
+                ],
               ),
             ),
-            Text(
-              t.translateUserTitle(user.currentTitle).toUpperCase(),
-              style: const TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 2),
-            ),
-            const SizedBox(height: 8),
-            Text('${t.levelPrefix} ${user.level}', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 24),
             XPBar(currentXp: user.globalXp, level: user.level, label: t.progressionNextLevel),
             const SizedBox(height: 24),

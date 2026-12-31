@@ -14,6 +14,7 @@ import '../../models/game_models.dart';
 import '../../providers/game_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../widgets/character_preview.dart';
+import '../widgets/profile_cosmetics.dart';
 
 /// Carte de progression partageable : un visuel soigné (capturé en PNG) et
 /// un résumé texte, à envoyer sur les réseaux sociaux ou à des amis.
@@ -121,7 +122,7 @@ class _ShareProgressScreenState extends ConsumerState<ShareProgressScreen> {
                   ),
                   child: _ProgressCard(
                     user: user,
-                    tagline: t.translateUserTitle(user.currentTitle),
+                    tagline: profileTitleText(t, user),
                     hue: settings.characterHue,
                     completedQuests: completedQuests,
                     t: t,
@@ -186,11 +187,12 @@ class _ProgressCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1A1040), Color(0xFF0B1530), Color(0xFF102A43)],
-        ),
+        gradient: profileBackground(user.characterParts) ??
+            const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF1A1040), Color(0xFF0B1530), Color(0xFF102A43)],
+            ),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(color: const Color(0xFFFFC857).withValues(alpha: 0.5)),
         boxShadow: [
@@ -237,28 +239,14 @@ class _ProgressCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           // Avatar
-          Container(
-            width: 112,
-            height: 112,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  const Color(0xFF7C4DFF).withValues(alpha: 0.55),
-                  const Color(0xFF7C4DFF).withValues(alpha: 0.08),
-                  Colors.transparent,
-                ],
-              ),
-            ),
-            alignment: Alignment.center,
-            child: CharacterPreview(
-              parts: user.characterParts,
-              size: 96,
-              hue: hue,
-              mood: user.comboDays > 0
-                  ? CharacterMood.happy
-                  : CharacterMood.neutral,
-            ),
+          ProfileAvatar(
+            parts: user.characterParts,
+            size: 96,
+            glow: const Color(0xFF7C4DFF),
+            hue: hue,
+            mood: user.comboDays > 0
+                ? CharacterMood.happy
+                : CharacterMood.neutral,
           ),
           const SizedBox(height: 6),
           Text(

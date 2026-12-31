@@ -210,6 +210,11 @@ class UserProfile {
       'outfit': 'outfit_1',
       'hat': 'hat_0',
       'acc': 'acc_0',
+      'armor': 'armor_0',
+      'weapon': 'weapon_0',
+      'frame': 'frame_0',
+      'background': 'bg_0',
+      'title': 'title_0',
     },
     this.unlockedCharacterParts = const [
       'skin_1', 'skin_2', 'skin_3', 'skin_4', 'skin_5',
@@ -219,6 +224,7 @@ class UserProfile {
       'mouth_1',
       'outfit_1',
       'hat_0', 'acc_0',
+      'armor_0', 'weapon_0', 'frame_0', 'bg_0', 'title_0',
     ],
     this.xpMultiplier = 1.0,
     this.xpBoostUntil,
@@ -259,7 +265,30 @@ class UserProfile {
   bool hasClaimedMilestone(int day) => claimedStreakMilestones.contains(day);
 
   String partId(String category) => characterParts[category] ?? '${category}_1';
-  bool hasPart(String id) => unlockedCharacterParts.contains(id);
+  /// Une pièce gratuite appartient au joueur dès que son niveau est atteint,
+  /// quelle que soit la source d'XP.
+  bool hasPart(String id) =>
+      unlockedCharacterParts.contains(id) || canUnlockPart(id);
+
+  /// Pièces « aucune » / par défaut, possédées par tous.
+  static const List<String> defaultCosmetics = [
+    'armor_0', 'weapon_0', 'frame_0', 'bg_0', 'title_0',
+  ];
+
+  /// Anciens titres achetés (badge) → pièce de titre équivalente.
+  static const Map<String, String> legacyTitleBadges = {
+    'title_Légende Vivante': 'title_legend',
+    'title_Sage Ancien': 'title_sage',
+  };
+
+  /// Titre choisi par le joueur, ou null pour suivre le titre de niveau.
+  CharacterPartDefinition? get equippedTitle {
+    final id = characterParts['title'];
+    if (id == null || id == 'title_0') return null;
+    return allParts.where((p) => p.id == id).firstOrNull;
+  }
+
+  String get displayTitle => equippedTitle?.label ?? currentTitle;
   bool canUnlockPart(String id) {
     final def = UserProfile.allParts.where((p) => p.id == id).firstOrNull;
     return def != null && level >= def.unlockLevel && def.cost == 0;
@@ -318,6 +347,34 @@ class UserProfile {
     CharacterPartDefinition('acc_2', 'acc', 'Masque',  10, 80, Color(0xFF7F8C8D), Color(0xFF95A5A6)),
     CharacterPartDefinition('acc_3', 'acc', 'Diadème', 13, 150, Color(0xFFF1C40F), Color(0xFFE67E22)),
     CharacterPartDefinition('acc_4', 'acc', 'Breloques', 16, 90, Color(0xFFF1C40F), Color(0xFF9B59B6)),
+    // Équipement et profil. Coût 0 : débloqué par niveau ; sinon acheté.
+    CharacterPartDefinition('outfit_8', 'outfit', 'Tenue bleu marine', 1, 100, Color(0xFF1F2A5A), Color(0xFFC0C7D1)),
+    CharacterPartDefinition('armor_0', 'armor', 'Aucune', 1, 0, Color(0x00000000), Color(0x00000000)),
+    CharacterPartDefinition('armor_1', 'armor', 'Cuir', 8, 0, Color(0xFF8B5A2B), Color(0xFF5C3A1E)),
+    CharacterPartDefinition('armor_2', 'armor', 'Cotte de mailles', 18, 0, Color(0xFF9AA0A6), Color(0xFF5F6368)),
+    CharacterPartDefinition('armor_3', 'armor', 'Plates d\'acier', 1, 200, Color(0xFFCFD8DC), Color(0xFF607D8B)),
+    CharacterPartDefinition('armor_4', 'armor', 'Armure du dragon', 1, 500, Color(0xFFB71C1C), Color(0xFFFFB300)),
+    CharacterPartDefinition('weapon_0', 'weapon', 'Aucune', 1, 0, Color(0x00000000), Color(0x00000000)),
+    CharacterPartDefinition('weapon_1', 'weapon', 'Épée', 5, 0, Color(0xFFCFD8DC), Color(0xFF8D6E63)),
+    CharacterPartDefinition('weapon_2', 'weapon', 'Arc', 15, 0, Color(0xFF8D6E63), Color(0xFFECEFF1)),
+    CharacterPartDefinition('weapon_3', 'weapon', 'Bâton magique', 1, 150, Color(0xFF6D4C41), Color(0xFF4DD0E1)),
+    CharacterPartDefinition('weapon_4', 'weapon', 'Hache de guerre', 1, 250, Color(0xFFB0BEC5), Color(0xFF6D4C41)),
+    CharacterPartDefinition('frame_0', 'frame', 'Aucun', 1, 0, Color(0x00000000), Color(0x00000000)),
+    CharacterPartDefinition('frame_1', 'frame', 'Bronze', 5, 0, Color(0xFFCD7F32), Color(0xFF8C5523)),
+    CharacterPartDefinition('frame_2', 'frame', 'Argent', 20, 0, Color(0xFFE0E0E0), Color(0xFF9E9E9E)),
+    CharacterPartDefinition('frame_3', 'frame', 'Or', 1, 300, Color(0xFFFFD54F), Color(0xFFFF8F00)),
+    CharacterPartDefinition('frame_4', 'frame', 'Arcane', 1, 400, Color(0xFFB388FF), Color(0xFF00E5FF)),
+    CharacterPartDefinition('bg_0', 'background', 'Par défaut', 1, 0, Color(0x00000000), Color(0x00000000)),
+    CharacterPartDefinition('bg_1', 'background', 'Forêt', 10, 0, Color(0xFF0B3D20), Color(0xFF1B5E20)),
+    CharacterPartDefinition('bg_2', 'background', 'Océan', 25, 0, Color(0xFF062A4F), Color(0xFF01579B)),
+    CharacterPartDefinition('bg_3', 'background', 'Crépuscule', 1, 150, Color(0xFF4A148C), Color(0xFF8E2F1B)),
+    CharacterPartDefinition('bg_4', 'background', 'Galaxie', 1, 350, Color(0xFF0D0B26), Color(0xFF311B92)),
+    CharacterPartDefinition('title_0', 'title', 'Titre de niveau', 1, 0, Color(0x00000000), Color(0x00000000)),
+    CharacterPartDefinition('title_hero', 'title', 'Héros', 12, 0, Color(0x00000000), Color(0x00000000)),
+    CharacterPartDefinition('title_champion', 'title', 'Champion', 35, 0, Color(0x00000000), Color(0x00000000)),
+    CharacterPartDefinition('title_legend', 'title', 'Légende Vivante', 1, 300, Color(0x00000000), Color(0x00000000)),
+    CharacterPartDefinition('title_sage', 'title', 'Sage Ancien', 1, 200, Color(0x00000000), Color(0x00000000)),
+    CharacterPartDefinition('title_slayer', 'title', 'Tueur de dragons', 1, 400, Color(0x00000000), Color(0x00000000)),
   ];
 
   UserProfile copyWith({
@@ -426,7 +483,7 @@ class UserProfile {
       }
       return fb;
     }
-    const defParts = {'skin': 'skin_1','hair': 'hair_1','eyes': 'eyes_1','brow': 'brow_1','mouth': 'mouth_1','outfit': 'outfit_1','hat': 'hat_0','acc': 'acc_0'};
+    const defParts = {'skin': 'skin_1','hair': 'hair_1','eyes': 'eyes_1','brow': 'brow_1','mouth': 'mouth_1','outfit': 'outfit_1','hat': 'hat_0','acc': 'acc_0','armor': 'armor_0','weapon': 'weapon_0','frame': 'frame_0','background': 'bg_0','title': 'title_0'};
     const defUnlocked = ['skin_1','skin_2','skin_3','skin_4','skin_5','hair_1','eyes_1','brow_1','mouth_1','outfit_1','hat_0','acc_0'];
     return UserProfile(
       uid: json['uid']?.toString() ?? '1',
@@ -444,12 +501,18 @@ class UserProfile {
       streakFreezeDaysLeft: safeInt(json['streakFreezeDaysLeft'] ?? (json['streakFreezeActive'] == true ? 1 : 0), 0),
       dailyRewardDay: safeInt(json['dailyRewardDay'], 0),
       lastDailyRewardDate: safeDate(json['lastDailyRewardDate']),
-      characterParts: safeStrMap(json['characterParts'], defParts),
+      characterParts: {...defParts, ...safeStrMap(json['characterParts'], defParts)},
       unlockedCharacterParts: (() {
         final saved = safeStrList(json['unlockedCharacterParts']);
         final base = saved.isEmpty ? defUnlocked : saved;
         // Skin tones are free from the start: keep them even for older saves.
-        return {...base, 'skin_1', 'skin_2', 'skin_3', 'skin_4', 'skin_5'}.toList();
+        final badges = safeStrList(json['badgeIds'] ?? json['badges']);
+        return {
+          ...base, 'skin_1', 'skin_2', 'skin_3', 'skin_4', 'skin_5',
+          ...defaultCosmetics,
+          for (final entry in legacyTitleBadges.entries)
+            if (badges.contains(entry.key)) entry.value,
+        }.toList();
       })(),
       xpMultiplier: safeDouble(json['xpMultiplier'], 1.0),
       xpBoostUntil: safeDate(json['xpBoostUntil']),
@@ -1117,6 +1180,14 @@ class ShopItem {
   final String icon;
   final int cost;
   final String type; // 'character_part', 'title', 'boost', 'streak_freeze'
+
+  /// Pièce débloquée par l'article. Les sauvegardes existantes gardent les
+  /// titres au type 'title' : on les ramène à leur pièce de titre.
+  String? get partId => type == 'character_part'
+      ? value
+      : type == 'title'
+          ? UserProfile.legacyTitleBadges['title_$value']
+          : null;
   final String? value;
 
   ShopItem({

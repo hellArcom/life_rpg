@@ -1063,16 +1063,96 @@ class GameNotifier extends Notifier<GameState> {
             description: 'Titre exclusif dans votre profil',
             icon: '🏆',
             cost: 300,
-            type: 'title',
-            value: 'Légende Vivante'),
+            type: 'character_part',
+            value: 'title_legend'),
         ShopItem(
             id: 'title_sage',
             name: 'Titre: Sage Ancien',
             description: 'Titre mystique pour votre profil',
             icon: '📜',
             cost: 200,
-            type: 'title',
-            value: 'Sage Ancien'),
+            type: 'character_part',
+            value: 'title_sage'),
+        ShopItem(
+            id: 'outfit_8',
+            name: 'Tenue bleu marine',
+            description: 'Tenue bleu marine',
+            icon: '👕',
+            cost: 100,
+            type: 'character_part',
+            value: 'outfit_8'),
+        ShopItem(
+            id: 'armor_3',
+            name: 'Plates d\'acier',
+            description: 'Plates d\'acier',
+            icon: '🛡️',
+            cost: 200,
+            type: 'character_part',
+            value: 'armor_3'),
+        ShopItem(
+            id: 'armor_4',
+            name: 'Armure du dragon',
+            description: 'Armure du dragon',
+            icon: '🛡️',
+            cost: 500,
+            type: 'character_part',
+            value: 'armor_4'),
+        ShopItem(
+            id: 'weapon_3',
+            name: 'Bâton magique',
+            description: 'Bâton magique',
+            icon: '⚔️',
+            cost: 150,
+            type: 'character_part',
+            value: 'weapon_3'),
+        ShopItem(
+            id: 'weapon_4',
+            name: 'Hache de guerre',
+            description: 'Hache de guerre',
+            icon: '⚔️',
+            cost: 250,
+            type: 'character_part',
+            value: 'weapon_4'),
+        ShopItem(
+            id: 'frame_3',
+            name: 'Or',
+            description: 'Or',
+            icon: '🖼️',
+            cost: 300,
+            type: 'character_part',
+            value: 'frame_3'),
+        ShopItem(
+            id: 'frame_4',
+            name: 'Arcane',
+            description: 'Arcane',
+            icon: '🖼️',
+            cost: 400,
+            type: 'character_part',
+            value: 'frame_4'),
+        ShopItem(
+            id: 'bg_3',
+            name: 'Crépuscule',
+            description: 'Crépuscule',
+            icon: '🌄',
+            cost: 150,
+            type: 'character_part',
+            value: 'bg_3'),
+        ShopItem(
+            id: 'bg_4',
+            name: 'Galaxie',
+            description: 'Galaxie',
+            icon: '🌄',
+            cost: 350,
+            type: 'character_part',
+            value: 'bg_4'),
+        ShopItem(
+            id: 'title_slayer',
+            name: 'Tueur de dragons',
+            description: 'Tueur de dragons',
+            icon: '🎖️',
+            cost: 400,
+            type: 'character_part',
+            value: 'title_slayer'),
         ShopItem(
             id: 'freeze_1',
             name: 'Gel de Série ×1',
@@ -1155,7 +1235,7 @@ class GameNotifier extends Notifier<GameState> {
         // jour que si quelque chose d'affiché a réellement changé.
         final widgetFingerprint =
             '${user.level}|${user.globalXp}|${user.streak}|'
-            '${user.coins}|${user.currentTitle}|${todayQuests.length}|'
+            '${user.coins}|${user.displayTitle}|${todayQuests.length}|'
             '${logicalToday.year}-${logicalToday.month}-${logicalToday.day}|'
             '${dailyQuests.map((q) => '${q.title}:${q.status.name}').join(',')}';
         if (widgetFingerprint != _lastWidgetFingerprint) {
@@ -1172,7 +1252,7 @@ class GameNotifier extends Notifier<GameState> {
             xpForNext: xpForLevel(user.level + 1),
             streak: user.streak,
             coins: user.coins,
-            title: user.currentTitle,
+            title: user.displayTitle,
           );
           WidgetService.updateDailyQuestsWidget(dailyQuests);
           WidgetService.updateCalendarWidget(
@@ -1315,14 +1395,15 @@ class GameNotifier extends Notifier<GameState> {
     final item = state.shopItems.where((s) => s.id == itemId).firstOrNull;
     if (item == null) return false;
 
-    if (item.type == 'character_part' && item.value != null) {
-      if (state.user.unlockedCharacterParts.contains(item.value)) {
+    final partId = item.partId;
+    if (partId != null) {
+      if (state.user.hasPart(partId)) {
         NotificationService.showFeedback(
             _t.notif('alreadyOwnedTitle'), _t.notif('alreadyOwnedItem'));
         return false;
       }
     }
-    if (item.type == 'title' && item.value != null) {
+    if (partId == null && item.type == 'title' && item.value != null) {
       if (state.user.badgeIds.contains('title_${item.value}')) {
         NotificationService.showFeedback(
             _t.notif('alreadyOwnedTitle'), _t.notif('alreadyOwnedTitleItem'));
@@ -1345,7 +1426,7 @@ class GameNotifier extends Notifier<GameState> {
         _t.notif('purchaseTitle'),
         _t.notif('freezeExtended', {'days': count}),
       );
-    } else if (item.type == 'title') {
+    } else if (partId == null && item.type == 'title') {
       final currentBadgeIds = List<String>.from(state.user.badgeIds);
       currentBadgeIds.add('title_${item.value}');
       state =
@@ -1354,18 +1435,25 @@ class GameNotifier extends Notifier<GameState> {
         _t.notif('purchaseTitle'),
         _t.notif('titleUnlockedBody', {'name': item.value ?? ''}),
       );
-    } else if (item.type == 'character_part' && item.value != null) {
+    } else if (partId != null) {
       final parts = List<String>.from(state.user.unlockedCharacterParts);
-      parts.add(item.value!);
+      parts.add(partId);
       final currentParts = Map<String, String>.from(state.user.characterParts);
       final cat = UserProfile.allParts
-          .where((p) => p.id == item.value)
+          .where((p) => p.id == partId)
           .firstOrNull
           ?.category;
-      if (cat != null) currentParts[cat] = item.value!;
+      if (cat != null) currentParts[cat] = partId;
+      // Les anciennes versions reconnaissent un titre acheté à son badge.
+      final badges = List<String>.from(state.user.badgeIds);
+      for (final entry in UserProfile.legacyTitleBadges.entries) {
+        if (entry.value == partId) badges.add(entry.key);
+      }
       state = state.copyWith(
           user: state.user.copyWith(
-              unlockedCharacterParts: parts, characterParts: currentParts));
+              unlockedCharacterParts: parts,
+              characterParts: currentParts,
+              badgeIds: badges));
       NotificationService.showFeedback(
         _t.notif('partUnlockedTitle'),
         _t.notif('partUnlockedBody', {'name': item.name}),
@@ -2203,7 +2291,7 @@ class GameNotifier extends Notifier<GameState> {
       'application': 'Life RPG',
       'profil': {
         'pseudo': user.pseudo,
-        'titre': user.currentTitle,
+        'titre': user.displayTitle,
         'niveau': user.level,
         'xp_globale': user.globalXp,
         'pieces': user.coins,

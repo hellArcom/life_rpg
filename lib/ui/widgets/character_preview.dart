@@ -37,7 +37,8 @@ class _CharacterPreviewState extends State<CharacterPreview>
   // Draw order (bottom → top), matching the brush order of the original
   // renderer: outfit (body) → face(skin) → hair → eyes → brow → mouth → hat → acc.
   static const List<String> _order = [
-    'outfit', 'skin', 'hair', 'eyes', 'brow', 'mouth', 'hat', 'acc',
+    'outfit', 'armor', 'skin', 'hair', 'eyes', 'brow', 'mouth', 'hat', 'acc',
+    'weapon',
   ];
 
   @override

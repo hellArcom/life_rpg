@@ -225,7 +225,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('shop_preview_sheet_title_legend')),
           findsOneWidget);
-      expect(find.text('LÉGENDE VIVANTE'), findsOneWidget);
+      expect(find.text('LIVING LEGEND'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
