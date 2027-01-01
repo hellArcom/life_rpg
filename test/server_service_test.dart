@@ -111,6 +111,38 @@ void main() {
     expect(LeaderboardEntry.fromJson(entry.toJson()).rank, 57);
   });
 
+  test('searchLeaderboard retombe sur /leaderboard si /search absent', () async {
+    handler = (req) async {
+      if (req.url.path == '/api/v1/leaderboard/search') {
+        return http.Response(jsonEncode({'error': 'not found'}), 404);
+      }
+      return http.Response(
+          jsonEncode({
+            'leaderboard': [
+              {'username': 'Alice', 'level': 5, 'xp': 500, 'streak': 4},
+              {'username': 'Bob', 'level': 3, 'xp': 120, 'streak': 2, 'rank': 2, 'user_id': 9},
+              {'username': 'Élise', 'level': 2, 'xp': 80, 'streak': 0},
+            ],
+            'total': 3,
+          }),
+          200);
+    };
+    final res = await ServerService.searchLeaderboard('bo');
+    expect(res, hasLength(1));
+    final entry = LeaderboardEntry.fromJson(res!.first);
+    expect(entry.pseudo, 'Bob');
+    expect(entry.rank, 2);
+    expect(entry.userId, 9);
+    final alice = await ServerService.searchLeaderboard('ALI');
+    final aliceEntry = LeaderboardEntry.fromJson(alice!.first);
+    expect(aliceEntry.pseudo, 'Alice');
+    expect(aliceEntry.rank, 1);
+    final elise = await ServerService.searchLeaderboard('elise');
+    final eliseEntry = LeaderboardEntry.fromJson(elise!.first);
+    expect(eliseEntry.pseudo, 'Élise');
+    expect(eliseEntry.rank, 3);
+  });
+
   test('getLeaderboard garde le rang global fourni par le serveur', () async {
     handler = (_) async => http.Response(jsonEncode({
       'leaderboard': [

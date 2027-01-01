@@ -525,9 +525,8 @@ class ServerService {
 
   /// Profil utilisateur par pseudo (recherche serveur puis profil).
   static Future<Map<String, dynamic>?> getUserProfileByPseudo(String pseudo) async {
-    var matches = await searchLeaderboard(pseudo);
-    // Serveur plus ancien sans /leaderboard/search : on retombe sur la liste.
-    matches ??= await getLeaderboard();
+    // searchLeaderboard retombe déjà sur /leaderboard si /search est absent.
+    final matches = await searchLeaderboard(pseudo);
     if (matches == null) return null;
     final normalized = pseudo.trim().toLowerCase();
     final user = matches
@@ -702,7 +701,9 @@ class ServerService {
   }
 
   /// Recherche un joueur par pseudo et renvoie les résultats avec leur rang
-  /// mondial. Renvoie `null` si le serveur ne connaît pas cet endpoint.
+  /// mondial. Si le serveur ne connaît pas `/leaderboard/search` (ancien
+  /// serveur), la recherche se fait dans la liste de `/leaderboard`.
+  /// Renvoie `null` si le serveur est injoignable.
   static Future<List<Map<String, dynamic>>?> searchLeaderboard(
       String query) async {
     final q = query.trim();
@@ -712,7 +713,41 @@ class ServerService {
     if (res != null && res['results'] is List) {
       return (res['results'] as List).cast<Map<String, dynamic>>();
     }
-    return null;
+    // Serveur plus ancien sans /leaderboard/search : filtrage local de la
+    // liste renvoyée par /leaderboard (le rang est recalculé s'il manque).
+    final all = await getLeaderboard();
+    if (all == null) return null;
+    final lower = _foldSearch(q);
+    final out = <Map<String, dynamic>>[];
+    for (var i = 0; i < all.length; i++) {
+      final row = Map<String, dynamic>.from(all[i]);
+      final name =
+          _foldSearch((row['username'] ?? row['pseudo'] ?? '').toString());
+      if (name.contains(lower)) {
+        row['rank'] ??= i + 1;
+        row['user_id'] ??= row['id'];
+        out.add(row);
+      }
+    }
+    return out;
+  }
+
+  /// Minuscules sans accents pour la recherche locale (repli ancien serveur).
+  static String _foldSearch(String value) {
+    const accents = {
+      'à': 'a', 'â': 'a', 'ä': 'a', 'á': 'a', 'ã': 'a', 'å': 'a',
+      'ç': 'c', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
+      'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i', 'ñ': 'n',
+      'ó': 'o', 'ò': 'o', 'ô': 'o', 'ö': 'o', 'õ': 'o',
+      'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ý': 'y', 'ÿ': 'y',
+      'œ': 'oe', 'æ': 'ae',
+    };
+    final buffer = StringBuffer();
+    for (final rune in value.toLowerCase().runes) {
+      final ch = String.fromCharCode(rune);
+      buffer.write(accents[ch] ?? ch);
+    }
+    return buffer.toString();
   }
 
   static String _platform() {

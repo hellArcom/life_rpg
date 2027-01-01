@@ -79,6 +79,11 @@ Map<String, String> _encryptFromDevice({
 
 String? _findServerDir() {
   const candidates = [
+    // Serveur API de l'app mobile (séparé du serveur du site web).
+    '../Life_RPG_serveur_app',
+    'Life_RPG_serveur_app',
+    '../../Life_RPG_serveur_app',
+    // Ancien emplacement (serveur non séparé), gardé en secours.
     '../Life_RPG_serveur',
     'Life_RPG_serveur',
     '../../Life_RPG_serveur',
