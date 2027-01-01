@@ -5,6 +5,7 @@ import '../../providers/game_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../core/translations.dart';
 import '../widgets/character_preview.dart';
+import '../widgets/profile_cosmetics.dart';
 
 class CharacterCustomizationScreen extends ConsumerStatefulWidget {
   const CharacterCustomizationScreen({super.key});
@@ -16,7 +17,10 @@ class CharacterCustomizationScreen extends ConsumerStatefulWidget {
 
 class _CharacterCustomizationScreenState
     extends ConsumerState<CharacterCustomizationScreen> {
-  static const _categoryTabs = ['skin', 'hair', 'eyes', 'brow', 'mouth', 'outfit', 'hat', 'acc'];
+  static const _categoryTabs = [
+    'skin', 'hair', 'eyes', 'brow', 'mouth', 'outfit', 'hat', 'acc',
+    'armor', 'weapon', 'frame', 'background', 'title',
+  ];
 
   /// Parties seulement regardées : elles changent l'aperçu, jamais la
   /// sauvegarde. Une partie verrouillée ne peut donc pas être équipée.
@@ -47,14 +51,34 @@ class _CharacterCustomizationScreenState
         ),
         body: Column(
           children: [
-            const SizedBox(height: 24),
-            CharacterPreview(
-              parts: previewParts,
-              size: 140,
-              hue: settings.characterHue,
-              mood: user.comboDays > 0
-                  ? CharacterMood.happy
-                  : CharacterMood.neutral,
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                gradient: profileBackground(previewParts),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ProfileAvatar(
+                    parts: previewParts,
+                    size: 120,
+                    glow: Theme.of(context).colorScheme.primary,
+                    hue: settings.characterHue,
+                    mood: user.comboDays > 0
+                        ? CharacterMood.happy
+                        : CharacterMood.neutral,
+                  ),
+                  Text(
+                    profileTitleText(t, user, previewParts).toUpperCase(),
+                    style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.amber),
+                  ),
+                ],
+              ),
             ),
             if (_preview.isNotEmpty)
               Padding(
@@ -256,11 +280,41 @@ class _CharacterCustomizationScreenState
       case 'outfit': return t.outfitCategory;
       case 'hat': return t.hatCategory;
       case 'acc': return t.accCategory;
+      case 'armor': return t.armorCategory;
+      case 'weapon': return t.weaponCategory;
+      case 'frame': return t.frameCategory;
+      case 'background': return t.backgroundCategory;
+      case 'title': return t.titleCategory;
       default: return cat;
     }
   }
 
   Widget _partIcon(BuildContext context, CharacterPartDefinition part, bool isUnlocked) {
+    // Cadres, fonds et titres n'ont pas de sprite.
+    if (const {'frame', 'background', 'title'}.contains(part.category)) {
+      final none = part.id == 'frame_0' || part.id == 'bg_0';
+      return Opacity(
+        opacity: isUnlocked ? 1.0 : 0.45,
+        child: part.category == 'title'
+            ? const Icon(Icons.military_tech, size: 40, color: Colors.amber)
+            : Container(
+                decoration: BoxDecoration(
+                  shape: part.category == 'frame'
+                      ? BoxShape.circle
+                      : BoxShape.rectangle,
+                  gradient: part.category == 'background' && !none
+                      ? LinearGradient(colors: [part.color1, part.color2])
+                      : null,
+                  border: Border.all(
+                    color: none
+                        ? Theme.of(context).colorScheme.outline
+                        : part.color1,
+                    width: part.category == 'frame' ? 5 : 1,
+                  ),
+                ),
+              ),
+      );
+    }
     return Opacity(
       opacity: isUnlocked ? 1.0 : 0.45,
       child: Image.asset(

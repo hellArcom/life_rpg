@@ -15,6 +15,7 @@ Draw order (bottom -> top): outfit, skin, hair, eyes, brow, mouth, hat, acc
 
 import json
 import os
+import sys
 
 from PIL import Image
 
@@ -281,12 +282,71 @@ def outfit_ops(accent, c1, c2):
         b.set(9, 20, c2)   # wrist trims
         b.set(22, 20, c2)
         b.rect(14, 21, 17, 22, c2)
+    elif accent == "navy":                       # Tenue bleu marine
+        b.hline(13, 12, 19, c2)
+        for y in (16, 18, 20):
+            b.set(15, y, c2)
+            b.set(16, y, c2)
     elif accent == "scuyer":                     # Écuyer
         b.rect(10, 17, 21, 18, c2)
         b.rect(15, 20, 16, 19, c2)
         b.hline(13, 12, 19, (214, 69, 81, 255))
     else:                                        # Guerrier
         b.rect(15, 19, 16, 20, c2)
+    return b
+
+
+# --------------------------------------------------------------------------
+# ARMOR (over the outfit torso) + WEAPONS (held on the right side)
+# --------------------------------------------------------------------------
+def armor_ops(style, c1, c2):
+    b = Renderer()
+    if style == "none":
+        return b
+    b.rect(11, 14, 20, 21, c1)          # breastplate
+    b.hline(21, 11, 20, c2)
+    if style == "leather":
+        for i in range(7):
+            b.set(12 + i, 14 + i, c2)   # strap
+    elif style == "chain":
+        for y in range(14, 21):
+            for x in range(11 + y % 2, 21, 2):
+                b.set(x, y, c2)
+    elif style in ("plate", "dragon"):
+        b.rect(7, 14, 10, 16, c1)       # pauldrons
+        b.rect(21, 14, 24, 16, c1)
+        b.hline(16, 7, 10, c2)
+        b.hline(16, 21, 24, c2)
+        b.rect(15, 15, 16, 20, c2)
+        if style == "dragon":
+            b.hline(17, 13, 18, c2)
+            for x in (7, 24):
+                b.set(x, 13, c2)
+    return b
+
+
+def weapon_ops(style, c1, c2):
+    b = Renderer()
+    if style == "sword":
+        b.rect(26, 8, 27, 19, c1)       # blade
+        b.set(26, 7, c1)
+        b.hline(20, 24, 29, c2)         # guard
+        b.rect(26, 21, 27, 23, c2)
+    elif style == "bow":
+        for y in range(9, 29):
+            x = 28 if 13 <= y <= 24 else 27
+            b.set(x, y, c1)
+            b.set(25, y, c2)            # string
+        b.hline(9, 25, 27, c1)
+        b.hline(28, 25, 27, c1)
+    elif style == "staff":
+        b.rect(26, 8, 27, 31, c1)
+        b.rect(25, 4, 28, 7, c2)        # orb
+    elif style == "axe":
+        b.rect(26, 9, 27, 29, c2)       # handle
+        b.rect(28, 10, 29, 16, c1)
+        b.rect(30, 8, 30, 18, c1)
+        b.rect(24, 11, 25, 15, c1)
     return b
 
 
@@ -365,7 +425,15 @@ MOUTH_STYLES = {
 OUTFIT_STYLES = {
     "outfit_1": "plain", "outfit_2": "robe", "outfit_3": "hood",
     "outfit_4": "plate", "outfit_5": "rknight", "outfit_6": "ranger",
-    "outfit_7": "scuyer",
+    "outfit_7": "scuyer", "outfit_8": "navy",
+}
+ARMOR_STYLES = {
+    "armor_0": "none", "armor_1": "leather", "armor_2": "chain",
+    "armor_3": "plate", "armor_4": "dragon",
+}
+WEAPON_STYLES = {
+    "weapon_0": "none", "weapon_1": "sword", "weapon_2": "bow",
+    "weapon_3": "staff", "weapon_4": "axe",
 }
 HAT_STYLES = {
     "hat_0": "none", "hat_1": "cap", "hat_2": "wizard", "hat_3": "crown",
@@ -393,6 +461,10 @@ def render_part(part):
         return mouth_ops(MOUTH_STYLES.get(part["id"], "smile"), c1, c2), False
     if cat == "outfit":
         return outfit_ops(OUTFIT_STYLES.get(part["id"], "plain"), c1, c2), False
+    if cat == "armor":
+        return armor_ops(ARMOR_STYLES.get(part["id"], "none"), c1, c2), False
+    if cat == "weapon":
+        return weapon_ops(WEAPON_STYLES.get(part["id"], "none"), c1, c2), False
     if cat == "hat":
         return hat_ops(HAT_STYLES.get(part["id"], "none"), c1, c2), False
     if cat == "acc":
@@ -401,6 +473,8 @@ def render_part(part):
 
 
 def main():
+    # Sans argument : tous les sprites. Sinon seulement les ids donnés.
+    only = set(sys.argv[1:])
     with open(os.path.join(BASE, "character_catalog.json")) as f:
         data = json.load(f)
     parts = data["parts"]
@@ -408,6 +482,8 @@ def main():
     os.makedirs(MODEL_DIR, exist_ok=True)
     written = 0
     for part in parts:
+        if only and part["id"] not in only:
+            continue
         renderer, _ = render_part(part)
         renderer.export(os.path.join(OUT_DIR, part["id"] + ".png"))
         written += 1

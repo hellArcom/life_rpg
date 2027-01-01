@@ -8,7 +8,9 @@
     {"id": "brow", "drawOrder": 4, "label": "Sourcils"},
     {"id": "mouth", "drawOrder": 5, "label": "Bouche"},
     {"id": "hat", "drawOrder": 6, "label": "Chapeau"},
-    {"id": "acc", "drawOrder": 7, "label": "Accessoire"}
+    {"id": "acc", "drawOrder": 7, "label": "Accessoire"},
+    {"id": "armor", "drawOrder": 8, "label": "Armure"},
+    {"id": "weapon", "drawOrder": 9, "label": "Arme"}
   ],
   "parts": [
     {"id": "skin_1", "category": "skin", "label": "Clair",   "unlockLevel": 1,  "cost": 0, "color1": "#FFE0BD", "color2": "#D4A574"},
@@ -54,6 +56,17 @@
     {"id": "acc_1", "category": "acc", "label": "Lunettes", "unlockLevel": 7,  "cost": 60,  "color1": "#1A1A2E", "color2": "#34495E"},
     {"id": "acc_2", "category": "acc", "label": "Masque",   "unlockLevel": 10, "cost": 80,  "color1": "#7F8C8D", "color2": "#95A5A6"},
     {"id": "acc_3", "category": "acc", "label": "Diadème",  "unlockLevel": 13, "cost": 150, "color1": "#F1C40F", "color2": "#E67E22"},
-    {"id": "acc_4", "category": "acc", "label": "Breloques","unlockLevel": 16, "cost": 90,  "color1": "#F1C40F", "color2": "#9B59B6"}
+    {"id": "acc_4", "category": "acc", "label": "Breloques","unlockLevel": 16, "cost": 90,  "color1": "#F1C40F", "color2": "#9B59B6"},
+    {"id": "outfit_8", "category": "outfit", "label": "Tenue bleu marine", "unlockLevel": 1, "cost": 100, "color1": "#1F2A5A", "color2": "#C0C7D1"},
+    {"id": "armor_0", "category": "armor", "label": "Aucune", "unlockLevel": 1, "cost": 0, "color1": "#000000", "color2": "#000000"},
+    {"id": "armor_1", "category": "armor", "label": "Cuir", "unlockLevel": 8, "cost": 0, "color1": "#8B5A2B", "color2": "#5C3A1E"},
+    {"id": "armor_2", "category": "armor", "label": "Cotte de mailles", "unlockLevel": 18, "cost": 0, "color1": "#9AA0A6", "color2": "#5F6368"},
+    {"id": "armor_3", "category": "armor", "label": "Plates d'acier", "unlockLevel": 1, "cost": 200, "color1": "#CFD8DC", "color2": "#607D8B"},
+    {"id": "armor_4", "category": "armor", "label": "Armure du dragon", "unlockLevel": 1, "cost": 500, "color1": "#B71C1C", "color2": "#FFB300"},
+    {"id": "weapon_0", "category": "weapon", "label": "Aucune", "unlockLevel": 1, "cost": 0, "color1": "#000000", "color2": "#000000"},
+    {"id": "weapon_1", "category": "weapon", "label": "Épée", "unlockLevel": 5, "cost": 0, "color1": "#CFD8DC", "color2": "#8D6E63"},
+    {"id": "weapon_2", "category": "weapon", "label": "Arc", "unlockLevel": 15, "cost": 0, "color1": "#8D6E63", "color2": "#ECEFF1"},
+    {"id": "weapon_3", "category": "weapon", "label": "Bâton magique", "unlockLevel": 1, "cost": 150, "color1": "#6D4C41", "color2": "#4DD0E1"},
+    {"id": "weapon_4", "category": "weapon", "label": "Hache de guerre", "unlockLevel": 1, "cost": 250, "color1": "#B0BEC5", "color2": "#6D4C41"}
   ]
 }

@@ -1,6 +1,6 @@
 /// A customizable character part, as listed in the JSON-driven catalog
 /// (tool/character_catalog.json -> tool/sync_catalog.py).
-enum CharacterCategory { skin, hair, eyes, brow, mouth, outfit, hat, acc }
+enum CharacterCategory { skin, hair, eyes, brow, mouth, outfit, hat, acc, armor, weapon }
 
 class CharacterPart {
   const CharacterPart({
