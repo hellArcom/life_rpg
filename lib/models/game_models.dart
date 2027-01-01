@@ -929,6 +929,37 @@ class Guild {
   bool get hasChief => members.any((m) => m.role == GuildRole.chief);
 }
 
+/// Nombre maximum de guildes par joueur, comme côté serveur.
+const int maxGuildsPerUser = 5;
+
+/// Raison pour laquelle un joueur ne peut pas rejoindre une guilde.
+enum GuildJoinBlockReason { alreadyMember, full, maxGuilds, levelTooLow }
+
+/// Vérifie les critères d'adhésion connus du serveur pour l'afficher dans la
+/// liste des guildes, sans masquer celles qui ne sont pas rejoignables.
+/// Retourne null si le joueur peut rejoindre (ou candidater si privée).
+GuildJoinBlockReason? guildJoinBlockReason({
+  required Guild guild,
+  required List<Guild> myGuilds,
+  required int userLevel,
+}) {
+  if (myGuilds.any((g) => g.id == guild.id)) {
+    return GuildJoinBlockReason.alreadyMember;
+  }
+  if (guild.joinType == GuildJoinType.private) return null;
+  if (guild.memberCount >= guild.maxMembers) {
+    return GuildJoinBlockReason.full;
+  }
+  if (myGuilds.length >= maxGuildsPerUser) {
+    return GuildJoinBlockReason.maxGuilds;
+  }
+  if (guild.joinType == GuildJoinType.criteria &&
+      userLevel < guild.minLevel) {
+    return GuildJoinBlockReason.levelTooLow;
+  }
+  return null;
+}
+
 class GuildMember {
   final String uid;
   final String pseudo;

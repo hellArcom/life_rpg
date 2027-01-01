@@ -194,8 +194,9 @@ void main() {
     expect(res, isNull);
   });
 
-  test('E2E client-side encrypted sync roundtrip (push -> pull -> decrypt)', () async {
+  test('E2E client-side encrypted sync roundtrip (gros état push -> pull -> decrypt)', () async {
     Map<String, dynamic>? pushed;
+    Map<String, dynamic>? pulledBody;
     handler = (req) async {
       if (req is http.Request && req.url.path == '/api/v1/account/sync') {
         final body = jsonDecode(req.body) as Map<String, dynamic>;
@@ -204,6 +205,7 @@ void main() {
           return http.Response(jsonEncode({'message': 'ok'}), 200);
         }
         if (body['mode'] == 'pull' && pushed != null) {
+          pulledBody = body;
           return http.Response(jsonEncode({
             'message': 'ok',
             'data': pushed!['data'],
@@ -216,6 +218,8 @@ void main() {
       return http.Response('{}', 200);
     };
 
+    // Gros état (300 Ko) : le chiffrement/déchiffrement passe par un isolat et
+    // doit rester exact pour les sauvegardes volumineuses.
     final localData = {
       'level': 7,
       'globalXp': 1234,
@@ -223,6 +227,7 @@ void main() {
       'streak': 3,
       'badgeIds': ['a', 'b'],
       'total_quests_completed': 10,
+      'journal': 'x' * 300000,
     };
     await ServerService.syncData(localData, mode: 'push', password: 'pw123');
 
@@ -234,11 +239,16 @@ void main() {
     final pull = await ServerService.syncData({}, mode: 'pull', password: 'pw123');
     expect(pull, isNotNull);
     expect(pull!['encrypted'], isTrue);
+    // En pull, le client ne renvoie pas de blob chiffré inutile.
+    expect(pulledBody, isNotNull);
+    expect(pulledBody!['encrypted'], isTrue);
+    expect(pulledBody!.containsKey('data'), isFalse);
     final decrypted = await ServerService.decryptSyncResponse(pull, 'pw123');
     expect(decrypted, isNotNull);
     expect(decrypted!['level'], 7);
     expect(decrypted['coins'], 50);
     expect(decrypted['badgeIds'], contains('a'));
+    expect((decrypted['journal'] as String).length, 300000);
   });
 
   test('account link posts email/password/device_id', () async {

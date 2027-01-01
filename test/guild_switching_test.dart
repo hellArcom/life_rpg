@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:life_rpg_dev/models/game_models.dart';
 import 'package:life_rpg_dev/providers/game_provider.dart';
 
 // L'app autorise plusieurs guildes (jusqu'à 5, comme le site web). Depuis la
@@ -68,6 +69,92 @@ void main() {
       expect(switched.currentGuild?.id, 'g2');
       expect(switched.guildMessages, isEmpty);
       expect(switched.myGuilds, hasLength(2));
+    });
+  });
+
+  group('raisons de non-adhésion affichées dans Trouver une guilde', () {
+    Guild guild({
+      String id = 'g1',
+      GuildJoinType type = GuildJoinType.open,
+      int minLevel = 0,
+      int maxMembers = 5,
+      int memberCount = 0,
+    }) =>
+        Guild(
+          id: id,
+          name: 'Guilde $id',
+          description: '',
+          joinType: type,
+          minLevel: minLevel,
+          maxMembers: maxMembers,
+          memberCount: memberCount,
+        );
+
+    List<Guild> myGuilds(int count) =>
+        [for (var i = 0; i < count; i++) guild(id: 'mine$i')];
+
+    test('guilde ouverte rejoignable', () {
+      expect(
+        guildJoinBlockReason(guild: guild(), myGuilds: [], userLevel: 1),
+        isNull,
+      );
+    });
+
+    test('déjà membre', () {
+      expect(
+        guildJoinBlockReason(
+            guild: guild(id: 'mine0'), myGuilds: myGuilds(1), userLevel: 5),
+        GuildJoinBlockReason.alreadyMember,
+      );
+    });
+
+    test('guilde complète', () {
+      expect(
+        guildJoinBlockReason(
+            guild: guild(memberCount: 5, maxMembers: 5),
+            myGuilds: [],
+            userLevel: 5),
+        GuildJoinBlockReason.full,
+      );
+    });
+
+    test('limite de 5 guildes atteinte', () {
+      expect(
+        guildJoinBlockReason(
+            guild: guild(), myGuilds: myGuilds(5), userLevel: 5),
+        GuildJoinBlockReason.maxGuilds,
+      );
+    });
+
+    test('critère de niveau non rempli', () {
+      expect(
+        guildJoinBlockReason(
+            guild: guild(type: GuildJoinType.criteria, minLevel: 10),
+            myGuilds: [],
+            userLevel: 4),
+        GuildJoinBlockReason.levelTooLow,
+      );
+      expect(
+        guildJoinBlockReason(
+            guild: guild(type: GuildJoinType.criteria, minLevel: 4),
+            myGuilds: [],
+            userLevel: 4),
+        isNull,
+      );
+    });
+
+    test('guilde privée : candidature toujours possible', () {
+      expect(
+        guildJoinBlockReason(
+            guild: guild(
+                type: GuildJoinType.private,
+                minLevel: 10,
+                memberCount: 5,
+                maxMembers: 5),
+            myGuilds: myGuilds(5),
+            userLevel: 1),
+        isNull,
+      );
     });
   });
 }

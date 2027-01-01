@@ -238,7 +238,7 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
                               controller: _tabController,
                               children: [
                                 _buildMyGuildsTab(ref, myGuilds),
-                                _buildBrowseTab(ref, gameState.availableGuilds),
+                                _buildBrowseTab(ref, gameState),
                                 _buildCreateTab(context, ref),
                               ],
                             ),
@@ -335,7 +335,23 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
     );
   }
 
-  Widget _buildBrowseTab(WidgetRef ref, List<Guild> availableGuilds) {
+  String _joinBlockedMessage(
+      GuildJoinBlockReason reason, Guild guild, Translations t) {
+    switch (reason) {
+      case GuildJoinBlockReason.alreadyMember:
+        return t.alreadyMemberGuild;
+      case GuildJoinBlockReason.full:
+        return t.guildFull;
+      case GuildJoinBlockReason.maxGuilds:
+        return t.guildMaxReached(maxGuildsPerUser);
+      case GuildJoinBlockReason.levelTooLow:
+        return t.guildLevelRequired(guild.minLevel);
+    }
+  }
+
+  Widget _buildBrowseTab(WidgetRef ref, GameState gameState) {
+    final t = ref.watch(translationsProvider);
+    final availableGuilds = gameState.availableGuilds;
     if (availableGuilds.isEmpty) {
       return Center(
         child: Column(
@@ -363,6 +379,13 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
         itemCount: availableGuilds.length,
         itemBuilder: (context, index) {
           final g = availableGuilds[index];
+          final blockReason = guildJoinBlockReason(
+            guild: g,
+            myGuilds: gameState.myGuilds,
+            userLevel: gameState.user.level,
+          );
+          final canApply = g.joinType == GuildJoinType.private &&
+              blockReason == null;
           return Card(
             margin: const EdgeInsets.only(bottom: 12),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -409,15 +432,43 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis),
                   ],
+                  if (blockReason != null) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(Icons.lock_outline,
+                            size: 16,
+                            color: Theme.of(context).colorScheme.error),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            _joinBlockedMessage(blockReason, g, t),
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                                fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Row(
                     children: [
                       _joinTypeBadge(g.joinType),
                       const Spacer(),
                       ElevatedButton.icon(
-                        onPressed: () => ref.read(gameProvider.notifier).joinGuild(g.id),
-                        icon: const Icon(Icons.add, size: 18),
-                        label: Text(t.join),
+                        onPressed: blockReason == null
+                            ? () => ref.read(gameProvider.notifier).joinGuild(g.id)
+                            : null,
+                        icon: Icon(
+                          blockReason != null
+                              ? Icons.lock_outline
+                              : canApply
+                                  ? Icons.send
+                                  : Icons.add,
+                          size: 18,
+                        ),
+                        label: Text(canApply ? t.applyGuild : t.join),
                       ),
                     ],
                   ),

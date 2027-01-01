@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/game_provider.dart';
@@ -388,63 +387,26 @@ class _AccountLinkScreenState extends ConsumerState<AccountLinkScreen> {
 
   Future<void> _syncNow() async {
     if (_syncing) return;
-    final t = ref.watch(translationsProvider);
-
-    // Demander le mot de passe pour le chiffrement E2E
+    final t = ref.read(translationsProvider);
+    // Comme avant, on demande le mot de passe : cela permet aussi de saisir
+    // un mot de passe corrigé si celui stocké est obsolète (changé sur le site).
     final password = await _showPasswordDialog(t.e2ePasswordTitle, t.e2ePasswordMsg);
-    if (password == null || password.isEmpty) {
-      return; // Annulé
-    }
-    
+    if (password == null || password.isEmpty) return;
+    if (!mounted) return;
     setState(() => _syncing = true);
-    final notifier = ref.read(gameProvider.notifier);
-    final gameState = ref.read(gameProvider);
-    final user = gameState.user;
-    final localData = {
-      'level': user.level,
-      'globalXp': user.globalXp,
-      'coins': user.coins,
-      'streak': user.streak,
-      'badgeIds': user.badgeIds,
-      'total_quests_completed': gameState.quests.where((q) => q.status.name == 'completed').length,
-    };
-    final res = await ServerService.syncData(localData, password: password);
-    if (!mounted) return;
-    setState(() => _syncing = false);
-    
-    // Déchiffrer la réponse si nécessaire
-    final serverData = await ServerService.decryptSyncResponse(res ?? {}, password);
-    if (!mounted) return;
-    if (serverData != null) {
-      final serverLevel = serverData['level'] as int? ?? user.level;
-      final serverXp = serverData['globalXp'] as int? ?? user.globalXp;
-      final serverCoins = serverData['coins'] as int? ?? user.coins;
-      final serverStreak = serverData['streak'] as int? ?? user.streak;
-      final merged = Map<String, dynamic>.from(gameState.toJson());
-      merged['user']['level'] = serverLevel > user.level ? serverLevel : user.level;
-      merged['user']['globalXp'] = serverXp > user.globalXp ? serverXp : user.globalXp;
-      merged['user']['coins'] = serverCoins > user.coins ? serverCoins : user.coins;
-      merged['user']['streak'] = serverStreak > user.streak ? serverStreak : user.streak;
-      notifier.importData(jsonEncode(merged));
-      NotificationService.showFeedback(t.synced, t.dataUpdatedE2E);
-      _loadStatus();
-    } else if (res != null && res['data'] != null) {
-      // Fallback : réponse non chiffrée
-      final data = res['data'] as Map<String, dynamic>;
-      final serverLevel = data['level'] as int? ?? user.level;
-      final serverXp = data['globalXp'] as int? ?? user.globalXp;
-      final serverCoins = data['coins'] as int? ?? user.coins;
-      final serverStreak = data['streak'] as int? ?? user.streak;
-      final merged = Map<String, dynamic>.from(gameState.toJson());
-      merged['user']['level'] = serverLevel > user.level ? serverLevel : user.level;
-      merged['user']['globalXp'] = serverXp > user.globalXp ? serverXp : user.globalXp;
-      merged['user']['coins'] = serverCoins > user.coins ? serverCoins : user.coins;
-      merged['user']['streak'] = serverStreak > user.streak ? serverStreak : user.streak;
-      notifier.importData(jsonEncode(merged));
-      NotificationService.showFeedback(t.synced, t.dataUpdated);
-      _loadStatus();
-    } else {
-      NotificationService.showFeedback(t.error, t.cannotSync);
+    try {
+      // Passe par la synchronisation complète du provider (même chemin que
+      // l'app): le blob E2E envoyé contient tout l'état, pas seulement les
+      // statistiques publiques. Les calculs lourds sont dans un isolat.
+      final ok = await ref
+          .read(gameProvider.notifier)
+          .syncWithServer(silent: true, passwordOverride: password);
+      if (!mounted) return;
+      NotificationService.showFeedback(
+          ok ? t.synced : t.error, ok ? t.dataUpdated : t.cannotSync);
+      await _loadStatus();
+    } finally {
+      if (mounted) setState(() => _syncing = false);
     }
   }
 

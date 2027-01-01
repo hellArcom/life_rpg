@@ -41,88 +41,129 @@ class ServerService {
   static http.Client httpClient = http.Client();
 
   static const _deviceIdKey = 'device_id_secure';
+  static Future<String>? _deviceIdFuture;
+
   /// Identifiant unique d'installation (32 hex). Créé une fois, persisté.
   /// Stocké à la fois en SecureStorage (prioritaire, chiffré) et Hive (compat).
-  static Future<String> ensureDeviceId() async {
-    if (_deviceId != null) return _deviceId!;
-    // Try SecureStorage first (chiffré)
+  /// Un seul chargement à la fois : deux appels concurrents au premier
+  /// lancement ne peuvent pas générer deux identifiants différents.
+  static Future<String> ensureDeviceId() {
+    if (_deviceId != null) return Future.value(_deviceId!);
+    return _deviceIdFuture ??= _loadOrCreateDeviceId();
+  }
+
+  static Future<String> _loadOrCreateDeviceId() async {
     try {
-      final secure = await _secureStorage.read(key: _deviceIdKey);
-      if (secure != null && secure.isNotEmpty && RegExp(r'^[0-9a-f]{32}$').hasMatch(secure)) {
-        _deviceId = secure;
-        // Sync to Hive for legacy readers
+      // Try SecureStorage first (chiffré)
+      try {
+        final secure = await _secureStorage.read(key: _deviceIdKey);
+        if (secure != null && secure.isNotEmpty && RegExp(r'^[0-9a-f]{32}$').hasMatch(secure)) {
+          _deviceId = secure;
+          // Sync to Hive for legacy readers (seulement si nécessaire).
+          if (OfflineManager.getData('device_id') != _deviceId) {
+            await OfflineManager.saveData('device_id', _deviceId!);
+          }
+          return _deviceId!;
+        }
+      } catch (_) {}
+      final saved = OfflineManager.getData('device_id');
+      if (saved is String && saved.isNotEmpty && RegExp(r'^[0-9a-f]{32}$').hasMatch(saved)) {
+        _deviceId = saved;
+        try { await _secureStorage.write(key: _deviceIdKey, value: _deviceId!); } catch (_) {}
+      } else {
+        final rnd = Random.secure();
+        _deviceId = List.generate(32, (_) => rnd.nextInt(16).toRadixString(16)).join();
         await OfflineManager.saveData('device_id', _deviceId!);
-        return _deviceId!;
+        try { await _secureStorage.write(key: _deviceIdKey, value: _deviceId!); } catch (_) {}
       }
-    } catch (_) {}
-    final saved = OfflineManager.getData('device_id');
-    if (saved is String && saved.isNotEmpty && RegExp(r'^[0-9a-f]{32}$').hasMatch(saved)) {
-      _deviceId = saved;
-      try { await _secureStorage.write(key: _deviceIdKey, value: _deviceId!); } catch (_) {}
-    } else {
-      final rnd = Random.secure();
-      _deviceId = List.generate(32, (_) => rnd.nextInt(16).toRadixString(16)).join();
-      await OfflineManager.saveData('device_id', _deviceId!);
-      try { await _secureStorage.write(key: _deviceIdKey, value: _deviceId!); } catch (_) {}
+      return _deviceId!;
+    } finally {
+      _deviceIdFuture = null;
     }
-    return _deviceId!;
   }
 
   /// Dérive une clé AES-256 à partir du mot de passe utilisateur via PBKDF2-SHA256.
   /// Le sel est généré aléatoirement côté serveur (600k itérations OWASP 2024).
-  /// Calcul CPU-intensif (600k itérations) : exécuté hors du thread principal.
+  /// Fonction synchrone : toujours appelée dans un isolat (compute), jamais
+  /// sur le fil d'affichage.
   static Uint8List _deriveKeySync(List<String> args) {
     final derivator = pc_pbkdf2.PBKDF2KeyDerivator(pc_hmac.HMac(pc_digest.SHA256Digest(), 64))
       ..init(pc_kd_api.Pbkdf2Parameters(Uint8List.fromList(args[1].codeUnits), 600000, 32));
     return derivator.process(Uint8List.fromList(args[0].codeUnits));
   }
 
-  static Future<Uint8List> _deriveKey(String password, String salt) =>
-      compute(_deriveKeySync, [password, salt]);
-
-  /// Chiffre les données de sync avec la clé dérivée du mot de passe.
-  /// Retourne un Map avec les données chiffrées (base64), l'IV (base64) et le sel (base64).
-  static Future<Map<String, String>> _encryptSyncData(Map<String, dynamic> data, String password, {String? salt}) async {
-    final saltBytes = salt != null ? base64Decode(salt) : _generateRandomSalt();
-    final finalSalt = base64Encode(saltBytes);
-    final keyBytes = await _deriveKey(password, finalSalt);
-    final key = encrypt.Key(keyBytes);
+  /// PBKDF2 + AES-GCM + base64 dans un isolat : le calcul lourd ne bloque pas
+  /// l'interface. Un gros état de jeu (plusieurs Mo) gelait le fil principal
+  /// pendant plusieurs secondes, ce qui déclenchait « Life RPG ne répond pas »
+  /// (ANR Android) quand la synchronisation serveur était activée.
+  static Map<String, String> _encryptSyncIsolate(List<String> args) {
+    final password = args[0];
+    final salt = args[1];
+    final plaintext = args[2];
+    final key = encrypt.Key(_deriveKeySync([password, salt]));
     final iv = encrypt.IV.fromSecureRandom(12);
     final encrypter = encrypt.Encrypter(encrypt.AES(key, mode: encrypt.AESMode.gcm));
-    // Include AAD in plaintext for integrity (device_id + timestamp)
-    final deviceId = _deviceId ?? 'unknown';
-    final timestamp = DateTime.now().millisecondsSinceEpoch.toString();
-    final plaintext = jsonEncode({
-      'data': data,
-      'aad': 'user:$deviceId:ts:$timestamp',
-    });
     final encrypted = encrypter.encrypt(plaintext, iv: iv);
     return {
       'data': base64Encode(encrypted.bytes),
       'iv': base64Encode(iv.bytes),
-      'salt': finalSalt,
+      'salt': salt,
     };
   }
 
-  /// Déchiffre les données de sync avec la clé dérivée du mot de passe.
-  static Future<Map<String, dynamic>?> _decryptSyncData(Map<String, dynamic> encData, String password) async {
+  /// PBKDF2 + AES-GCM + JSON dans un isolat. Retourne les données claires ou
+  /// null en cas d'échec (mauvaise clé, blob abîmé, AAD invalide).
+  static Map<String, dynamic>? _decryptSyncIsolate(List<String> args) {
     try {
-      final salt = encData['salt'] as String? ?? '';
-      final keyBytes = await _deriveKey(password, salt);
-      final key = encrypt.Key(keyBytes);
-      final iv = encrypt.IV(base64Decode(encData['iv'] as String));
+      final password = args[0];
+      final salt = args[1];
+      final key = encrypt.Key(_deriveKeySync([password, salt]));
+      final iv = encrypt.IV(base64Decode(args[2]));
       final encrypter = encrypt.Encrypter(encrypt.AES(key, mode: encrypt.AESMode.gcm));
-      final decrypted = encrypter.decrypt(encrypt.Encrypted(base64Decode(encData['data'] as String)), iv: iv);
+      final decrypted = encrypter.decrypt(
+          encrypt.Encrypted(base64Decode(args[3])), iv: iv);
       final decoded = jsonDecode(decrypted) as Map<String, dynamic>;
       // Vérification de l'AAD. Le blob peut avoir été chiffré sur un autre
       // appareil du même compte (réinstallation, changement de téléphone) :
       // on contrôle le format, pas l'identifiant de l'appareil qui a chiffré.
       final aad = decoded['aad'] as String?;
       if (aad != null && !RegExp(r'^user:[0-9a-f]{32}:ts:\d+$').hasMatch(aad)) {
-        debugPrint('ServerService: _decryptSyncData AAD invalide');
         return null;
       }
       return decoded['data'] as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Chiffre les données de sync avec la clé dérivée du mot de passe.
+  /// Retourne un Map avec les données chiffrées (base64), l'IV (base64) et le sel (base64).
+  static Future<Map<String, String>> _encryptSyncData(Map<String, dynamic> data, String password, {String? salt}) async {
+    final saltBytes = salt != null ? base64Decode(salt) : _generateRandomSalt();
+    final finalSalt = base64Encode(saltBytes);
+    // Enveloppe JSON construite ici ; PBKDF2 + AES-GCM + base64 dans l'isolat.
+    final deviceId = _deviceId ?? 'unknown';
+    final timestamp = DateTime.now().millisecondsSinceEpoch.toString();
+    final plaintext = jsonEncode({
+      'data': data,
+      'aad': 'user:$deviceId:ts:$timestamp',
+    });
+    return compute(_encryptSyncIsolate, <String>[password, finalSalt, plaintext]);
+  }
+
+  /// Déchiffre les données de sync avec la clé dérivée du mot de passe.
+  static Future<Map<String, dynamic>?> _decryptSyncData(Map<String, dynamic> encData, String password) async {
+    try {
+      final salt = encData['salt'] as String? ?? '';
+      final iv = encData['iv'];
+      final raw = encData['data'];
+      if (iv is! String || raw is! String) return null;
+      final data = await compute(
+          _decryptSyncIsolate, <String>[password, salt, iv, raw]);
+      if (data == null) {
+        debugPrint('ServerService: _decryptSyncData failed');
+      }
+      return data;
     } catch (e) {
       debugPrint('ServerService: _decryptSyncData failed: $e');
       return null;
@@ -203,7 +244,8 @@ class ServerService {
     await _secureStorage.delete(key: '$_guildKeysPrefix$guildId');
   }
 
-  static Future<Map<String, dynamic>?> _post(String path, Map<String, dynamic> body) async {
+  static Future<Map<String, dynamic>?> _post(String path, Map<String, dynamic> body,
+      {Duration? timeout}) async {
     try {
       final deviceId = await ensureDeviceId();
       final resp = await httpClient
@@ -215,7 +257,7 @@ class ServerService {
             },
             body: jsonEncode(body),
           )
-          .timeout(_timeout);
+          .timeout(timeout ?? _timeout);
       if (resp.statusCode == 200 || resp.statusCode == 201) {
         return jsonDecode(resp.body) as Map<String, dynamic>;
       }
@@ -630,25 +672,32 @@ class ServerService {
     };
     
     if (password != null && password.isNotEmpty) {
-      // Chiffrement côté client avec clé dérivée du mot de passe + salt aléatoire
-      final enc = await _encryptSyncData(localData, password);
-      body['data'] = enc['data'];
-      body['iv'] = enc['iv'];
-      body['salt'] = enc['salt'];
-      body['encrypted'] = true;
-      // Le serveur ne peut pas déchiffrer le blob : on transmet en clair les
-      // seuls champs affichés dans les classements (XP, niveau...), pour que
-      // les classements restent à jour même avec le chiffrement E2E.
-      // Seuls les champs publics (classements) sortent en clair, jamais le reste.
-      body['stats'] = {
-        for (final k in const ['level', 'globalXp', 'coins', 'streak', 'badgeIds', 'total_quests_completed'])
-          if (localData.containsKey(k)) k: localData[k],
-      };
+      if (mode == 'pull') {
+        // En pull, le serveur renvoie simplement le blob stocké : inutile de
+        // chiffrer une copie locale (cela évite une dérivation PBKDF2 en plus).
+        body['encrypted'] = true;
+      } else {
+        // Chiffrement côté client avec clé dérivée du mot de passe + salt aléatoire
+        final enc = await _encryptSyncData(localData, password);
+        body['data'] = enc['data'];
+        body['iv'] = enc['iv'];
+        body['salt'] = enc['salt'];
+        body['encrypted'] = true;
+        // Le serveur ne peut pas déchiffrer le blob : on transmet en clair les
+        // seuls champs affichés dans les classements (XP, niveau...), pour que
+        // les classements restent à jour même avec le chiffrement E2E.
+        // Seuls les champs publics (classements) sortent en clair, jamais le reste.
+        body['stats'] = {
+          for (final k in const ['level', 'globalXp', 'coins', 'streak', 'badgeIds', 'total_quests_completed'])
+            if (localData.containsKey(k)) k: localData[k],
+        };
+      }
     } else {
       body['data'] = localData;
     }
     
-    return _post('/api/v1/account/sync', body);
+    return _post('/api/v1/account/sync', body,
+        timeout: const Duration(seconds: 60));
   }
 
   /// Envoie uniquement les statistiques de classement (sans la sauvegarde).

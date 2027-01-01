@@ -2466,8 +2466,11 @@ class GameNotifier extends Notifier<GameState> {
 
   /// Synchronisation au lancement : enregistre l'app + ping + applique les
   /// récompenses de parrainage en attente + synchronise les données de compte.
-  Future<void> syncWithServer(
-      {String mode = 'merge', bool silent = false}) async {
+  /// Retourne true si la synchronisation serveur a réussi.
+  Future<bool> syncWithServer(
+      {String mode = 'merge',
+      bool silent = false,
+      String? passwordOverride}) async {
     try {
       final code = ensureReferralCode();
       if (!await ServerService.isRegistered()) {
@@ -2478,7 +2481,7 @@ class GameNotifier extends Notifier<GameState> {
                 'Sync', _t.notif('syncRegisterFail'));
           }
           state = state.copyWith(guildOffline: true);
-          return;
+          return false;
         }
         _adoptServerReferralCode(reg['referral_code']);
       }
@@ -2489,7 +2492,7 @@ class GameNotifier extends Notifier<GameState> {
               'Sync', _t.notif('syncUnreachable'));
         }
         state = state.copyWith(guildOffline: true);
-        return;
+        return false;
       }
       _adoptServerReferralCode(res['referral_code']);
       final rewards = res['pending_rewards'];
@@ -2502,17 +2505,19 @@ class GameNotifier extends Notifier<GameState> {
       }
 
       // Récupérer le mot de passe stocké pour le chiffrement E2E
-      final password = await ServerService.getUserPassword();
-      await _syncAccountData(mode, password: password, silent: silent);
+      // (ou celui saisi manuellement dans l'écran de synchronisation).
+      final password = passwordOverride ?? await ServerService.getUserPassword();
+      return await _syncAccountData(mode, password: password, silent: silent);
     } catch (e) {
       debugPrint('syncWithServer : $e');
       if (!silent) {
         await NotificationService.showFeedback('Sync', _t.notif('syncError'));
       }
+      return false;
     }
   }
 
-  Future<void> _syncAccountData(String mode,
+  Future<bool> _syncAccountData(String mode,
       {String? password, bool silent = false}) async {
     try {
       final hasPassword = password != null && password.isNotEmpty;
@@ -2542,7 +2547,7 @@ class GameNotifier extends Notifier<GameState> {
               await NotificationService.showFeedback(
                   'Sync', _t.notif('syncRestored'));
             }
-            return;
+            return true;
           }
         }
       }
@@ -2568,7 +2573,7 @@ class GameNotifier extends Notifier<GameState> {
           await NotificationService.showFeedback(
               'Sync', _t.notif('syncUnreachable'));
         }
-        return;
+        return false;
       }
       // Déchiffrer la réponse si chiffrement E2E utilisé
       Map<String, dynamic>? data;
@@ -2585,7 +2590,7 @@ class GameNotifier extends Notifier<GameState> {
             await NotificationService.showFeedback(
                 'Sync', _t.notif('syncPasswordChanged'));
           }
-          return;
+          return false;
         }
       } else if (res['data'] is Map) {
         // Non-encrypted fallback
@@ -2619,17 +2624,20 @@ class GameNotifier extends Notifier<GameState> {
           streak: newStreak,
         ));
         _saveAllToHive();
+        return true;
       } else {
         // Ni données chiffrées ni fallback : réponse inattendue / erreur
         if (!silent) {
           await NotificationService.showFeedback('Sync', _t.notif('syncError'));
         }
+        return false;
       }
     } catch (e) {
       debugPrint('_syncAccountData : $e');
       if (!silent) {
         await NotificationService.showFeedback('Sync', _t.notif('syncError'));
       }
+      return false;
     }
   }
 
