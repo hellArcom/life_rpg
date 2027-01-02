@@ -9,7 +9,7 @@ Merci de ton intérêt pour le projet. Avant d'ouvrir une issue ou une Pull Requ
 - Pour une nouvelle fonctionnalité majeure, ouvre une issue pour en discuter avant d'écrire du code afin d'éviter un travail inutile si la fonctionnalité sort du périmètre du projet.
 
 # Soumettre une Pull Request
-- Crée une branche dédiée depuis main (feat/nom-fonctionnalite ou fix/nom-du-bug).
+- Crée une branche dédiée depuis DEV (feat/nom-fonctionnalite ou fix/nom-du-bug).
 - Garde chaque Pull Request ciblée sur un seul changement cohérent.
 - Rédige une description claire expliquant pourquoi le changement est nécessaire et comment il a été testé.
 
