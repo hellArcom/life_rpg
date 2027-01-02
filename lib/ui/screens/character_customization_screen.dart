@@ -126,6 +126,9 @@ class _CharacterCustomizationScreenState
                   return Padding(
                     padding: const EdgeInsets.all(12),
                     child: GridView.builder(
+                      padding: EdgeInsets.only(
+                        bottom: MediaQuery.paddingOf(context).bottom,
+                      ),
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 3,
                         mainAxisSpacing: 12,

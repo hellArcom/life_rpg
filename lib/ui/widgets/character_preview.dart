@@ -67,62 +67,68 @@ class _CharacterPreviewState extends State<CharacterPreview>
 
   @override
   Widget build(BuildContext context) {
+    // Le sprite (Calques d'images) est construit une seule fois et passé en
+    // `child` : seule la transformation change à chaque image de l'animation.
+    Widget sprite = _StackedLayers(
+      parts: widget.parts,
+      size: widget.size,
+      order: _order,
+      partOf: _part,
+    );
+    if (widget.hue % 360 != 0) {
+      sprite = ColorFiltered(
+        colorFilter: ColorFilter.matrix(_hueMatrix(widget.hue)),
+        child: sprite,
+      );
+    }
+    if (widget.mood == CharacterMood.tired) {
+      sprite = ColorFiltered(
+        colorFilter: const ColorFilter.matrix(_tiredMatrix),
+        child: sprite,
+      );
+    }
+
     return SizedBox(
       width: widget.size,
       height: widget.size,
-      child: AnimatedBuilder(
-        animation: _breathe,
-        builder: (context, _) {
-          // Gentle up/down breathing (+ scale) so the sprite feels alive.
-          final t = _breathe.value;
-          final dy = -t * widget.size * 0.015;
-          final scale = 1.0 + (t - 0.5) * 0.02;
-
-          Widget sprite = _StackedLayers(
-            parts: widget.parts,
-            size: widget.size,
-            order: _order,
-            partOf: _part,
-          );
-          if (widget.hue % 360 != 0) {
-            sprite = ColorFiltered(
-              colorFilter: ColorFilter.matrix(_hueMatrix(widget.hue)),
-              child: sprite,
-            );
-          }
-          if (widget.mood == CharacterMood.tired) {
-            sprite = ColorFiltered(
-              colorFilter: const ColorFilter.matrix(_tiredMatrix),
-              child: sprite,
-            );
-          }
-
-          return Transform.translate(
-            offset: Offset(0, dy),
-            child: Transform.scale(
-              scale: scale,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  sprite,
-                  if (widget.mood == CharacterMood.happy)
-                    Positioned(
-                      top: widget.size * 0.05,
-                      right: widget.size * 0.04,
-                      child: Opacity(
-                        opacity: 0.4 + 0.6 * t,
-                        child: Icon(
-                          Icons.auto_awesome,
-                          size: widget.size * 0.16,
-                          color: Colors.amber,
+      // RepaintBoundary : le souffle ne redessine que le personnage, pas le
+      // reste de l'écran.
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _breathe,
+          child: sprite,
+          builder: (context, child) {
+            // Gentle up/down breathing (+ scale) so the sprite feels alive.
+            final t = _breathe.value;
+            final dy = -t * widget.size * 0.015;
+            final scale = 1.0 + (t - 0.5) * 0.02;
+            return Transform.translate(
+              offset: Offset(0, dy),
+              child: Transform.scale(
+                scale: scale,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    child!,
+                    if (widget.mood == CharacterMood.happy)
+                      Positioned(
+                        top: widget.size * 0.05,
+                        right: widget.size * 0.04,
+                        child: Opacity(
+                          opacity: 0.4 + 0.6 * t,
+                          child: Icon(
+                            Icons.auto_awesome,
+                            size: widget.size * 0.16,
+                            color: Colors.amber,
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

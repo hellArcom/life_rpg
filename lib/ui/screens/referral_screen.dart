@@ -86,7 +86,12 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(t.referral)),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          20 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           // Mon code
           Container(

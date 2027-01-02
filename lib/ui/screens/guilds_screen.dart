@@ -41,8 +41,9 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
 
   Future<void> _loadGuilds() async {
     setState(() => _loading = true);
+    // loadMyGuilds recharge aussi les guildes disponibles et les invitations :
+    // inutile de redemander la liste juste après.
     await ref.read(gameProvider.notifier).loadMyGuilds();
-    await ref.read(gameProvider.notifier).loadAvailableGuilds();
     if (mounted) setState(() => _loading = false);
   }
 
@@ -282,7 +283,12 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
     return RefreshIndicator(
       onRefresh: () => ref.read(gameProvider.notifier).loadMyGuilds(),
       child: ListView.builder(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: myGuilds.length,
         itemBuilder: (context, index) {
           final g = myGuilds[index];
@@ -375,7 +381,12 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
     return RefreshIndicator(
       onRefresh: () => ref.read(gameProvider.notifier).loadAvailableGuilds(),
       child: ListView.builder(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: availableGuilds.length,
         itemBuilder: (context, index) {
           final g = availableGuilds[index];
@@ -483,7 +494,12 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
 
   Widget _buildCreateTab(BuildContext context, WidgetRef ref) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        20 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: CreateGuildInline(
         onCreated: () {
           _loadGuilds();
@@ -655,7 +671,12 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
                   : _buildChatList(state.guildMessages),
             ),
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: EdgeInsets.fromLTRB(
+                12,
+                12,
+                12,
+                12 + MediaQuery.paddingOf(context).bottom,
+              ),
               child: Row(
                 children: [
                   Expanded(
@@ -755,7 +776,12 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
       onRefresh: () => ref.read(gameProvider.notifier).loadGuildMembers(ref.read(gameProvider).currentGuild?.id ?? ''),
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: members.length,
         itemBuilder: (context, index) {
           final m = members[index];
@@ -837,7 +863,12 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
       onRefresh: () => ref.read(gameProvider.notifier).loadGuildQuests(ref.read(gameProvider).currentGuild?.id ?? ''),
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: sortedQuests.length,
         itemBuilder: (context, index) {
           final q = sortedQuests[index];
@@ -864,7 +895,12 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
       onRefresh: () => ref.read(gameProvider.notifier).loadGuildLogs(ref.read(gameProvider).currentGuild?.id ?? ''),
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: logs.length,
         itemBuilder: (context, index) {
           final l = logs[index];

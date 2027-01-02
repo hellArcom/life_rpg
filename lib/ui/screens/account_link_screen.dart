@@ -46,7 +46,12 @@ class _AccountLinkScreenState extends ConsumerState<AccountLinkScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                20,
+                20,
+                20 + MediaQuery.paddingOf(context).bottom,
+              ),
               children: [
                 _buildStatusCard(),
                 const SizedBox(height: 24),

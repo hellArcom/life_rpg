@@ -46,6 +46,85 @@ bool isComboExpired(DateTime? lastComboDate, DateTime now,
     lastComboDate != null &&
     daysBetweenDates(lastComboDate, now, dayEndHour: dayEndHour) > 1;
 
+/// Résultat de la protection d'une série après un jour manqué.
+class StreakRecoveryResult {
+  /// Jours de gel de série restants.
+  final int freezeDaysLeft;
+
+  /// Lundi de la semaine où le joker hebdomadaire a été utilisé.
+  final DateTime? graceWeekStart;
+
+  /// Vrai si un gel de série a été consommé.
+  final bool usedFreeze;
+
+  /// Vrai si le joker hebdomadaire a gardé la série.
+  final bool usedGrace;
+
+  /// Vrai si la série est perdue.
+  final bool broken;
+
+  const StreakRecoveryResult({
+    required this.freezeDaysLeft,
+    required this.graceWeekStart,
+    required this.usedFreeze,
+    required this.usedGrace,
+    required this.broken,
+  });
+}
+
+/// Applique la règle de série après [missedDays] jours sans récompense.
+///
+/// - Un seul jour manqué et joker de la semaine libre : la série est gardée
+///   et le joker est utilisé (une fois par semaine).
+/// - Sinon, un gel de série est consommé s'il en reste un.
+/// - Sinon la série casse.
+StreakRecoveryResult resolveMissedStreak({
+  required int streak,
+  required int missedDays,
+  required DateTime? graceWeekStart,
+  required int freezeDaysLeft,
+  required DateTime now,
+  int dayEndHour = 0,
+}) {
+  final unchanged = StreakRecoveryResult(
+    freezeDaysLeft: freezeDaysLeft,
+    graceWeekStart: graceWeekStart,
+    usedFreeze: false,
+    usedGrace: false,
+    broken: false,
+  );
+  if (streak <= 0 || missedDays <= 0) return unchanged;
+
+  final weekStart = weekStartFor(now, dayEndHour: dayEndHour);
+  final graceUsedThisWeek = graceWeekStart != null &&
+      isSameDay(graceWeekStart, weekStart);
+  if (missedDays == 1 && !graceUsedThisWeek) {
+    return StreakRecoveryResult(
+      freezeDaysLeft: freezeDaysLeft,
+      graceWeekStart: weekStart,
+      usedFreeze: false,
+      usedGrace: true,
+      broken: false,
+    );
+  }
+  if (freezeDaysLeft > 0) {
+    return StreakRecoveryResult(
+      freezeDaysLeft: freezeDaysLeft - 1,
+      graceWeekStart: graceWeekStart,
+      usedFreeze: true,
+      usedGrace: false,
+      broken: false,
+    );
+  }
+  return StreakRecoveryResult(
+    freezeDaysLeft: freezeDaysLeft,
+    graceWeekStart: graceWeekStart,
+    usedFreeze: false,
+    usedGrace: false,
+    broken: true,
+  );
+}
+
 /// Lundi 00:00 de la semaine contenant [date] (date pure, sans heure).
 DateTime weekStartFor(DateTime date, {int dayEndHour = 0}) {
   final day = dateOnly(date, dayEndHour: dayEndHour);

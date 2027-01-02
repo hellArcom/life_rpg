@@ -138,7 +138,12 @@ class _AiScreenState extends ConsumerState<AiScreen> {
     return Scaffold(
       appBar: AppBar(title: Text('${t.aiAssistant} · ${t.aiBeta}')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           // Un appel peut prendre plusieurs secondes : on montre qu'il tourne.
           if (ai.busy)

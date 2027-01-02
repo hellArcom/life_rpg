@@ -94,7 +94,12 @@ class _QuickAddQuestSheetState extends ConsumerState<_QuickAddQuestSheet> {
     final categories = ref.watch(gameProvider.select((s) => s.categories));
     if (categories.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          24,
+          24,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         child: Text(t.createCategoryFirst),
       );
     }
@@ -104,7 +109,9 @@ class _QuickAddQuestSheetState extends ConsumerState<_QuickAddQuestSheet> {
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom +
+            MediaQuery.paddingOf(context).bottom +
+            20,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

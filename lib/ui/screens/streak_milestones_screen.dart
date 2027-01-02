@@ -16,7 +16,12 @@ class StreakMilestonesScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(t.streakMilestones)),
       body: ListView.builder(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: milestones.length,
         itemBuilder: (context, index) {
           final m = milestones[index];

@@ -97,6 +97,12 @@ class _BetsScreenState extends ConsumerState<BetsScreen> {
               childCount: pastBets.length,
             ),
           ),
+          // Laisse défiler le dernier élément au-dessus de la barre système.
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 16 + MediaQuery.paddingOf(context).bottom,
+            ),
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton(

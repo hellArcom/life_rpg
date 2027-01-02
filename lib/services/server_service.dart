@@ -664,7 +664,9 @@ class ServerService {
   /// Synchronise les données locale → serveur → retourne l'état serveur
   /// [mode] : 'merge' (défaut, somme), 'push' (local→serveur), 'pull' (serveur→local)
   /// [password] : si fourni, chiffre les données côté client avant envoi (E2E)
-  static Future<Map<String, dynamic>?> syncData(Map<String, dynamic> localData, {String mode = 'merge', String? password}) async {
+  /// [timeout] : délai maximal (60 s par défaut pour les gros blobs chiffrés).
+  static Future<Map<String, dynamic>?> syncData(Map<String, dynamic> localData,
+      {String mode = 'merge', String? password, Duration? timeout}) async {
     final deviceId = await ensureDeviceId();
     final body = <String, dynamic>{
       'device_id': deviceId,
@@ -697,7 +699,7 @@ class ServerService {
     }
     
     return _post('/api/v1/account/sync', body,
-        timeout: const Duration(seconds: 60));
+        timeout: timeout ?? const Duration(seconds: 60));
   }
 
   /// Envoie uniquement les statistiques de classement (sans la sauvegarde).

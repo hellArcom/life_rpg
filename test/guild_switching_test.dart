@@ -70,6 +70,57 @@ void main() {
       expect(switched.guildMessages, isEmpty);
       expect(switched.myGuilds, hasLength(2));
     });
+
+    test('les listes du serveur ne sont ni sauvegardées ni synchronisées', () {
+      final state = GameState.fromJson({
+        'user': {'uid': '1', 'pseudo': 'Testeur'},
+        'currentGuild': {'id': 'g1', 'name': 'Guilde 1'},
+        'myGuilds': [
+          {'id': 'g1', 'name': 'Guilde 1'},
+        ],
+        'availableGuilds': [
+          {'id': 'g2', 'name': 'Guilde 2'},
+        ],
+        'guildLeaderboard': [
+          {'id': 'g2', 'name': 'Guilde 2'},
+        ],
+        'guildMembers': [
+          {'id': 'm1', 'pseudo': 'Membre'},
+        ],
+        'guildQuests': [
+          {'id': 'q1', 'title': 'Donjon'},
+        ],
+        'guildLogs': [
+          {'id': 'l1'},
+        ],
+        'guildMessages': [
+          {'id': 'msg1', 'text': 'salut'},
+        ],
+        'leaderboard': [
+          {'pseudo': 'Joueur', 'level': 2, 'totalXp': 50, 'streak': 1},
+        ],
+      });
+
+      final json = state.toJson();
+      // Ces données viennent du serveur et peuvent être volumineuses : elles
+      // ne doivent pas gonfler la sauvegarde Hive ni l'envoi de sync.
+      for (final key in [
+        'availableGuilds',
+        'guildLeaderboard',
+        'guildMembers',
+        'guildInvitations',
+        'guildQuests',
+        'guildLogs',
+        'guildMessages',
+        'leaderboard',
+        'guildEncryptionKeys',
+      ]) {
+        expect(json.containsKey(key), isFalse, reason: key);
+      }
+      // Les données locales utiles hors ligne restent sauvegardées.
+      expect(json['myGuilds'], hasLength(1));
+      expect(json['currentGuild'], isNotNull);
+    });
   });
 
   group('raisons de non-adhésion affichées dans Trouver une guilde', () {

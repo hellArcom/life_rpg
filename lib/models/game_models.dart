@@ -169,6 +169,8 @@ class UserProfile {
   final double soundVolume;
   final int hapticLevel;
   final int streakFreezeDaysLeft;
+  /// Lundi de la semaine où le joker hebdomadaire de série a servi.
+  final DateTime? streakGraceWeekStart;
   final int dailyRewardDay;
   final DateTime? lastDailyRewardDate;
   final Map<String, String> characterParts;
@@ -199,6 +201,7 @@ class UserProfile {
     this.soundVolume = 0.7,
     this.hapticLevel = 2,
     this.streakFreezeDaysLeft = 0,
+    this.streakGraceWeekStart,
     this.dailyRewardDay = 0,
     this.lastDailyRewardDate,
     this.characterParts = const {
@@ -390,6 +393,7 @@ class UserProfile {
     double? soundVolume,
     int? hapticLevel,
     int? streakFreezeDaysLeft,
+    DateTime? streakGraceWeekStart,
     int? dailyRewardDay,
     DateTime? lastDailyRewardDate,
     Map<String, String>? characterParts,
@@ -418,6 +422,7 @@ class UserProfile {
       soundVolume: soundVolume ?? this.soundVolume,
       hapticLevel: hapticLevel ?? this.hapticLevel,
       streakFreezeDaysLeft: streakFreezeDaysLeft ?? this.streakFreezeDaysLeft,
+      streakGraceWeekStart: streakGraceWeekStart ?? this.streakGraceWeekStart,
       dailyRewardDay: dailyRewardDay ?? this.dailyRewardDay,
       lastDailyRewardDate: lastDailyRewardDate ?? this.lastDailyRewardDate,
       characterParts: characterParts ?? this.characterParts,
@@ -447,6 +452,7 @@ class UserProfile {
     'soundVolume': soundVolume,
     'hapticLevel': hapticLevel,
     'streakFreezeDaysLeft': streakFreezeDaysLeft,
+    'streakGraceWeekStart': streakGraceWeekStart?.toIso8601String(),
     'dailyRewardDay': dailyRewardDay,
     'lastDailyRewardDate': lastDailyRewardDate?.toIso8601String(),
     'characterParts': characterParts,
@@ -499,6 +505,7 @@ class UserProfile {
       soundVolume: safeDouble(json['soundVolume'] ?? (json['soundEnabled'] == false ? 0.0 : 0.7), 0.7),
       hapticLevel: safeInt(json['hapticLevel'] ?? (json['soundEnabled'] == false ? 0 : 2), 2),
       streakFreezeDaysLeft: safeInt(json['streakFreezeDaysLeft'] ?? (json['streakFreezeActive'] == true ? 1 : 0), 0),
+      streakGraceWeekStart: safeDate(json['streakGraceWeekStart']),
       dailyRewardDay: safeInt(json['dailyRewardDay'], 0),
       lastDailyRewardDate: safeDate(json['lastDailyRewardDate']),
       characterParts: {...defParts, ...safeStrMap(json['characterParts'], defParts)},

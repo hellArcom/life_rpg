@@ -81,7 +81,12 @@ class ShopScreen extends ConsumerWidget {
         ],
       ),
       body: ListView.builder(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: shopItems.length,
         itemBuilder: (context, index) {
           final item = shopItems[index];

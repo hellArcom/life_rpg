@@ -245,6 +245,30 @@ class GameState {
     );
   }
 
+  /// Vrai si l'état contient des listes uniquement fournies par le serveur
+  /// (classement, chat, guildes disponibles…), qui ne sont pas persistées.
+  bool get hasServerCaches =>
+      leaderboard.isNotEmpty ||
+      availableGuilds.isNotEmpty ||
+      guildLeaderboard.isNotEmpty ||
+      guildMembers.isNotEmpty ||
+      guildInvitations.isNotEmpty ||
+      guildQuests.isNotEmpty ||
+      guildLogs.isNotEmpty ||
+      guildMessages.isNotEmpty;
+
+  /// Copie sans les listes venant du serveur (non sauvegardées).
+  GameState withoutServerCaches() => copyWith(
+        leaderboard: const [],
+        availableGuilds: const [],
+        guildLeaderboard: const [],
+        guildMembers: const [],
+        guildInvitations: const [],
+        guildQuests: const [],
+        guildLogs: const [],
+        guildMessages: const [],
+      );
+
   Map<String, dynamic> toJson() => {
         'user': user.toJson(),
         'skills': skills.map((s) => s.toJson()).toList(),
@@ -268,17 +292,13 @@ class GameState {
         'isAccountLinked': isAccountLinked,
         'guildOffline': guildOffline,
         'currentGuild': currentGuild?.toJson(),
-        'availableGuilds': availableGuilds.map((g) => g.toJson()).toList(),
         'myGuilds': myGuilds.map((g) => g.toJson()).toList(),
-        'guildLeaderboard': guildLeaderboard.map((g) => g.toJson()).toList(),
-        'guildMembers': guildMembers.map((m) => m.toJson()).toList(),
-        'guildInvitations': guildInvitations.map((i) => i.toJson()).toList(),
-        'guildQuests': guildQuests.map((q) => q.toJson()).toList(),
-        'guildLogs': guildLogs.map((l) => l.toJson()).toList(),
-        'guildMessages': guildMessages.map((m) => m.toJson()).toList(),
-        'leaderboard': leaderboard.map((l) => l.toJson()).toList(),
-        // Do NOT persist guild encryption keys in Hive (plaintext leak); keep only in SecureStorage
-        'guildEncryptionKeys': <String, String>{},
+        // Les listes venant du serveur (classement, guildes disponibles,
+        // membres, journal, chat…) ne sont ni sauvegardées ni envoyées dans
+        // la sauvegarde de compte : elles peuvent être volumineuses et sont
+        // rechargées à l'ouverture de leur écran. Sans ça, chaque sauvegarde
+        // et chaque synchronisation réécrivait plusieurs mégaoctets.
+        // Les clés de chiffrement de guilde restent dans SecureStorage.
       };
 
   static List<T> _safeList<T>(dynamic raw, T Function(dynamic) parser) {
@@ -455,6 +475,7 @@ Map<String, dynamic> normalizeImportedGameData(String jsonString) {
     'hapticLevel',
     'streakFreezeDaysLeft',
     'streakFreezeActive',
+    'streakGraceWeekStart',
     'dailyRewardDay',
     'lastDailyRewardDate',
     'characterParts',
@@ -747,6 +768,8 @@ class GameNotifier extends Notifier<GameState> {
   /// Dernier rafraîchissement de la clé de chat par guilde (anti-rafale).
   final Map<String, DateTime> _lastKeyRefreshAt = {};
   bool _chatSocketBound = false;
+  bool _connectingChat = false;
+  Guild? _pendingChatGuild;
   String? _activeGuildId;
 
   /// Textes des notifications, dans la langue choisie par l'utilisateur.
@@ -822,6 +845,13 @@ class GameNotifier extends Notifier<GameState> {
         final withShop = _withShopCatalog(loaded);
         if (!identical(withShop, loaded)) {
           loaded = withShop;
+          OfflineManager.saveData('game_data', loaded.toJson());
+        }
+        // Nettoyage des anciennes sauvegardes : les listes venant du serveur
+        // ne sont plus persistées (voir GameState.toJson). On les retire de
+        // l'état chargé et on réécrit une sauvegarde allégée.
+        if (loaded.hasServerCaches) {
+          loaded = loaded.withoutServerCaches();
           OfflineManager.saveData('game_data', loaded.toJson());
         }
         Future.microtask(() {
@@ -1296,6 +1326,61 @@ class GameNotifier extends Notifier<GameState> {
     });
   }
 
+  /// Statistiques publiques envoyées pour les classements.
+  Map<String, dynamic> _publicStatsMap() {
+    final user = state.user;
+    return <String, dynamic>{
+      'level': user.level,
+      'globalXp': user.globalXp,
+      'coins': user.coins,
+      'streak': user.streak,
+      'badgeIds': user.badgeIds,
+      'total_quests_completed':
+          state.quests.where((q) => q.status == QuestStatus.completed).length,
+    };
+  }
+
+  /// Fusionne les statistiques du serveur en gardant le maximum local.
+  /// La série n'est jamais reprise du serveur : elle dépend des jours et un
+  /// ancien score serveur ne doit pas annuler une série perdue localement.
+  /// Retourne vrai si l'état local a changé.
+  bool _mergeMaxUserStats(Map<String, dynamic> data) {
+    final user = state.user;
+    final remoteLevel = (data['level'] as num?)?.toInt();
+    final remoteGlobalXp = (data['globalXp'] as num?)?.toInt();
+    final remoteCoins = (data['coins'] as num?)?.toInt();
+    final remoteStreak = (data['streak'] as num?)?.toInt();
+    final newLevel =
+        remoteLevel != null ? max(user.level, remoteLevel) : user.level;
+    final newGlobalXp = remoteGlobalXp != null
+        ? max(user.globalXp, remoteGlobalXp)
+        : user.globalXp;
+    final newCoins =
+        remoteCoins != null ? max(user.coins, remoteCoins) : user.coins;
+    // Nouvel appareil sans historique local : on peut reprendre la série du
+    // serveur. Sinon la série locale fait foi (perte, joker, gel).
+    final newStreak = user.lastDailyRewardDate == null &&
+            user.streak == 0 &&
+            remoteStreak != null
+        ? max(0, remoteStreak)
+        : user.streak;
+    if (newLevel == user.level &&
+        newGlobalXp == user.globalXp &&
+        newCoins == user.coins &&
+        newStreak == user.streak) {
+      return false;
+    }
+    state = state.copyWith(
+      user: state.user.copyWith(
+        level: newLevel,
+        globalXp: newGlobalXp,
+        coins: newCoins,
+        streak: newStreak,
+      ),
+    );
+    return true;
+  }
+
   /// Envoie level/XP/pièces/streak/badges au serveur même quand la sauvegarde
   /// complète est chiffrée E2E : ce sont les seuls champs des classements.
   Future<void> _pushStatsNow() async {
@@ -1310,17 +1395,7 @@ class GameNotifier extends Notifier<GameState> {
       return;
     }
     _lastStatsPushAt = DateTime.now();
-    final user = state.user;
-    final completed =
-        state.quests.where((q) => q.status == QuestStatus.completed).length;
-    final res = await ServerService.pushStats({
-      'level': user.level,
-      'globalXp': user.globalXp,
-      'coins': user.coins,
-      'streak': user.streak,
-      'badgeIds': user.badgeIds,
-      'total_quests_completed': completed,
-    });
+    final res = await ServerService.pushStats(_publicStatsMap());
     if (res != null) _lastPushedStats = fingerprint;
   }
 
@@ -1472,6 +1547,9 @@ class GameNotifier extends Notifier<GameState> {
   // ====== RÉCOMPENSE QUOTIDIENNE ======
 
   void claimDailyReward() {
+    // Applique d'abord les pénalités et le joker hebdomadaire si la journée
+    // a changé (l'app peut rester ouverte plusieurs jours).
+    checkDailyPenalties();
     final now = DateTime.now();
     final user = state.user;
     final lastReward = user.lastDailyRewardDate;
@@ -1568,17 +1646,23 @@ class GameNotifier extends Notifier<GameState> {
     }
 
     // La série se casse après une journée entière sans récompense quotidienne.
-    bool streakBroken = false;
+    // Une journée manquée est pardonnée une fois par semaine par un joker
+    // automatique : la série est conservée et un message l'explique.
     final lastReward = state.user.lastDailyRewardDate;
-    if (lastReward != null &&
-        daysBetweenDates(lastReward, now, dayEndHour: dayEnd) >= 2) {
-      if (streakFreezeLeft > 0) {
-        streakFreezeLeft--;
-        usedFreeze = true;
-      } else {
-        streakBroken = true;
-      }
-    }
+    final missedDays = lastReward == null
+        ? 0
+        : daysBetweenDates(lastReward, now, dayEndHour: dayEnd) - 1;
+    final streakRecovery = resolveMissedStreak(
+      streak: state.user.streak,
+      missedDays: missedDays,
+      graceWeekStart: state.user.streakGraceWeekStart,
+      freezeDaysLeft: streakFreezeLeft,
+      now: now,
+      dayEndHour: dayEnd,
+    );
+    streakFreezeLeft = streakRecovery.freezeDaysLeft;
+    usedFreeze = usedFreeze || streakRecovery.usedFreeze;
+    final streakBroken = streakRecovery.broken;
 
     final user = state.user;
     // Un jour complet sans combo validé remet le compteur à zéro.
@@ -1602,6 +1686,7 @@ class GameNotifier extends Notifier<GameState> {
         comboDays: comboExpired ? 0 : user.comboDays,
         streak: streakBroken ? 0 : user.streak,
         streakFreezeDaysLeft: streakFreezeLeft,
+        streakGraceWeekStart: streakRecovery.graceWeekStart,
       ),
       lastPenaltyDate: now,
     );
@@ -1622,6 +1707,10 @@ class GameNotifier extends Notifier<GameState> {
           'coins': penalty ~/ 10,
         }),
       );
+    }
+    if (streakRecovery.usedGrace) {
+      NotificationService.showFeedback(
+          _t.notif('streakGraceTitle'), _t.notif('streakGraceBody'));
     }
     _saveAllToHive();
   }
@@ -2552,15 +2641,7 @@ class GameNotifier extends Notifier<GameState> {
         }
       }
 
-      final publicStats = <String, dynamic>{
-        'level': state.user.level,
-        'globalXp': state.user.globalXp,
-        'coins': state.user.coins,
-        'streak': state.user.streak,
-        'badgeIds': state.user.badgeIds,
-        'total_quests_completed':
-            state.quests.where((q) => q.status == QuestStatus.completed).length,
-      };
+      final publicStats = _publicStatsMap();
       // Chiffré : le blob contient tout l'état (quêtes, compétences, journal…).
       // Non chiffré : on n'envoie que les statistiques publiques (vie privée).
       final localData = hasPassword
@@ -2599,30 +2680,7 @@ class GameNotifier extends Notifier<GameState> {
 
       if (data != null) {
         // Max-merge : garder le maximum entre local et serveur
-        final remoteLevel = (data['level'] as num?)?.toInt();
-        final remoteGlobalXp = (data['globalXp'] as num?)?.toInt();
-        final remoteCoins = (data['coins'] as num?)?.toInt();
-        final remoteStreak = (data['streak'] as num?)?.toInt();
-        final newLevel = remoteLevel != null
-            ? max(state.user.level, remoteLevel)
-            : state.user.level;
-        final newGlobalXp = remoteGlobalXp != null
-            ? max(state.user.globalXp, remoteGlobalXp)
-            : state.user.globalXp;
-        final newCoins = remoteCoins != null
-            ? max(state.user.coins, remoteCoins)
-            : state.user.coins;
-        final newStreak = remoteStreak != null
-            ? max(state.user.streak, remoteStreak)
-            : state.user.streak;
-
-        state = state.copyWith(
-            user: state.user.copyWith(
-          level: newLevel,
-          globalXp: newGlobalXp,
-          coins: newCoins,
-          streak: newStreak,
-        ));
+        _mergeMaxUserStats(data);
         _saveAllToHive();
         return true;
       } else {
@@ -3204,29 +3262,36 @@ class GameNotifier extends Notifier<GameState> {
   Future<void> leaveGuild({bool showLog = true}) async {
     final guild = state.currentGuild;
     if (guild == null) return;
-    final res = await ServerService.leaveGuild(guild.id, showLog: showLog);
+    final guildId = guild.id;
+    final res = await ServerService.leaveGuild(guildId, showLog: showLog);
     if (res == null) {
       NotificationService.showFeedback(_t.error, _t.notif('guildLeaveFail'));
       return;
     }
+    final errorMsg = _serverErrorMessage(res);
+    if (errorMsg != null) {
+      NotificationService.showFeedback(_t.error, errorMsg);
+      return;
+    }
     // Handle encryption key rotation from server
-    final guildId = state.currentGuild?.id;
     final newKey = res['encryption_key'] as String?;
     // Clear all guild keys locally when leaving; the new key is available only to remaining members.
-    if (guildId != null) {
-      await ServerService.clearGuildEncryptionKey(guildId);
-      debugPrint('leaveGuild: encryption keys cleared from secure storage');
-    }
+    await ServerService.clearGuildEncryptionKey(guildId);
+    debugPrint('leaveGuild: encryption keys cleared from secure storage');
     if (newKey != null) {
       debugPrint('leaveGuild: server rotated the guild encryption key');
     }
+    // On ne vide que la guilde quittée : l'utilisateur peut en avoir d'autres.
     state = state.copyWith(
-        clearCurrentGuild: true,
-        guildMembers: [],
-        guildMessages: [],
-        myGuilds: []);
+      clearCurrentGuild: true,
+      guildMembers: [],
+      guildQuests: [],
+      guildLogs: [],
+      guildMessages: [],
+      myGuilds: state.myGuilds.where((g) => g.id != guildId).toList(),
+    );
     ChatService.leaveCurrentRoom();
-    _saveAllToHive();
+    await _refreshMyGuilds();
     NotificationService.showFeedback(
         _t.notif('guildTitle'), _t.notif('guildLeft'));
   }
@@ -3296,7 +3361,14 @@ class GameNotifier extends Notifier<GameState> {
   void selectGuild(String guildId) {
     final guild = state.myGuilds.where((g) => g.id == guildId).firstOrNull;
     if (guild != null) {
-      state = state.copyWith(currentGuild: guild, guildMessages: []);
+      final switching = state.currentGuild?.id != guild.id;
+      state = state.copyWith(
+        currentGuild: guild,
+        guildMessages: [],
+        guildMembers: switching ? [] : state.guildMembers,
+        guildQuests: switching ? [] : state.guildQuests,
+        guildLogs: switching ? [] : state.guildLogs,
+      );
       _saveAllToHive();
       _refreshGuildData(guildId);
       _connectChat(guild);
@@ -3304,6 +3376,13 @@ class GameNotifier extends Notifier<GameState> {
   }
 
   Future<void> _connectChat(Guild guild) async {
+    if (_connectingChat) {
+      // Une connexion est déjà en cours : on rejouera celle-ci à la fin pour
+      // que la dernière guilde choisie gagne toujours.
+      _pendingChatGuild = guild;
+      return;
+    }
+    _connectingChat = true;
     try {
       debugPrint('_connectChat: START guild=${guild.name} (id=${guild.id})');
       _activeGuildId = guild.id;
@@ -3349,6 +3428,8 @@ class GameNotifier extends Notifier<GameState> {
 
       debugPrint(
           '_connectChat: encryption key = ${key != null ? "SET (${key.length} chars)" : "NULL"}');
+      // La guilde a pu être fermée ou changée pendant la requête de clé.
+      if (state.currentGuild?.id != guild.id) return;
       debugPrint('_connectChat: calling ChatService.connect()');
       await ChatService.connect();
       debugPrint('_connectChat: ChatService.connect() returned');
@@ -3379,9 +3460,8 @@ class GameNotifier extends Notifier<GameState> {
           debugPrint(
               '_connectChat: onHistory parsed ${messages.length} ChatMessages');
           state = state.copyWith(guildMessages: messages);
-          _saveAllToHive();
           debugPrint(
-              '_connectChat: onHistory state updated with ${messages.length} messages, saved to Hive');
+              '_connectChat: onHistory state updated with ${messages.length} messages');
         });
 
         ChatService.onMessage((data) {
@@ -3472,6 +3552,13 @@ class GameNotifier extends Notifier<GameState> {
       debugPrint('_connectChat: END');
     } catch (e, stack) {
       debugPrint('Failed to connect chat: $e\n$stack');
+    } finally {
+      _connectingChat = false;
+      final pending = _pendingChatGuild;
+      _pendingChatGuild = null;
+      if (pending != null && state.currentGuild?.id == pending.id) {
+        _connectChat(pending);
+      }
     }
   }
 
@@ -3533,30 +3620,60 @@ class GameNotifier extends Notifier<GameState> {
   }
 
   Future<void> _refreshMyGuilds() async {
-    final myGuilds = await ServerService.getMyGuilds();
+    // Les trois listes sont indépendantes : une seule attente au lieu de trois.
+    final results = await Future.wait([
+      ServerService.getMyGuilds(),
+      ServerService.getGuilds(),
+      ServerService.getMyInvitations(),
+    ]);
+    final myGuilds = results[0];
+    final availableGuilds = results[1];
+    final invitations = results[2];
     if (myGuilds != null) {
       final guilds = myGuilds.map((g) => Guild.fromJson(g)).toList();
+      final previousId = state.currentGuild?.id;
       state = state.copyWith(myGuilds: guilds, guildOffline: false);
       if (guilds.isNotEmpty) {
-        // Use existing currentGuild if set, otherwise auto-select first guild
-        final guild = state.currentGuild ?? guilds.first;
-        if (state.currentGuild == null) {
-          state = state.copyWith(currentGuild: guild);
+        // Garde la guilde active si elle existe encore, sinon la première.
+        // Un ancien identifiant (guilde quittée ou supprimée) ne doit pas
+        // rester sélectionné.
+        final guild = guilds.firstWhere(
+          (g) => g.id == previousId,
+          orElse: () => guilds.first,
+        );
+        if (previousId != guild.id) {
+          // Nouvelle guilde active : vider les détails de l'ancienne.
+          state = state.copyWith(
+            currentGuild: guild,
+            guildMembers: [],
+            guildQuests: [],
+            guildLogs: [],
+            guildMessages: [],
+          );
+          ChatService.leaveCurrentRoom();
         }
-        // Always (re)connect chat when we have guilds and chat is not connected
-        if (!ChatService.isConnected) {
+        // (Re)connecte le chat si la socket est fermée ou si la guilde
+        // active vient de changer.
+        if (!ChatService.isConnected || previousId != guild.id) {
           _connectChat(guild);
         }
+      } else if (previousId != null) {
+        state = state.copyWith(
+          clearCurrentGuild: true,
+          guildMembers: [],
+          guildQuests: [],
+          guildLogs: [],
+          guildMessages: [],
+        );
+        ChatService.leaveCurrentRoom();
       }
     } else {
       state = state.copyWith(guildOffline: true);
     }
-    final availableGuilds = await ServerService.getGuilds();
     if (availableGuilds != null) {
       final guilds = availableGuilds.map((g) => Guild.fromJson(g)).toList();
       state = state.copyWith(availableGuilds: guilds);
     }
-    final invitations = await ServerService.getMyInvitations();
     if (invitations != null) {
       final invs = invitations.map((i) => GuildInvitation.fromJson(i)).toList();
       state = state.copyWith(guildInvitations: invs);
@@ -3566,17 +3683,38 @@ class GameNotifier extends Notifier<GameState> {
 
   Future<void> _refreshGuildData(String guildId) async {
     final detail = await ServerService.getGuildDetail(guildId);
-    if (detail != null) {
-      final guild = Guild.fromJson(detail);
-      state = state.copyWith(
-        currentGuild: guild,
-        guildMembers: guild.members,
-      );
-      final updatedMyGuilds =
-          state.myGuilds.map((g) => g.id == guildId ? guild : g).toList();
-      state = state.copyWith(myGuilds: updatedMyGuilds);
-      _saveAllToHive();
-    }
+    if (detail == null) return;
+    // L'utilisateur a pu changer de guilde pendant la requête.
+    if (state.currentGuild?.id != guildId) return;
+    final parsed = Guild.fromJson(detail);
+    final existing = state.myGuilds.where((g) => g.id == guildId).firstOrNull ??
+        state.currentGuild;
+    // Le détail serveur ne contient pas my_role ni members : on garde les
+    // informations déjà connues (rôle, membres, XP) au lieu de les effacer.
+    final hasTotalXp =
+        detail.containsKey('total_xp') || detail.containsKey('totalXp');
+    final hasAvgLevel =
+        detail.containsKey('avg_level') || detail.containsKey('avgLevel');
+    final hasLevel = detail.containsKey('level');
+    final guild = parsed.copyWith(
+      myRole: parsed.myRole ?? existing?.myRole,
+      members: parsed.members.isNotEmpty
+          ? parsed.members
+          : (existing?.members ?? const []),
+      totalXp: hasTotalXp ? parsed.totalXp : (existing?.totalXp ?? 0),
+      avgLevel: hasAvgLevel ? parsed.avgLevel : (existing?.avgLevel ?? 0.0),
+      level: hasLevel ? parsed.level : (existing?.level ?? 1),
+    );
+    state = state.copyWith(
+      currentGuild: guild,
+      guildMembers: parsed.members.isNotEmpty
+          ? parsed.members
+          : state.guildMembers,
+    );
+    final updatedMyGuilds =
+        state.myGuilds.map((g) => g.id == guildId ? guild : g).toList();
+    state = state.copyWith(myGuilds: updatedMyGuilds);
+    _saveAllToHive();
   }
 
   // ====== GUILDES - GESTION MEMBRES ======
@@ -3817,15 +3955,36 @@ class GameNotifier extends Notifier<GameState> {
 
   Future<void> loadLeaderboard() async {
     // Synchronise d'abord les progrès locaux pour que le classement reflète
-    // la vraie progression du joueur (le serveur n'est mis à jour que lors
-    // d'une sync).
+    // la vraie progression du joueur. On n'envoie que les statistiques
+    // publiques (fusion sans chiffrement) au lieu de toute la sauvegarde
+    // chiffrée : pas de dérivation PBKDF2 ni de gros envoi à chaque
+    // ouverture du classement.
     try {
-      await syncWithServer(mode: 'merge');
+      if (!await ServerService.isRegistered()) {
+        await ServerService.register(ensureReferralCode());
+      }
+      await _syncLeaderboardStats();
     } catch (_) {}
     final data = await ServerService.getLeaderboard();
     if (data != null) {
       final entries = data.map(LeaderboardEntry.fromJson).toList();
       state = state.copyWith(leaderboard: entries);
+    }
+  }
+
+  /// Envoie les statistiques publiques au classement (mode fusion) et récupère
+  /// les valeurs maximales du serveur, sans toucher à la sauvegarde chiffrée.
+  Future<void> _syncLeaderboardStats() async {
+    final res = await ServerService.syncData(
+      _publicStatsMap(),
+      mode: 'merge',
+      timeout: const Duration(seconds: 8),
+    );
+    if (res == null) return;
+    final data = res['data'];
+    if (data is! Map) return;
+    if (_mergeMaxUserStats(Map<String, dynamic>.from(data))) {
+      _saveAllToHive();
     }
   }
 

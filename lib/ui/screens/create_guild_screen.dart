@@ -38,7 +38,12 @@ class _CreateGuildScreenState extends ConsumerState<CreateGuildScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(t.createGuildTitle)),
       body: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          20 + MediaQuery.paddingOf(context).bottom,
+        ),
         child: SingleChildScrollView(
           child: Column(
             children: [

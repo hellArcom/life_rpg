@@ -109,7 +109,12 @@ class _ShareProgressScreenState extends ConsumerState<ShareProgressScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(t.shareProgressTitle)),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          20 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           Center(
             child: ConstrainedBox(

@@ -40,7 +40,12 @@ class WeeklySummaryScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(t.weeklySummary)),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          20 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           Text(
             '${weekStart.day}/${weekStart.month} → ${logicalToday.day}/${logicalToday.month}',

@@ -23,7 +23,12 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(t.gdpr)),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           _buildSectionTitle(t.changePassword),
           _buildFeatureCard(
@@ -689,13 +694,23 @@ class _LegalDocumentScreen extends StatelessWidget {
             ? TabBarView(
                 children: sections.map((section) {
                   return SingleChildScrollView(
-                    padding: const EdgeInsets.all(20),
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      20,
+                      20,
+                      20 + MediaQuery.paddingOf(context).bottom,
+                    ),
                     child: _buildContent(section, theme),
                   );
                 }).toList(),
               )
             : SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  20 + MediaQuery.paddingOf(context).bottom,
+                ),
                 child: _buildContent(content, theme),
               ),
       ),

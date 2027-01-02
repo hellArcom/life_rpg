@@ -64,4 +64,46 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('la ligne Version reste au-dessus de la barre de navigation',
+      (tester) async {
+    // Écran court avec un inset bas de 48 px, comme une barre Android à
+    // trois boutons en mode edge-to-edge.
+    tester.view.physicalSize = const Size(400, 700);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const bottomInset = 48.0;
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: const SettingsScreen(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              padding: const EdgeInsets.only(bottom: bottomInset),
+            ),
+            child: child!,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Défile jusqu'en bas de la liste.
+    await tester.drag(find.byType(ListView), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+
+    final version = find.textContaining('1.0.1');
+    expect(version, findsOneWidget);
+    final screenHeight = tester.view.physicalSize.height;
+    expect(
+      tester.getRect(version).bottom,
+      lessThanOrEqualTo(screenHeight - bottomInset),
+    );
+  });
 }

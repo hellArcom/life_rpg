@@ -152,7 +152,12 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
       onRefresh: _onRefresh,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: leaderboard.length,
         itemBuilder: (context, index) {
           final entry = leaderboard[index];
@@ -187,7 +192,12 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
       onRefresh: _onRefresh,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: results.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) {

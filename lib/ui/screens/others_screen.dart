@@ -394,88 +394,107 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen>
             ],
           ),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (!_isActive) ...[
-              const Icon(Icons.self_improvement, size: 80, color: Colors.cyan),
-              const SizedBox(height: 24),
-              Text(t.focusModeTitle,
-                  style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white)),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
-                child: Text(
-                  t.focusLeaveWarning,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey),
+        child: SafeArea(
+          top: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (!_isActive) ...[
+                      const Icon(Icons.self_improvement,
+                          size: 80, color: Colors.cyan),
+                      const SizedBox(height: 24),
+                      Text(t.focusModeTitle,
+                          style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 40, vertical: 16),
+                        child: Text(
+                          t.focusLeaveWarning,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ),
+                      const SizedBox(height: 40),
+                      Wrap(
+                        spacing: 12,
+                        children: [5, 10, 20, 30, 60]
+                            .map((m) => ChoiceChip(
+                                  label: Text('$m ${t.minShort}'),
+                                  selected: _selectedMinutes == m,
+                                  onSelected: (val) =>
+                                      setState(() => _selectedMinutes = m),
+                                ))
+                            .toList(),
+                      ),
+                      const SizedBox(height: 40),
+                      if (_hasFailed)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 20),
+                          child: Text(t.focusFail,
+                              style: TextStyle(
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.bold)),
+                        ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.cyan,
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 40, vertical: 15),
+                        ),
+                        onPressed: _startSession,
+                        child: Text(t.start,
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                      TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: Text(t.back,
+                              style: TextStyle(color: Colors.white54))),
+                    ] else ...[
+                      Text(t.stayFocused,
+                          style: TextStyle(
+                              letterSpacing: 4,
+                              color: Colors.cyan,
+                              fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 40),
+                      Text(
+                        '${(_remainingSeconds ~/ 60).toString().padLeft(2, '0')}:${(_remainingSeconds % 60).toString().padLeft(2, '0')}',
+                        style: const TextStyle(
+                            fontSize: 100,
+                            fontWeight: FontWeight.w100,
+                            color: Colors.white,
+                            fontFamily: 'monospace'),
+                      ),
+                      const SizedBox(height: 40),
+                      const CircularProgressIndicator(
+                          color: Colors.cyan, strokeWidth: 2),
+                      const SizedBox(height: 80),
+                      Text(t.dontLeaveApp,
+                          style: TextStyle(
+                              color: Colors.white24,
+                              fontStyle: FontStyle.italic)),
+                      const SizedBox(height: 20),
+                      TextButton(
+                        onPressed: () {
+                          _failSession();
+                        },
+                        child: Text(t.abandon,
+                            style: TextStyle(color: Colors.redAccent)),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              const SizedBox(height: 40),
-              Wrap(
-                spacing: 12,
-                children: [5, 10, 20, 30, 60]
-                    .map((m) => ChoiceChip(
-                          label: Text('$m ${t.minShort}'),
-                          selected: _selectedMinutes == m,
-                          onSelected: (val) => setState(() => _selectedMinutes = m),
-                        ))
-                    .toList(),
-              ),
-              const SizedBox(height: 40),
-              if (_hasFailed)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 20),
-                  child: Text(t.focusFail,
-                      style: TextStyle(
-                          color: Colors.red, fontWeight: FontWeight.bold)),
-                ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.cyan,
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 15),
-                ),
-                onPressed: _startSession,
-                child: Text(t.start,
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-              TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(t.back, style: TextStyle(color: Colors.white54))),
-            ] else ...[
-              Text(t.stayFocused,
-                  style: TextStyle(
-                      letterSpacing: 4,
-                      color: Colors.cyan,
-                      fontWeight: FontWeight.bold)),
-              const SizedBox(height: 40),
-              Text(
-                '${(_remainingSeconds ~/ 60).toString().padLeft(2, '0')}:${(_remainingSeconds % 60).toString().padLeft(2, '0')}',
-                style: const TextStyle(
-                    fontSize: 100,
-                    fontWeight: FontWeight.w100,
-                    color: Colors.white,
-                    fontFamily: 'monospace'),
-              ),
-              const SizedBox(height: 40),
-              const CircularProgressIndicator(color: Colors.cyan, strokeWidth: 2),
-              const SizedBox(height: 80),
-              Text(t.dontLeaveApp,
-                  style:
-                      TextStyle(color: Colors.white24, fontStyle: FontStyle.italic)),
-              const SizedBox(height: 20),
-              TextButton(
-                onPressed: () {
-                  _failSession();
-                },
-                child:
-                    Text(t.abandon, style: TextStyle(color: Colors.redAccent)),
-              ),
-            ],
-          ],
+            ),
+          ),
         ),
       ),
     );

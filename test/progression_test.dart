@@ -1,10 +1,17 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
 import 'package:life_rpg_dev/core/progression.dart';
 import 'package:life_rpg_dev/core/utils.dart';
 import 'package:life_rpg_dev/models/game_models.dart';
 import 'package:life_rpg_dev/providers/game_provider.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   // Vendredi 11 décembre 2026 : le lundi de cette semaine est le 7.
   final now = DateTime(2026, 12, 11, 20, 30);
   final yesterday = DateTime(2026, 12, 10, 9);
@@ -97,6 +104,139 @@ void main() {
     });
   });
 
+  group('Joker hebdomadaire de série', () {
+    test('premier jour manqué de la semaine : série conservée', () {
+      final result = resolveMissedStreak(
+        streak: 12,
+        missedDays: 1,
+        graceWeekStart: null,
+        freezeDaysLeft: 2,
+        now: now,
+      );
+      expect(result.broken, isFalse);
+      expect(result.usedGrace, isTrue);
+      expect(result.usedFreeze, isFalse);
+      expect(result.freezeDaysLeft, 2);
+      // Lundi 7 décembre 2026.
+      expect(result.graceWeekStart, DateTime(2026, 12, 7));
+    });
+
+    test('deuxième jour manqué dans la même semaine : gel puis perte', () {
+      final withFreeze = resolveMissedStreak(
+        streak: 12,
+        missedDays: 1,
+        graceWeekStart: DateTime(2026, 12, 7),
+        freezeDaysLeft: 1,
+        now: now,
+      );
+      expect(withFreeze.broken, isFalse);
+      expect(withFreeze.usedGrace, isFalse);
+      expect(withFreeze.usedFreeze, isTrue);
+      expect(withFreeze.freezeDaysLeft, 0);
+
+      final noFreeze = resolveMissedStreak(
+        streak: 12,
+        missedDays: 1,
+        graceWeekStart: DateTime(2026, 12, 7),
+        freezeDaysLeft: 0,
+        now: now,
+      );
+      expect(noFreeze.broken, isTrue);
+      expect(noFreeze.usedGrace, isFalse);
+      expect(noFreeze.usedFreeze, isFalse);
+    });
+
+    test('le joker revient la semaine suivante', () {
+      final result = resolveMissedStreak(
+        streak: 12,
+        missedDays: 1,
+        graceWeekStart: DateTime(2026, 11, 30),
+        freezeDaysLeft: 0,
+        now: DateTime(2026, 12, 14, 9),
+      );
+      expect(result.broken, isFalse);
+      expect(result.usedGrace, isTrue);
+      expect(result.graceWeekStart, DateTime(2026, 12, 14));
+    });
+
+    test('deux jours manqués : le joker ne suffit pas', () {
+      final result = resolveMissedStreak(
+        streak: 12,
+        missedDays: 2,
+        graceWeekStart: null,
+        freezeDaysLeft: 0,
+        now: now,
+      );
+      expect(result.broken, isTrue);
+      expect(result.usedGrace, isFalse);
+    });
+
+    test('un gel sauve plusieurs jours manqués comme avant', () {
+      final result = resolveMissedStreak(
+        streak: 12,
+        missedDays: 4,
+        graceWeekStart: null,
+        freezeDaysLeft: 1,
+        now: now,
+      );
+      expect(result.broken, isFalse);
+      expect(result.usedFreeze, isTrue);
+      expect(result.usedGrace, isFalse);
+      expect(result.freezeDaysLeft, 0);
+    });
+
+    test('série nulle ou aucun jour manqué : rien ne change', () {
+      final zero = resolveMissedStreak(
+        streak: 0,
+        missedDays: 1,
+        graceWeekStart: null,
+        freezeDaysLeft: 1,
+        now: now,
+      );
+      expect(zero.broken, isFalse);
+      expect(zero.usedGrace, isFalse);
+      expect(zero.freezeDaysLeft, 1);
+
+      final none = resolveMissedStreak(
+        streak: 5,
+        missedDays: 0,
+        graceWeekStart: DateTime(2026, 12, 7),
+        freezeDaysLeft: 1,
+        now: now,
+      );
+      expect(none.broken, isFalse);
+      expect(none.usedGrace, isFalse);
+      expect(none.graceWeekStart, DateTime(2026, 12, 7));
+    });
+
+    test('fin de journée décalée : le joker suit la journée de jeu', () {
+      // Lundi 14 décembre à 2 h avec fin à 4 h = encore dimanche 13 (semaine du 7).
+      final mondayEarly = DateTime(2026, 12, 14, 2);
+      final sameWeek = resolveMissedStreak(
+        streak: 5,
+        missedDays: 1,
+        graceWeekStart: DateTime(2026, 12, 7),
+        freezeDaysLeft: 0,
+        now: mondayEarly,
+        dayEndHour: 4,
+      );
+      expect(sameWeek.broken, isTrue);
+      expect(sameWeek.usedGrace, isFalse);
+
+      final newWeek = resolveMissedStreak(
+        streak: 5,
+        missedDays: 1,
+        graceWeekStart: DateTime(2026, 11, 30),
+        freezeDaysLeft: 0,
+        now: mondayEarly,
+        dayEndHour: 4,
+      );
+      expect(newWeek.broken, isFalse);
+      expect(newWeek.usedGrace, isTrue);
+      expect(newWeek.graceWeekStart, DateTime(2026, 12, 7));
+    });
+  });
+
   group('Coffre hebdomadaire', () {
     test('la semaine commence le lundi', () {
       expect(weekStartFor(now), DateTime(2026, 12, 7));
@@ -121,6 +261,16 @@ void main() {
   });
 
   group('Persistance de la progression', () {
+    test('UserProfile conserve le joker hebdomadaire de série', () {
+      final user = UserProfile(
+        uid: '1',
+        pseudo: 'Héros',
+        streakGraceWeekStart: DateTime(2026, 12, 7),
+      );
+      final restored = UserProfile.fromJson(user.toJson());
+      expect(restored.streakGraceWeekStart, DateTime(2026, 12, 7));
+    });
+
     test('UserProfile conserve comboDays et lastComboDate', () {
       final user = UserProfile(
         uid: '1',
@@ -154,6 +304,92 @@ void main() {
       expect(restored.weeklyChestProgress, 0);
       expect(restored.weeklyChestWeekStart, isNull);
       expect(restored.weeklyChestClaimed, isFalse);
+    });
+  });
+
+  group('Pénalités et joker hebdomadaire (provider)', () {
+    late Directory dir;
+
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp('life_rpg_streak');
+      Hive.init(dir.path);
+      await Hive.openBox('game_data');
+    });
+
+    tearDown(() async {
+      await Hive.close();
+      await dir.delete(recursive: true);
+    });
+
+    GameState streakState({
+      int streak = 5,
+      DateTime? lastReward,
+      DateTime? graceWeekStart,
+      int freezeDays = 0,
+    }) =>
+        emptyState(
+          user: UserProfile(
+            uid: '1',
+            pseudo: 'Héros',
+            streak: streak,
+            lastDailyRewardDate: lastReward,
+            streakGraceWeekStart: graceWeekStart,
+            streakFreezeDaysLeft: freezeDays,
+            soundVolume: 0,
+            hapticLevel: 0,
+          ),
+        );
+
+    ProviderContainer load(GameState state) {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container
+          .read(gameProvider.notifier)
+          .importData(jsonEncode(state.toJson()));
+      return container;
+    }
+
+    DateTime twoDaysAgo() {
+      final now = DateTime.now();
+      return DateTime(now.year, now.month, now.day - 2, 12);
+    }
+
+    test('un jour manqué garde la série et enregistre le joker', () {
+      final container = load(streakState(lastReward: twoDaysAgo()));
+      container.read(gameProvider.notifier).checkDailyPenalties();
+      final user = container.read(gameProvider).user;
+      expect(user.streak, 5);
+      expect(user.streakGraceWeekStart, weekStartFor(DateTime.now()));
+    });
+
+    test('un deuxième jour manqué dans la semaine casse la série', () {
+      final container = load(streakState(
+        lastReward: twoDaysAgo(),
+        graceWeekStart: weekStartFor(DateTime.now()),
+      ));
+      container.read(gameProvider.notifier).checkDailyPenalties();
+      expect(container.read(gameProvider).user.streak, 0);
+    });
+
+    test('le joker revient la semaine suivante', () {
+      final previousWeek = DateTime.now().subtract(const Duration(days: 8));
+      final container = load(streakState(
+        lastReward: twoDaysAgo(),
+        graceWeekStart: weekStartFor(previousWeek),
+      ));
+      container.read(gameProvider.notifier).checkDailyPenalties();
+      final user = container.read(gameProvider).user;
+      expect(user.streak, 5);
+      expect(user.streakGraceWeekStart, weekStartFor(DateTime.now()));
+    });
+
+    test('récompense quotidienne : le joker est appliqué avant la série', () {
+      final container = load(streakState(lastReward: twoDaysAgo()));
+      container.read(gameProvider.notifier).claimDailyReward();
+      final user = container.read(gameProvider).user;
+      // 5 (série gardée par le joker) + 1 (récompense du jour).
+      expect(user.streak, 6);
+      expect(user.streakGraceWeekStart, weekStartFor(DateTime.now()));
     });
   });
 

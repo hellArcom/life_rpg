@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -15,19 +14,12 @@ import 'providers/settings_provider.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Toutes les langues proposées dans les réglages doivent être initialisées,
-  // sinon un changement de locale casse les formats de date.
-  for (final code in supportedLanguageCodes) {
-    try {
-      await initializeDateFormatting(code);
-    } catch (_) {}
-  }
-  final systemLang = ui.PlatformDispatcher.instance.locale.languageCode;
-  if (!supportedLanguageCodes.contains(systemLang)) {
-    try {
-      await initializeDateFormatting(systemLang);
-    } catch (_) {}
-  }
+  // Un seul appel initialise toutes les langues d'un coup (le paramètre de
+  // locale est ignoré par intl et chaque appel reconstruit toutes les données
+  // de dates : en boucle, cela ralentissait fortement le démarrage).
+  try {
+    await initializeDateFormatting();
+  } catch (_) {}
 
   await NotificationService.init();
   await OfflineManager.init();

@@ -233,12 +233,14 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
         ],
       ),
       // Cinq onglets seulement : Paris et Guilde sont dans « Autres ».
-      body: IndexedStack(index: _currentIndex, children: const [
-        HomeScreen(),
-        QuestsScreen(),
-        CalendarScreen(),
-        SkillsScreen(),
-        OthersScreen(),
+      // TickerMode coupe les animations (personnage qui respire, etc.) des
+      // onglets cachés : elles ne consomment plus d'images par seconde.
+      body: IndexedStack(index: _currentIndex, children: [
+        TickerMode(enabled: _currentIndex == 0, child: const HomeScreen()),
+        TickerMode(enabled: _currentIndex == 1, child: const QuestsScreen()),
+        TickerMode(enabled: _currentIndex == 2, child: const CalendarScreen()),
+        TickerMode(enabled: _currentIndex == 3, child: const SkillsScreen()),
+        TickerMode(enabled: _currentIndex == 4, child: const OthersScreen()),
       ]),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,

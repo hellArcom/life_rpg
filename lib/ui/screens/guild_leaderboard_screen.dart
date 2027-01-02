@@ -43,6 +43,9 @@ class _GuildLeaderboardScreenState extends ConsumerState<GuildLeaderboardScreen>
         child: guildLeaderboard.isEmpty
             ? ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.paddingOf(context).bottom,
+                ),
                 children: [
                   SizedBox(height: 200),
                   Center(
@@ -74,7 +77,12 @@ class _GuildLeaderboardScreenState extends ConsumerState<GuildLeaderboardScreen>
               )
             : ListView.builder(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  16,
+                  16,
+                  16 + MediaQuery.paddingOf(context).bottom,
+                ),
                 itemCount: guildLeaderboard.length,
                 itemBuilder: (context, index) {
                   final g = guildLeaderboard[index];
