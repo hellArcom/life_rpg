@@ -36,6 +36,14 @@ void main() {
           equals(1));
     });
 
+    test('seules screenTime et appStreak demandent un paquet', () {
+      expect(verifyNeedsAppPackage(QuestVerification.none), isFalse);
+      expect(verifyNeedsAppPackage(QuestVerification.steps), isFalse);
+      expect(verifyNeedsAppPackage(QuestVerification.distance), isFalse);
+      expect(verifyNeedsAppPackage(QuestVerification.screenTime), isTrue);
+      expect(verifyNeedsAppPackage(QuestVerification.appStreak), isTrue);
+    });
+
     test('isDone ne suit que VerifyResult.done', () {
       expect(const VerifyOutcome(VerifyResult.done).isDone, isTrue);
       expect(const VerifyOutcome(VerifyResult.progress).isDone, isFalse);
@@ -65,6 +73,7 @@ void main() {
           'verifyAppStreak',
           'verifyTarget',
           'verifyAppPackage',
+          'verifyAppRequired',
           'verifyNow',
           'verifyNeedsPermission',
           'verifyUnavailable',

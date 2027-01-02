@@ -93,41 +93,48 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
                 onPressed: () => ref.read(gameProvider.notifier).closeGuild(),
               )
             : null,
-        title: Row(
-          children: [
-            Text(t.guilds),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: statusColor(serverStatus).withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: statusColor(serverStatus), width: 1),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: statusColor(serverStatus),
-                      shape: BoxShape.circle,
+        // ScaleDown : titre + badge de statut débordaient à droite sur
+        // petit écran avec un grand texte OpenDyslexic.
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(t.guilds),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: statusColor(serverStatus).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: statusColor(serverStatus), width: 1),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: statusColor(serverStatus),
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    statusLabel(serverStatus),
-                    style: TextStyle(
-                      color: statusColor(serverStatus),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
+                    const SizedBox(width: 6),
+                    Text(
+                      statusLabel(serverStatus),
+                      style: TextStyle(
+                        color: statusColor(serverStatus),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           // Sélecteur rapide : basculer entre les guildes sans repasser par la liste.
@@ -570,6 +577,7 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
                         bool showLog = true;
                         return StatefulBuilder(
                           builder: (context, setSt) => AlertDialog(
+                            scrollable: true,
                             title: Text(t.leaveGuild),
                             content: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -802,6 +810,7 @@ class _GuildsScreenState extends ConsumerState<GuildsScreen>
       context: context,
       barrierDismissible: true,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text('${t.profileOf} $pseudo'),
         content: SizedBox(
           width: 300,
@@ -1014,6 +1023,7 @@ class _CreateGuildInlineState extends ConsumerState<CreateGuildInline> {
         const SizedBox(height: 12),
         DropdownButtonFormField<GuildJoinType>(
           initialValue: _joinType,
+          isExpanded: true,
           decoration: InputDecoration(labelText: t.membershipType, border: OutlineInputBorder()),
           items: GuildJoinType.values.map((jt) => DropdownMenuItem(
                 value: jt,

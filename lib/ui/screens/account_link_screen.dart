@@ -215,6 +215,7 @@ class _AccountLinkScreenState extends ConsumerState<AccountLinkScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
           title: Text(t.linkYourAccount),
           content: Form(
             key: formKey,
@@ -424,6 +425,7 @@ class _AccountLinkScreenState extends ConsumerState<AccountLinkScreen> {
         context: context,
         barrierDismissible: false,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: Text(title),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -478,6 +480,7 @@ class _AccountLinkScreenState extends ConsumerState<AccountLinkScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
+        scrollable: true,
         icon: const Icon(Icons.sync_problem, size: 48, color: Colors.orange),
         title: Text(t.localDataDetected),
         content: Text(
@@ -518,6 +521,7 @@ class _AccountLinkScreenState extends ConsumerState<AccountLinkScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(t.unlinkAccountConfirm),
         content: Text(t.unlinkAccountMsg),
         actions: [

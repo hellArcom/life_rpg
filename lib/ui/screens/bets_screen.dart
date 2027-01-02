@@ -143,7 +143,7 @@ class _BetsScreenState extends ConsumerState<BetsScreen> {
           builder: (context, setState) {
             final cap = currentCap();
             return AlertDialog(
-            title: Text(t.newBet),
+              title: Text(t.newBet),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -309,8 +309,13 @@ class _BetCard extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // Wrap : sur petit écran avec un grand texte, les deux montants
+            // ne tenaient pas sur une seule ligne.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
               children: [
                 Text('🏆 +${bet.rewardXp} ${t.xpShort}', style: const TextStyle(color: Colors.green, fontSize: 12)),
                 Text('💀 -${bet.penaltyXp} ${t.xpShort}', style: const TextStyle(color: Colors.red, fontSize: 12)),
@@ -327,6 +332,7 @@ class _BetCard extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(t.cancelBet),
         content: Text(t.cancelBetConfirm),
         actions: [

@@ -27,7 +27,8 @@ class MainNavigationScreen extends ConsumerStatefulWidget {
   ConsumerState<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
 
-class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
+class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen>
+    with WidgetsBindingObserver {
   static const platform = MethodChannel('com.arcom.life_rpg/widget');
   int _currentIndex = 0;
   Timer? _dailyTimer;
@@ -35,6 +36,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     mainTabRequest.addListener(_onTabRequest);
     _setupWidgetListener();
     _checkInitialAction();
@@ -50,9 +52,20 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     mainTabRequest.removeListener(_onTabRequest);
     _dailyTimer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Au retour dans l'app (après une promenade ou l'écran d'autorisation
+    // d'accès à l'usage), on refait tout de suite les contrôles silencieux.
+    if (state == AppLifecycleState.resumed && mounted) {
+      ref.read(gameProvider.notifier).checkDailyPenalties();
+      ref.read(gameProvider.notifier).runAutoVerifications(force: true);
+    }
   }
 
   /// Ouvre l'onglet demandé par un autre écran (écran Compétences, par ex.).
@@ -117,6 +130,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(t.notifPermissionTitle),
         content: Text(t.notifPermissionBody),
         actions: [

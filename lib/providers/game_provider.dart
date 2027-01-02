@@ -764,6 +764,7 @@ class GameNotifier extends Notifier<GameState> {
   /// Sessions GPS en cours pour la vérification automatique.
   final Map<String, DistanceSession> _distanceSessions = {};
   DateTime? _lastAutoVerifyAt;
+  bool _autoVerifyRunning = false;
 
   /// Dernier rafraîchissement de la clé de chat par guilde (anti-rafale).
   final Map<String, DateTime> _lastKeyRefreshAt = {};
@@ -2870,6 +2871,10 @@ class GameNotifier extends Notifier<GameState> {
           _t.notif('tooEarlyTitle'), _t.notif('tooEarlyBody'));
       return false;
     }
+    // Quête cochée à la main : le suivi GPS en cours devient inutile.
+    if (isNowCompleted) {
+      _distanceSessions.remove(questId)?.cancel();
+    }
 
     final updatedQuest = quest.copyWith(
       status: isNowCompleted ? QuestStatus.completed : QuestStatus.todo,
@@ -3212,10 +3217,12 @@ class GameNotifier extends Notifier<GameState> {
   /// Contrôle silencieux de toutes les quêtes à capteur.
   ///
   /// Aucune fenêtre et aucune autorisation demandée : utile au lancement.
-  /// Limité à une passe toutes les 10 minutes.
-  Future<void> runAutoVerifications() async {
+  /// Limité à une passe toutes les 10 minutes, sauf [force] (retour dans l'app).
+  Future<void> runAutoVerifications({bool force = false}) async {
+    if (_autoVerifyRunning) return;
     final last = _lastAutoVerifyAt;
-    if (last != null &&
+    if (!force &&
+        last != null &&
         DateTime.now().difference(last) < const Duration(minutes: 10)) {
       return;
     }
@@ -3228,8 +3235,13 @@ class GameNotifier extends Notifier<GameState> {
             q.verifyTarget > 0)
         .take(12)
         .toList();
-    for (final quest in targets) {
-      await verifyQuest(quest.id, requestPermission: false);
+    _autoVerifyRunning = true;
+    try {
+      for (final quest in targets) {
+        await verifyQuest(quest.id, requestPermission: false);
+      }
+    } finally {
+      _autoVerifyRunning = false;
     }
   }
 

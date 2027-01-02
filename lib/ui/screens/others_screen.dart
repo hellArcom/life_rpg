@@ -80,6 +80,7 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
+            scrollable: true,
             title: Text(t.importConfirmTitle),
             content: Text(t.importConfirmBody),
             actions: [
@@ -241,6 +242,7 @@ class _OthersScreenState extends ConsumerState<OthersScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(t.dataAndPrivacy),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -358,9 +360,10 @@ class _FocusModeScreenState extends ConsumerState<FocusModeScreen>
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(t.successTitle),
         content: Text(
-            '${t.focusSuccess1}$mins${t.focusSuccess2}${mins * 5}${t.focusSuccess3}'),
+            '${t.focusSuccess1} ${t.focusSuccess2} ${mins * 5} ${t.focusSuccess3}'),
         actions: [
           ElevatedButton(
               onPressed: () => Navigator.pop(context), child: Text(t.superExcl)),

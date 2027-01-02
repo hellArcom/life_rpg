@@ -214,16 +214,18 @@ class _ProgressCard extends StatelessWidget {
           // Marque + niveau
           Row(
             children: [
-              const Text(
-                '⚔️ LIFE RPG',
-                style: TextStyle(
-                  color: Color(0xFFFFC857),
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 2,
-                  fontSize: 15,
+              const Expanded(
+                child: Text(
+                  '⚔️ LIFE RPG',
+                  style: TextStyle(
+                    color: Color(0xFFFFC857),
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 2,
+                    fontSize: 15,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 5),

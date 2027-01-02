@@ -160,15 +160,17 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                 children: [
                   DropdownButtonFormField<AiProvider>(
                     initialValue: ai.settings.provider,
+                    isExpanded: true,
                     decoration: InputDecoration(labelText: t.aiProvider),
                     items: const [
                       DropdownMenuItem(
                         value: AiProvider.openAiCompatible,
-                        child: Text('OpenAI compatible'),
+                        child: Text('OpenAI compatible',
+                            overflow: TextOverflow.ellipsis),
                       ),
                       DropdownMenuItem(
                         value: AiProvider.gemini,
-                        child: Text('Gemini'),
+                        child: Text('Gemini', overflow: TextOverflow.ellipsis),
                       ),
                     ],
                     onChanged: (value) {
@@ -200,11 +202,21 @@ class _AiScreenState extends ConsumerState<AiScreen> {
                   const SizedBox(height: 8),
                   DropdownButtonFormField<int>(
                     initialValue: ai.settings.minIntervalSeconds,
+                    isExpanded: true,
                     decoration: InputDecoration(labelText: t.aiRateLimit),
                     items: [
-                      DropdownMenuItem(value: 0, child: Text(t.aiRateNone)),
-                      DropdownMenuItem(value: 12, child: Text(t.aiRate5)),
-                      DropdownMenuItem(value: 60, child: Text(t.aiRate1)),
+                      DropdownMenuItem(
+                          value: 0,
+                          child: Text(t.aiRateNone,
+                              overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 12,
+                          child: Text(t.aiRate5,
+                              overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 60,
+                          child: Text(t.aiRate1,
+                              overflow: TextOverflow.ellipsis)),
                     ],
                     onChanged: (value) {
                       if (value == null) return;
@@ -312,9 +324,14 @@ class _AiScreenState extends ConsumerState<AiScreen> {
           else
             DropdownButtonFormField<String>(
               initialValue: _selectedQuestId,
+              isExpanded: true,
               decoration: InputDecoration(labelText: t.aiValidatePickQuest),
               items: openQuests
-                  .map((q) => DropdownMenuItem(value: q.id, child: Text(q.title)))
+                  .map((q) => DropdownMenuItem(
+                        value: q.id,
+                        child: Text(q.title,
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ))
                   .toList(),
               onChanged: (value) => setState(() {
                 _selectedQuestId = value;

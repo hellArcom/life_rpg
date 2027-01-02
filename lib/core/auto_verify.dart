@@ -37,6 +37,11 @@ class VerifyOutcome {
 /// Vrai si [current] atteint [target]. Une cible nulle ne valide rien.
 bool isVerifyTargetReached(int current, int target) => target > 0 && current >= target;
 
+/// Vrai si cette vérification a besoin du paquet d'une autre appli.
+bool verifyNeedsAppPackage(QuestVerification verification) =>
+    verification == QuestVerification.screenTime ||
+    verification == QuestVerification.appStreak;
+
 /// Nom lisible du capteur choisi.
 String verifyTitle(QuestVerification verification, Translations t) {
   switch (verification) {

@@ -44,6 +44,17 @@ class MainActivity : FlutterActivity() {
     private val backgroundExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    // Capteur de pas gardé actif après le premier relevé (capteur basse
+    // consommation) : les contrôles suivants sont immédiats, même immobile.
+    private var stepSensorListener: SensorEventListener? = null
+    private var latestStepTotal: Int? = null
+    private val pendingStepResults = mutableListOf<PendingStepResult>()
+
+    private class PendingStepResult(
+        val result: MethodChannel.Result,
+        val timeout: Runnable,
+    )
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
@@ -124,10 +135,10 @@ class MainActivity : FlutterActivity() {
                         "appUsageMinutesToday" -> {
                             val pkg = call.argument<String>("package") ?: ""
                             backgroundExecutor.execute {
-                                val minutes = try {
+                                val minutes: Int? = try {
                                     appUsageMinutesToday(pkg)
                                 } catch (_: Exception) {
-                                    0
+                                    null
                                 }
                                 mainHandler.post { result.success(minutes) }
                             }
@@ -135,10 +146,10 @@ class MainActivity : FlutterActivity() {
                         "appStreak" -> {
                             val pkg = call.argument<String>("package") ?: ""
                             backgroundExecutor.execute {
-                                val streak = try {
+                                val streak: Int? = try {
                                     appStreak(pkg)
                                 } catch (_: Exception) {
-                                    0
+                                    null
                                 }
                                 mainHandler.post { result.success(streak) }
                             }
@@ -163,6 +174,7 @@ class MainActivity : FlutterActivity() {
                     "locationServiceEnabled" -> result.success(locationServiceEnabled())
                     "checkPermission" -> result.success(locationPermissionStatus())
                     "requestPermission" -> requestLocationPermission(result)
+                    "canTrackLocation" -> result.success(canTrackLocation())
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) {
@@ -197,6 +209,23 @@ class MainActivity : FlutterActivity() {
             }
         }
         return false
+    }
+
+    /// Vrai si un fournisseur utilisable existe avec l'autorisation accordée.
+    private fun canTrackLocation(): Boolean {
+        val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) return false
+        val manager = locationManager() ?: return false
+        val enabled = try {
+            manager.getProviders(true)
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (fine && LocationManager.GPS_PROVIDER in enabled) return true
+        return LocationManager.NETWORK_PROVIDER in enabled
     }
 
     private fun locationAskedBefore(): Boolean =
@@ -253,13 +282,23 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {
             emptyList()
         }
+        // Un seul fournisseur à la fois : avec GPS et réseau ensemble, les
+        // allers-retours entre deux positions différentes faussaient la
+        // distance (et le réseau seul est trop imprécis pour des mètres).
+        val providers = when {
+            fine && LocationManager.GPS_PROVIDER in enabledProviders ->
+                listOf(LocationManager.GPS_PROVIDER)
+            LocationManager.NETWORK_PROVIDER in enabledProviders ->
+                listOf(LocationManager.NETWORK_PROVIDER)
+            else -> emptyList()
+        }
         var registered = false
-        // Le GPS suffit : le fournisseur réseau n'existe pas sur toutes les
-        // ROMs sans services Google, il est donc simplement ignoré s'il manque.
-        for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
-            if (provider !in enabledProviders) continue
+        // Le fournisseur réseau n'existe pas sur toutes les ROMs sans services
+        // Google : il est simplement ignoré s'il manque.
+        for (provider in providers) {
             try {
-                manager.getLastKnownLocation(provider)?.let { emitLocation(it) }
+                // Pas de getLastKnownLocation : un ancien point (parfois à des
+                // kilomètres) faussait la distance dès le début de la session.
                 manager.requestLocationUpdates(
                     provider,
                     1000L,
@@ -292,6 +331,7 @@ class MainActivity : FlutterActivity() {
                 "latitude" to location.latitude,
                 "longitude" to location.longitude,
                 "accuracy" to if (location.hasAccuracy()) location.accuracy.toDouble() else 0.0,
+                "time" to location.time,
             )
         )
     }
@@ -337,7 +377,8 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /// Pas depuis minuit. `-1` : autorisation manquante. `null` : pas de capteur.
+    /// Pas relevés depuis le premier contrôle de la journée.
+    /// `-1` : autorisation manquante. `null` : pas de capteur ou aucun relevé.
     private fun readStepsToday(result: MethodChannel.Result) {
         val sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val sensor = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
@@ -349,26 +390,50 @@ class MainActivity : FlutterActivity() {
             result.success(-1)
             return
         }
-        var answered = false
+        latestStepTotal?.let {
+            result.success(stepsFromTotal(it))
+            return
+        }
+        if (!ensureStepListener(sensorManager, sensor)) {
+            result.success(null)
+            return
+        }
+        val timeout = Runnable {
+            val index = pendingStepResults.indexOfFirst { it.result === result }
+            if (index >= 0) {
+                pendingStepResults.removeAt(index)
+                result.success(null)
+            }
+        }
+        pendingStepResults.add(PendingStepResult(result, timeout))
+        mainHandler.postDelayed(timeout, 3000)
+    }
+
+    private fun ensureStepListener(manager: SensorManager, sensor: Sensor): Boolean {
+        if (stepSensorListener != null) return true
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                if (answered) return
-                answered = true
-                sensorManager.unregisterListener(this)
-                val total = event.values.firstOrNull()?.toInt() ?: 0
-                result.success(stepsFromTotal(total))
+                val total = event.values.firstOrNull()?.toInt() ?: return
+                latestStepTotal = total
+                if (pendingStepResults.isEmpty()) return
+                val pending = pendingStepResults.toList()
+                pendingStepResults.clear()
+                for (item in pending) {
+                    mainHandler.removeCallbacks(item.timeout)
+                    item.result.success(stepsFromTotal(total))
+                }
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
-        sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
-        Handler(Looper.getMainLooper()).postDelayed({
-            if (!answered) {
-                answered = true
-                sensorManager.unregisterListener(listener)
-                result.success(null)
-            }
-        }, 3000)
+        val registered = try {
+            manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+        } catch (_: Exception) {
+            false
+        }
+        if (!registered) return false
+        stepSensorListener = listener
+        return true
     }
 
     /// Base de pas enregistrée au premier relevé de la journée.
@@ -377,7 +442,14 @@ class MainActivity : FlutterActivity() {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val savedDay = prefs.getString("steps_day", null)
         val savedBaseline = prefs.getInt("steps_baseline", -1)
-        val baseline = if (savedDay == today && savedBaseline in 0..total) savedBaseline else total
+        val baseline = when {
+            // Premier relevé de la journée : on repart du compteur actuel.
+            savedDay != today -> total
+            // Compteur plus bas que la base : le téléphone a redémarré, les
+            // pas depuis le redémarrage comptent.
+            savedBaseline < 0 || savedBaseline > total -> 0
+            else -> savedBaseline
+        }
         prefs.edit().putString("steps_day", today).putInt("steps_baseline", baseline).apply()
         return (total - baseline).coerceAtLeast(0)
     }
@@ -430,16 +502,22 @@ class MainActivity : FlutterActivity() {
     }
 
     /// Jours consécutifs d'usage de [pkg], aujourd'hui inclus (`-1` : refusé).
+    /// Un jour compte dès que l'appli a été utilisée.
     private fun appStreak(pkg: String): Int {
         if (!hasUsageAccess()) return -1
         var days = 0
+        // Bornes exactes des journées locales (heure d'été comprise), et
+        // aujourd'hui s'arrête à l'heure actuelle au lieu de demain.
         val calendar = startOfToday()
+        var dayStart = calendar.timeInMillis
+        var dayEnd = System.currentTimeMillis()
         for (offset in 0 until 60) {
-            val start = calendar.timeInMillis
-            val end = start + 24L * 3600L * 1000L
-            if (usageMillisFor(pkg, start, end) < 60000L) break
+            if (usageMillisFor(pkg, dayStart, dayEnd) <= 0L) break
             days++
+            calendar.timeInMillis = dayStart
             calendar.add(Calendar.DAY_OF_YEAR, -1)
+            dayEnd = dayStart
+            dayStart = calendar.timeInMillis
         }
         return days
     }
@@ -495,6 +573,15 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         stopLocationUpdates()
+        stepSensorListener?.let { listener ->
+            try {
+                (getSystemService(Context.SENSOR_SERVICE) as? SensorManager)
+                    ?.unregisterListener(listener)
+            } catch (_: Exception) {
+            }
+        }
+        stepSensorListener = null
+        pendingStepResults.clear()
         backgroundExecutor.shutdown()
         super.onDestroy()
     }

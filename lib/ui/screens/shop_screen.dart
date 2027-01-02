@@ -100,7 +100,7 @@ class ShopScreen extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(item.icon, style: const TextStyle(fontSize: 32)),
                   const SizedBox(width: 12),
@@ -121,48 +121,70 @@ class ShopScreen extends ConsumerWidget {
                                 Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        TextButton.icon(
-                          key: ValueKey('shop_preview_${item.id}'),
-                          onPressed: () => _showPreview(context, item),
-                          icon: const Icon(Icons.visibility_outlined, size: 16),
-                          label: Text(t.shopPreview),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            minimumSize: const Size(0, 32),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            visualDensity: VisualDensity.compact,
+                        const SizedBox(height: 4),
+                        // Aperçu puis achat sur des lignes séparées : côte
+                        // à côte, le bouton d'achat débordait à droite avec
+                        // un grand texte OpenDyslexic.
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            key: ValueKey('shop_preview_${item.id}'),
+                            onPressed: () => _showPreview(context, item),
+                            icon: const Icon(Icons.visibility_outlined,
+                                size: 16),
+                            label: Text(t.shopPreview),
+                            style: TextButton.styleFrom(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 6),
+                              minimumSize: const Size(0, 32),
+                              tapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
+                            ),
                           ),
                         ),
+                        const SizedBox(height: 4),
+                        if (owned)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: _ownedBadge(t),
+                          )
+                        else
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: ElevatedButton(
+                              onPressed: canAfford
+                                  ? () => ref
+                                      .read(gameProvider.notifier)
+                                      .buyItem(item.id)
+                                  : null,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: canAfford ? Colors.amber : null,
+                                foregroundColor: canAfford ? Colors.black : null,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 8),
+                                minimumSize: const Size(0, 36),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              // ScaleDown : avec un grand texte, le prix
+                              // dépasse légèrement la largeur du bouton.
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Text('💰',
+                                        style: TextStyle(fontSize: 14)),
+                                    const SizedBox(width: 4),
+                                    Text('${item.cost}'),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  owned
-                      ? _ownedBadge(t)
-                      : ElevatedButton(
-                          onPressed: canAfford
-                              ? () => ref
-                                  .read(gameProvider.notifier)
-                                  .buyItem(item.id)
-                              : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: canAfford ? Colors.amber : null,
-                            foregroundColor: canAfford ? Colors.black : null,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
-                            minimumSize: const Size(0, 36),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text('💰', style: TextStyle(fontSize: 14)),
-                              const SizedBox(width: 4),
-                              Text('${item.cost}'),
-                            ],
-                          ),
-                        ),
                 ],
               ),
             ),

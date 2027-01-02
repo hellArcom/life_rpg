@@ -48,8 +48,12 @@ class _EveningEntryScreenState extends ConsumerState<EveningEntryScreen> {
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              // Wrap : les cinq humeurs passent sur deux lignes si le texte
+              // est agrandi au lieu de déborder à droite.
+              Wrap(
+                alignment: WrapAlignment.spaceEvenly,
+                spacing: 8,
+                runSpacing: 8,
                 children: _moods.map((m) => GestureDetector(
                   onTap: submitted
                       ? null

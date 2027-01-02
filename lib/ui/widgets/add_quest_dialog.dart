@@ -17,6 +17,7 @@ import '../../core/utils.dart';
 void showAddQuestDialog(
   BuildContext context, {
   SkillCategory? initialCategory,
+  String? initialTitle,
   Quest? existingQuest,
   Difficulty? initialDifficulty,
 
@@ -50,7 +51,7 @@ void showAddQuestDialog(
   showDialog(
     context: context,
     builder: (context) {
-      String title = existingQuest?.title ?? '';
+      String title = existingQuest?.title ?? initialTitle ?? '';
       String description = existingQuest?.description ?? '';
       Difficulty difficulty =
           existingQuest?.difficulty ?? initialDifficulty ?? Difficulty.easy;
@@ -202,6 +203,7 @@ void showAddQuestDialog(
                     ),
                     DropdownButtonFormField<QuestFrequency>(
                       initialValue: frequency,
+                      isExpanded: true,
                       items: QuestFrequency.values
                           .map((f) => DropdownMenuItem(
                               value: f,
@@ -227,6 +229,7 @@ void showAddQuestDialog(
                   children: [
                     DropdownButtonFormField<QuestVerification>(
                       initialValue: verification,
+                      isExpanded: true,
                       items: QuestVerification.values
                           .map((v) => DropdownMenuItem(
                                 value: v,
@@ -248,8 +251,7 @@ void showAddQuestDialog(
                         onChanged: (v) =>
                             verifyTarget = int.tryParse(v.trim()) ?? 0,
                       ),
-                    if (verification == QuestVerification.screenTime ||
-                        verification == QuestVerification.appStreak)
+                    if (verifyNeedsAppPackage(verification))
                       TextFormField(
                         initialValue: verifyApp,
                         decoration: InputDecoration(
@@ -262,6 +264,7 @@ void showAddQuestDialog(
                 ),
                 DropdownButtonFormField<Difficulty>(
                   initialValue: difficulty,
+                  isExpanded: true,
                   items: Difficulty.values
                       .map((d) => DropdownMenuItem(
                           value: d, child: Text(t.translateDifficulty(d.name))))
@@ -271,6 +274,7 @@ void showAddQuestDialog(
                 ),
                 DropdownButtonFormField<SkillCategory>(
                   initialValue: category,
+                  isExpanded: true,
                   items: categories
                       .map((c) => DropdownMenuItem(
                           value: c, child: Text(t.translateCategory(c.label))))
@@ -281,6 +285,7 @@ void showAddQuestDialog(
                 if (canBeStep)
                   DropdownButtonFormField<String?>(
                     initialValue: parentId,
+                    isExpanded: true,
                     items: [
                       DropdownMenuItem<String?>(
                         value: null,
@@ -310,6 +315,13 @@ void showAddQuestDialog(
                 if (verification != QuestVerification.none &&
                     verifyTarget <= 0) {
                   setState(() => formError = t.verifyTargetRequired);
+                  return;
+                }
+                // Temps d'écran et série lisent une autre appli : sans son
+                // paquet, la vérification serait toujours indisponible.
+                if (verifyNeedsAppPackage(verification) &&
+                    verifyApp.trim().isEmpty) {
+                  setState(() => formError = t.verifyAppRequired);
                   return;
                 }
                 // Un titre fait d'espaces n'est pas un titre.

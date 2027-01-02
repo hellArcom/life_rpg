@@ -37,6 +37,12 @@ class _CharacterCustomizationScreenState
       ...user.characterParts,
       ..._preview,
     };
+    final textScaler = MediaQuery.textScalerOf(context);
+    // Cases plus hautes pour le libellé et l'état (« Équipé », « Aperçu ») :
+    // un ratio fixe débordait en bas avec la police OpenDyslexic.
+    final labelLine = textScaler.scale(11) * 1.3;
+    final tileHeight = 48 + 8 + 4 * labelLine + 20;
+    final crossAxisCount = textScaler.scale(1.0) > 1.25 ? 2 : 3;
 
     return DefaultTabController(
       length: _categoryTabs.length,
@@ -103,16 +109,28 @@ class _CharacterCustomizationScreenState
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.palette, size: 18),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Icon(Icons.palette, size: 18),
+                  ),
                   const SizedBox(width: 8),
-                  Text(t.characterColor, style: const TextStyle(fontSize: 12)),
+                  // Libellé au-dessus du curseur : côte à côte, un grand
+                  // texte OpenDyslexic poussait le curseur hors de la ligne.
                   Expanded(
-                    child: Slider(
-                      value: settings.characterHue,
-                      min: 0,
-                      max: 360,
-                      onChanged: settingsNotifier.setCharacterHue,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(t.characterColor,
+                            style: const TextStyle(fontSize: 12)),
+                        Slider(
+                          value: settings.characterHue,
+                          min: 0,
+                          max: 360,
+                          onChanged: settingsNotifier.setCharacterHue,
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -129,11 +147,11 @@ class _CharacterCustomizationScreenState
                       padding: EdgeInsets.only(
                         bottom: MediaQuery.paddingOf(context).bottom,
                       ),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: crossAxisCount,
                         mainAxisSpacing: 12,
                         crossAxisSpacing: 12,
-                        childAspectRatio: 0.85,
+                        mainAxisExtent: tileHeight,
                       ),
                       itemCount: parts.length,
                       itemBuilder: (context, index) {
@@ -195,8 +213,12 @@ class _CharacterCustomizationScreenState
                                     const SizedBox(height: 6),
                                     Text(
                                       _partLabel(part, t),
+                                      textAlign: TextAlign.center,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 11,
+                                        height: 1.3,
                                         fontWeight: FontWeight.bold,
                                         color: isUnlocked ? Colors.white : Colors.white54,
                                       ),
@@ -211,30 +233,45 @@ class _CharacterCustomizationScreenState
                                         ),
                                         child: Text(
                                           t.equipped,
-                                          style: const TextStyle(fontSize: 11, color: Colors.amber),
+                                          textAlign: TextAlign.center,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 11, height: 1.3, color: Colors.amber),
                                         ),
                                       )
                                     else if (isPreviewed)
                                       Text(
                                         t.previewLocked,
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(fontSize: 11, color: Colors.tealAccent),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11, height: 1.3, color: Colors.tealAccent),
                                       )
                                     else if (isUnlocked)
                                       Text(
                                         t.equip,
-                                        style: const TextStyle(fontSize: 11, color: Colors.cyan),
+                                        textAlign: TextAlign.center,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11, height: 1.3, color: Colors.cyan),
                                       )
                                     else if (part.cost > 0)
                                       Text(
                                         '${part.cost} 🪙',
-                                        style: const TextStyle(fontSize: 11, color: Colors.amber),
+                                        textAlign: TextAlign.center,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11, height: 1.3, color: Colors.amber),
                                       )
                                     else
                                       Text(
                                         '${t.levelRequired} ${part.unlockLevel}',
+                                        textAlign: TextAlign.center,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                             fontSize: 11,
+                                            height: 1.3,
                                             color: Theme.of(context)
                                                 .colorScheme
                                                 .onSurfaceVariant),

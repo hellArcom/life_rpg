@@ -35,10 +35,12 @@ class AutoVerifyService {
     }
   }
 
-  /// Vrai si l'accès aux statistiques d'usage est déjà accordé.
-  static Future<bool> hasUsageAccess() async {
+  /// `true` accordé, `false` refusé, `null` si la plateforme ne répond pas.
+  static Future<bool?> usageAccessStatus() async {
     try {
       return await _channel.invokeMethod<bool>('hasUsageAccess') ?? false;
+    } on MissingPluginException {
+      return null;
     } catch (_) {
       return false;
     }
@@ -133,7 +135,10 @@ class AutoVerifyService {
     if (quest.verifyApp.trim().isEmpty) {
       return const VerifyOutcome(VerifyResult.unavailable);
     }
-    final allowed = await hasUsageAccess();
+    final allowed = await usageAccessStatus();
+    if (allowed == null) {
+      return const VerifyOutcome(VerifyResult.unavailable);
+    }
     if (!allowed) {
       if (requestPermission) await openUsageAccessSettings();
       return const VerifyOutcome(VerifyResult.needsPermission);
@@ -141,7 +146,10 @@ class AutoVerifyService {
     final value = quest.verification == QuestVerification.screenTime
         ? await appUsageMinutesToday(quest.verifyApp.trim())
         : await appStreak(quest.verifyApp.trim());
-    if (value == null || value < 0) {
+    if (value == null) {
+      return const VerifyOutcome(VerifyResult.unavailable);
+    }
+    if (value < 0) {
       return const VerifyOutcome(VerifyResult.needsPermission);
     }
     return VerifyOutcome(
@@ -167,6 +175,13 @@ class DistanceSession {
   static const EventChannel _locationEvents =
       EventChannel('com.arcom.life_rpg/location_events');
 
+  /// Un seul flux natif partagé : deux sessions GPS ouvertes en même temps
+  /// recevaient chacune « listen », et le capteur natif ne gardait que le
+  /// dernier abonné. L'autre session ne recevait alors plus aucune position.
+  static Stream<dynamic>? _sharedPositions;
+  static Stream<dynamic> get _positions =>
+      _sharedPositions ??= _locationEvents.receiveBroadcastStream();
+
   final String questId;
   final int targetMeters;
   final void Function(DistanceSession session) onUpdate;
@@ -176,8 +191,13 @@ class DistanceSession {
 
   double? _lastLatitude;
   double? _lastLongitude;
+  int? _lastTimeMs;
   StreamSubscription<dynamic>? _subscription;
   bool _reached = false;
+
+  /// Au-delà, une position est trop imprécise ou un saut est irréaliste.
+  static const double _maxAccuracyMeters = 500;
+  static const double _maxSpeedMetersPerSecond = 50; // 180 km/h
 
   DistanceSession({
     required this.questId,
@@ -207,7 +227,15 @@ class DistanceSession {
       if (permission != 'granted') {
         return const VerifyOutcome(VerifyResult.needsPermission);
       }
-      _subscription = _locationEvents.receiveBroadcastStream().listen(
+      // Vérifie qu'un fournisseur utilisable existe vraiment (GPS avec
+      // autorisation précise, ou réseau) avant d'annoncer que ça tourne.
+      final ready = await _locationChannel
+              .invokeMethod<bool>('canTrackLocation') ??
+          false;
+      if (!ready) {
+        return const VerifyOutcome(VerifyResult.unavailable);
+      }
+      _subscription = _positions.listen(
         _onPosition,
         onError: (_) {},
       );
@@ -222,18 +250,32 @@ class DistanceSession {
     final latitude = (event['latitude'] as num?)?.toDouble();
     final longitude = (event['longitude'] as num?)?.toDouble();
     if (latitude == null || longitude == null) return;
+    final accuracy = (event['accuracy'] as num?)?.toDouble() ?? 0;
+    if (accuracy > _maxAccuracyMeters) return;
+    final timeMs = (event['time'] as num?)?.toInt();
+    if (timeMs != null && _lastTimeMs != null && timeMs <= _lastTimeMs!) {
+      return; // Position en double ou plus ancienne : on l'ignore.
+    }
     final previousLatitude = _lastLatitude;
     final previousLongitude = _lastLongitude;
-    _lastLatitude = latitude;
-    _lastLongitude = longitude;
     if (previousLatitude != null && previousLongitude != null) {
-      meters += distanceInMeters(
+      final segment = distanceInMeters(
         previousLatitude,
         previousLongitude,
         latitude,
         longitude,
       );
+      if (timeMs != null && _lastTimeMs != null) {
+        final seconds = (timeMs - _lastTimeMs!) / 1000.0;
+        if (seconds > 0 && segment / seconds > _maxSpeedMetersPerSecond) {
+          return; // Saut GPS aberrant (immeuble, dernier point connu...).
+        }
+      }
+      meters += segment;
     }
+    _lastLatitude = latitude;
+    _lastLongitude = longitude;
+    _lastTimeMs = timeMs ?? _lastTimeMs;
     onUpdate(this);
     if (!_reached && targetMeters > 0 && meters >= targetMeters) {
       _reached = true;

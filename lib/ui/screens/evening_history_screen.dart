@@ -85,6 +85,7 @@ class EveningHistoryScreen extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setState) => AlertDialog(
+          scrollable: true,
           title: Text(t.modify),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -92,8 +93,12 @@ class EveningHistoryScreen extends ConsumerWidget {
             children: [
               Text(t.howAreYou, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              // Wrap : avec OpenDyslexic et un grand texte, les cinq
+              // humeurs débordaient à droite du dialogue.
+              Wrap(
+                alignment: WrapAlignment.spaceEvenly,
+                spacing: 4,
+                runSpacing: 4,
                 children: moods.map((m) => GestureDetector(
                   onTap: () => setState(() => selectedMood = m),
                   child: AnimatedContainer(
@@ -145,6 +150,7 @@ class EveningHistoryScreen extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(t.deleteEntryTitle),
         content: Text(entry.coinReward > 0
             ? '${t.delCoins1}${entry.coinReward}${t.delCoins2}'
@@ -185,36 +191,49 @@ class _EntryCard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(entry.mood, style: const TextStyle(fontSize: 28)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(dateStr, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 ),
-                if (entry.coinReward > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.amber.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text('+${entry.coinReward}💰', style: const TextStyle(fontSize: 12, color: Colors.amber)),
-                  ),
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: const Icon(Icons.edit, size: 18),
-                  tooltip: t.edit,
-                  visualDensity: VisualDensity.compact,
-                  onPressed: onEdit,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                  tooltip: t.delete,
-                  visualDensity: VisualDensity.compact,
-                  color: Colors.red,
-                  onPressed: onDelete,
-                ),
               ],
+            ),
+            // Les actions passent sous la date : avec un grand texte, elles
+            // débordaient à droite de la carte.
+            Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                runSpacing: 4,
+                children: [
+                  if (entry.coinReward > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text('+${entry.coinReward}💰', style: const TextStyle(fontSize: 12, color: Colors.amber)),
+                    ),
+                  IconButton(
+                    icon: const Icon(Icons.edit, size: 18),
+                    tooltip: t.edit,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onEdit,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    tooltip: t.delete,
+                    visualDensity: VisualDensity.compact,
+                    color: Colors.red,
+                    onPressed: onDelete,
+                  ),
+                ],
+              ),
             ),
             if (entry.text.isNotEmpty) ...[
               const SizedBox(height: 12),

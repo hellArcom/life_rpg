@@ -32,9 +32,20 @@ class XPBar extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)),
+            Expanded(
+              child: Text(label,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  overflow: TextOverflow.ellipsis),
+            ),
             const SizedBox(width: 8),
-            Text('$currentXp / $xpForNextLevel ${t.xpShort}'),
+            // Flexible : avec une police plus large (OpenDyslexic), la valeur
+            // peut passer sur deux lignes au lieu de déborder à droite.
+            Flexible(
+              child: Text(
+                '$currentXp / $xpForNextLevel ${t.xpShort}',
+                textAlign: TextAlign.end,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 8),

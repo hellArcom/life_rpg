@@ -70,6 +70,7 @@ class _CreateGuildScreenState extends ConsumerState<CreateGuildScreen> {
               const SizedBox(height: 16),
               DropdownButtonFormField<GuildJoinType>(
                 initialValue: _joinType,
+                isExpanded: true,
                 decoration: InputDecoration(labelText: t.guildType),
                 items: GuildJoinType.values.map((type) {
                   return DropdownMenuItem(

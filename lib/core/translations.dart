@@ -219,6 +219,7 @@ class Translations {
   String get verifyAppStreak => get('verifyAppStreak');
   String get verifyTarget => get('verifyTarget');
   String get verifyAppPackage => get('verifyAppPackage');
+  String get verifyAppRequired => get('verifyAppRequired');
   String get verifyNow => get('verifyNow');
   String get verifyNeedsPermission => get('verifyNeedsPermission');
   String get verifyUnavailable => get('verifyUnavailable');
@@ -8024,6 +8025,7 @@ const Map<String, Map<String, String>> _systemTranslations = {
         "Ta journée s'est bien passée ? Note-la et gagne 10 pièces !",
     'verifyTargetRequired':
         'Indique un objectif supérieur à 0 pour la vérification auto.',
+    'verifyAppRequired': 'Indique le paquet de l\'appli pour la vérification auto.',
     'weekActiveDays': 'Jours actifs',
     'xpLeftLabel': 'Reste {xp} XP',
     'savedToDocuments': 'Fichier enregistré : {path}',
@@ -8043,6 +8045,7 @@ const Map<String, Map<String, String>> _systemTranslations = {
         'How was your day? Log it and earn 10 coins!',
     'verifyTargetRequired':
         'Set a target above 0 for the auto check.',
+    'verifyAppRequired': 'Enter the app package for the auto check.',
     'weekActiveDays': 'Active days',
     'xpLeftLabel': '{xp} XP left',
     'savedToDocuments': 'File saved: {path}',
@@ -8062,6 +8065,7 @@ const Map<String, Map<String, String>> _systemTranslations = {
         '¿Cómo fue tu día? Anótalo y gana 10 monedas.',
     'verifyTargetRequired':
         'Indica un objetivo mayor que 0 para la verificación automática.',
+    'verifyAppRequired': 'Indica el paquete de la app para la verificación automática.',
     'weekActiveDays': 'Días activos',
     'xpLeftLabel': 'Quedan {xp} XP',
     'savedToDocuments': 'Archivo guardado: {path}',
@@ -8078,6 +8082,7 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'eveningReminderTitle': '晚间总结 📝',
     'eveningReminderBody': '今天过得怎么样？记录一下，获得 10 枚金币！',
     'verifyTargetRequired': '请设置大于 0 的自动验证目标。',
+    'verifyAppRequired': '请输入应用包名以进行自动验证。',
     'weekActiveDays': '活跃天数',
     'xpLeftLabel': '还差 {xp} XP',
     'savedToDocuments': '文件已保存：{path}',
@@ -8094,6 +8099,7 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'eveningReminderTitle': 'शाम का सारांश 📝',
     'eveningReminderBody': 'दिन कैसा रहा? लिखें और 10 सिक्के कमाएँ!',
     'verifyTargetRequired': 'स्वचालित जाँच के लिए 0 से बड़ा लक्ष्य दें।',
+    'verifyAppRequired': 'स्वचालित जाँच के लिए ऐप पैकेज दर्ज करें।',
     'weekActiveDays': 'सक्रिय दिन',
     'xpLeftLabel': 'शेष {xp} XP',
     'savedToDocuments': 'फ़ाइल सहेजी गई: {path}',
@@ -8110,6 +8116,7 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'eveningReminderTitle': 'ملخص المساء 📝',
     'eveningReminderBody': 'كيف كان يومك؟ سجّله واربح 10 عملات!',
     'verifyTargetRequired': 'حدّد هدفًا أكبر من 0 للتحقق التلقائي.',
+    'verifyAppRequired': 'أدخل حزمة التطبيق للتحقق التلقائي.',
     'weekActiveDays': 'أيام النشاط',
     'xpLeftLabel': 'يتبقى {xp} XP',
     'savedToDocuments': 'تم حفظ الملف: {path}',
@@ -8129,6 +8136,7 @@ const Map<String, Map<String, String>> _systemTranslations = {
         'Como foi o seu dia? Registre e ganhe 10 moedas!',
     'verifyTargetRequired':
         'Indique um objetivo maior que 0 para a verificação automática.',
+    'verifyAppRequired': 'Informe o pacote do app para a verificação automática.',
     'weekActiveDays': 'Dias ativos',
     'xpLeftLabel': 'Faltam {xp} XP',
     'savedToDocuments': 'Arquivo salvo: {path}',
@@ -8147,6 +8155,7 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'eveningReminderBody': 'Как прошёл день? Запишите и получите 10 монет!',
     'verifyTargetRequired':
         'Укажите цель больше 0 для автопроверки.',
+    'verifyAppRequired': 'Укажите пакет приложения для автопроверки.',
     'weekActiveDays': 'Активные дни',
     'xpLeftLabel': 'Осталось {xp} XP',
     'savedToDocuments': 'Файл сохранён: {path}',
@@ -8166,6 +8175,7 @@ const Map<String, Map<String, String>> _systemTranslations = {
         'Wie war dein Tag? Trag ihn ein und erhalte 10 Münzen!',
     'verifyTargetRequired':
         'Gib ein Ziel größer als 0 für die Auto-Prüfung an.',
+    'verifyAppRequired': 'Gib das App-Paket für die Auto-Prüfung ein.',
     'weekActiveDays': 'Aktive Tage',
     'xpLeftLabel': 'Noch {xp} XP',
     'savedToDocuments': 'Datei gespeichert: {path}',
@@ -8182,6 +8192,7 @@ const Map<String, Map<String, String>> _systemTranslations = {
     'eveningReminderTitle': '夜のまとめ 📝',
     'eveningReminderBody': '今日はどうでしたか？記録して 10 コインを獲得！',
     'verifyTargetRequired': '自動チェックには 0 より大きい目標を入力してください。',
+    'verifyAppRequired': '自動チェック用のアプリのパッケージを入力してください。',
     'weekActiveDays': '活動した日',
     'xpLeftLabel': '残り {xp} XP',
     'savedToDocuments': 'ファイルを保存しました: {path}',
@@ -8201,6 +8212,7 @@ const Map<String, Map<String, String>> _systemTranslations = {
         'Ngày hôm nay thế nào? Ghi lại và nhận 10 xu!',
     'verifyTargetRequired':
         'Nhập mục tiêu lớn hơn 0 cho kiểm tra tự động.',
+    'verifyAppRequired': 'Nhập gói ứng dụng để kiểm tra tự động.',
     'weekActiveDays': 'Ngày hoạt động',
     'xpLeftLabel': 'Còn {xp} XP',
     'savedToDocuments': 'Đã lưu tệp: {path}',
@@ -8220,6 +8232,7 @@ const Map<String, Map<String, String>> _systemTranslations = {
         'Günün nasıl geçti? Not al ve 10 jeton kazan!',
     'verifyTargetRequired':
         'Otomatik kontrol için 0\'dan büyük bir hedef gir.',
+    'verifyAppRequired': 'Otomatik kontrol için uygulama paketini gir.',
     'weekActiveDays': 'Aktif gün',
     'xpLeftLabel': 'Kalan {xp} XP',
     'savedToDocuments': 'Dosya kaydedildi: {path}',
@@ -8239,6 +8252,7 @@ const Map<String, Map<String, String>> _systemTranslations = {
         'Bagaimana harimu? Catat dan dapatkan 10 koin!',
     'verifyTargetRequired':
         'Isi target lebih dari 0 untuk pemeriksaan otomatis.',
+    'verifyAppRequired': 'Masukkan paket aplikasi untuk cek otomatis.',
     'weekActiveDays': 'Hari aktif',
     'xpLeftLabel': 'Sisa {xp} XP',
     'savedToDocuments': 'File disimpan: {path}',

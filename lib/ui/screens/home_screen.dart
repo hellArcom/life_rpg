@@ -388,23 +388,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (emoji != null)
               Text(emoji, style: const TextStyle(fontSize: 16))
             else
               Icon(icon, size: 16, color: color),
             const SizedBox(width: 6),
+            // Titre et valeur l'un sous l'autre : la valeur ne déborde plus
+            // à droite avec une police large ou un grand texte.
             Expanded(
-              child: Text(title,
-                  style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w600),
-                  overflow: TextOverflow.ellipsis),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 2),
+                  Text(value,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant)),
+                ],
+              ),
             ),
-            const SizedBox(width: 8),
-            Text(value,
-                style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ],
         ),
         const SizedBox(height: 4),
@@ -503,9 +512,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               children: [
                 const Text('🗝️', style: TextStyle(fontSize: 24)),
                 const SizedBox(width: 8),
+                // Titre et état l'un sous l'autre : le texte « Coffre ouvert
+                // cette semaine ✓ » débordait à droite avec OpenDyslexic, et
+                // peut maintenant passer sur deux lignes sur petit écran.
                 Expanded(
-                  child: Text(t.weeklyChest,
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t.weeklyChest,
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                      if (!ready)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            claimed ? t.weeklyChestDone : '$progress / $target',
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: claimed
+                                    ? Colors.green
+                                    : Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
                 if (ready)
                   Container(
@@ -520,16 +551,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
                             fontSize: 12)),
-                  )
-                else
-                  Text(claimed ? t.weeklyChestDone : '$progress / $target',
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: claimed
-                              ? Colors.green
-                              : Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant)),
+                  ),
               ],
             ),
             const SizedBox(height: 8),
@@ -573,6 +595,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               showDialog(
                 context: context,
                 builder: (_) => AlertDialog(
+                  scrollable: true,
                   title: Text('${t.weeklyChest} · ${t.reward}'),
                   content: Text(msg,
                       style: const TextStyle(fontSize: 18, height: 1.5)),
@@ -625,8 +648,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               children: [
                 Text(box.icon, style: const TextStyle(fontSize: 24)),
                 const SizedBox(width: 8),
-                Text('${t.lootBox} : ${t.translateLootBox(box.id)}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                const Spacer(),
+                Expanded(
+                  child: Text('${t.lootBox} : ${t.translateLootBox(box.id)}',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+                const SizedBox(width: 8),
                 if (ready)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -683,6 +709,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
+        scrollable: true,
         title: Text('${box.icon} ${t.reward}'),
         content: Text(msg, style: const TextStyle(fontSize: 18, height: 1.5)),
         actions: [
@@ -699,6 +726,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
+        scrollable: true,
         title: Text(t.streakFreezeTitle),
         content: Text(t.streakFreezeMsg),
         actions: [
@@ -723,6 +751,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(t.changePseudo),
         content: TextFormField(
           initialValue: currentPseudo,
@@ -767,6 +796,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _buildBadgesSection(BuildContext context, List<GameBadge> unlockedBadges, Translations t, UserProfile user) {
+    // Hauteur des cases calculée d'après le texte réel : une grille à ratio
+    // fixe débordait avec la police OpenDyslexic quand un titre passait sur
+    // deux lignes.
+    final textScaler = MediaQuery.textScalerOf(context);
+    final badgeHeight = 16 +
+        2 * textScaler.scale(12) * 1.4 +
+        2 * textScaler.scale(11) * 1.4 +
+        8;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -777,12 +814,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            // 2.2 débordait de 2 px : la description du badge ne tenait pas.
-            childAspectRatio: 1.9,
+            mainAxisExtent: badgeHeight,
           ),
           itemCount: unlockedBadges.length,
           itemBuilder: (context, index) {
@@ -805,7 +841,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(t.translateBadgeTitle(badge.id), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface)),
+                        Text(t.translateBadgeTitle(badge.id),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis),
                         Text(t.translateBadgeDesc(badge.id), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant), maxLines: 2, overflow: TextOverflow.ellipsis),
                       ],
                     ),

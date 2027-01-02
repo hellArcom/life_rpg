@@ -20,6 +20,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   CalendarFormat _calendarFormat = CalendarFormat.month;
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
+  PageController? _pageController;
 
   @override
   void initState() {
@@ -50,6 +51,19 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     return events;
   }
 
+  /// Passe à la page précédente ou suivante : un mois en format Mois, deux
+  /// semaines ou une semaine selon le format affiché.
+  void _changePage({required bool next}) {
+    final controller = _pageController;
+    if (controller == null || !controller.hasClients) return;
+    const duration = Duration(milliseconds: 300);
+    if (next) {
+      controller.nextPage(duration: duration, curve: Curves.easeOut);
+    } else {
+      controller.previousPage(duration: duration, curve: Curves.easeOut);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(translationsProvider);
@@ -75,9 +89,37 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       return timeA.compareTo(timeB);
     });
 
+    final theme = Theme.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    // Hauteurs calées sur les styles de texte explicites ci-dessous : les
+    // valeurs fixes de TableCalendar coupent les jours et les nombres quand
+    // le texte est agrandi au maximum.
+    const dowFontSize = 12.0;
+    const cellFontSize = 16.0; // aujourd'hui et jour sélectionné
+    const lineHeight = 1.2;
+    final cellMargin = textScaler.scale(1.0) > 1.25 ? 4.0 : 6.0;
+    final daysOfWeekHeight =
+        (textScaler.scale(dowFontSize) * lineHeight + 8).clamp(20.0, 40.0);
+    final rowHeight = (textScaler.scale(cellFontSize) * lineHeight +
+            2 * cellMargin +
+            8)
+        .clamp(52.0, 80.0);
+    final availableCalendarFormats = {
+      CalendarFormat.month: t.calendarFormatMonth,
+      CalendarFormat.twoWeeks: t.calendarFormatTwoWeeks,
+      CalendarFormat.week: t.calendarFormatWeek,
+    };
+    final nextFormat = CalendarFormat.values[
+        (CalendarFormat.values.indexOf(_calendarFormat) + 1) %
+            CalendarFormat.values.length];
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(t.calendarPlanning),
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(t.calendarPlanning),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.add),
@@ -85,88 +127,194 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          TableCalendar(
-            locale: languageCode,
-            availableCalendarFormats: {
-              CalendarFormat.month: t.calendarFormatMonth,
-              CalendarFormat.twoWeeks: t.calendarFormatTwoWeeks,
-              CalendarFormat.week: t.calendarFormatWeek,
-            },
-            firstDay: DateTime.utc(2020, 1, 1),
-            lastDay: DateTime.utc(2100, 12, 31),
-            focusedDay: _focusedDay,
-            calendarFormat: _calendarFormat,
-            selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-            onDaySelected: (selectedDay, focusedDay) {
-              setState(() {
-                _selectedDay = selectedDay;
-                _focusedDay = focusedDay;
-              });
-            },
-            onFormatChanged: (format) {
-              if (_calendarFormat != format) {
-                setState(() => _calendarFormat = format);
-              }
-            },
-            onPageChanged: (focusedDay) {
-              setState(() => _focusedDay = focusedDay);
-            },
-            eventLoader: (day) => _getEventsForDay(day, quests, bets),
-            calendarStyle: CalendarStyle(
-              todayDecoration: BoxDecoration(
-                color: Colors.cyan.withValues(alpha: 0.5),
-                shape: BoxShape.circle,
-              ),
-              selectedDecoration: const BoxDecoration(
-                color: Colors.cyan,
-                shape: BoxShape.circle,
-              ),
-              markerDecoration: const BoxDecoration(
-                color: Colors.amber,
-                shape: BoxShape.circle,
-              ),
+      // Toute la page défile : avec un grand texte, le calendrier prend plus
+      // de place et la liste des événements reste toujours accessible.
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          IconButton(
+                            onPressed: () => _changePage(next: false),
+                            icon: const Icon(Icons.chevron_left),
+                            tooltip: MaterialLocalizations.of(context)
+                                .previousMonthTooltip,
+                          ),
+                          Expanded(
+                            child: Text(
+                              DateFormat.yMMMM(languageCode)
+                                  .format(_focusedDay),
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => _changePage(next: true),
+                            icon: const Icon(Icons.chevron_right),
+                            tooltip: MaterialLocalizations.of(context)
+                                .nextMonthTooltip,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      OutlinedButton(
+                        onPressed: () =>
+                            setState(() => _calendarFormat = nextFormat),
+                        child: Text(availableCalendarFormats[nextFormat]!),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
+                  ),
+                ),
+                TableCalendar(
+                  locale: languageCode,
+                  // En-tête personnalisé au-dessus : celui de TableCalendar
+                  // écrase le nom du mois entre ses flèches et son bouton.
+                  headerVisible: false,
+                  onCalendarCreated: (controller) =>
+                      _pageController = controller,
+                  availableCalendarFormats: availableCalendarFormats,
+                  // Le glissement vertical est laissé au défilement de la
+                  // page ; le glissement horizontal change de mois.
+                  availableGestures: AvailableGestures.horizontalSwipe,
+                  firstDay: DateTime.utc(2020, 1, 1),
+                  lastDay: DateTime.utc(2100, 12, 31),
+                  focusedDay: _focusedDay,
+                  calendarFormat: _calendarFormat,
+                  rowHeight: rowHeight,
+                  daysOfWeekHeight: daysOfWeekHeight,
+                  daysOfWeekStyle: DaysOfWeekStyle(
+                    weekdayStyle: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: dowFontSize,
+                      height: lineHeight,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    weekendStyle: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant
+                          .withValues(alpha: 0.7),
+                      fontSize: dowFontSize,
+                      height: lineHeight,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
+                  onDaySelected: (selectedDay, focusedDay) {
+                    setState(() {
+                      _selectedDay = selectedDay;
+                      _focusedDay = focusedDay;
+                    });
+                  },
+                  onFormatChanged: (format) {
+                    if (_calendarFormat != format) {
+                      setState(() => _calendarFormat = format);
+                    }
+                  },
+                  onPageChanged: (focusedDay) {
+                    if (!isSameDay(_focusedDay, focusedDay)) {
+                      setState(() => _focusedDay = focusedDay);
+                    }
+                  },
+                  eventLoader: (day) => _getEventsForDay(day, quests, bets),
+                  calendarStyle: CalendarStyle(
+                    cellMargin: EdgeInsets.all(cellMargin),
+                    defaultTextStyle: TextStyle(
+                      color: theme.colorScheme.onSurface,
+                      fontSize: 14,
+                      height: lineHeight,
+                    ),
+                    weekendTextStyle: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 14,
+                      height: lineHeight,
+                    ),
+                    outsideTextStyle: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant
+                          .withValues(alpha: 0.5),
+                      fontSize: 14,
+                      height: lineHeight,
+                    ),
+                    todayTextStyle: const TextStyle(
+                      color: Color(0xFFFAFAFA),
+                      fontSize: cellFontSize,
+                      height: lineHeight,
+                    ),
+                    selectedTextStyle: const TextStyle(
+                      color: Color(0xFFFAFAFA),
+                      fontSize: cellFontSize,
+                      height: lineHeight,
+                    ),
+                    todayDecoration: BoxDecoration(
+                      color: Colors.cyan.withValues(alpha: 0.5),
+                      shape: BoxShape.circle,
+                    ),
+                    selectedDecoration: const BoxDecoration(
+                      color: Colors.cyan,
+                      shape: BoxShape.circle,
+                    ),
+                    markerDecoration: const BoxDecoration(
+                      color: Colors.amber,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const Divider(),
-          Expanded(
-            child: selectedEvents.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          t.noEvents,
-                          style: TextStyle(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
+          const SliverToBoxAdapter(child: Divider()),
+          if (selectedEvents.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        t.noEvents,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 12),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: FilledButton.icon(
                           onPressed: () => showAddQuestDialog(context),
                           icon: const Icon(Icons.add),
                           label: Text(t.addFirstQuest),
                         ),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
-                    itemCount: selectedEvents.length,
-                    itemBuilder: (context, index) {
-                      final event = selectedEvents[index];
-                      if (event is Quest) {
-                        return _buildQuestTile(event, t,
-                            key: ValueKey('quest_${event.id}'));
-                      } else if (event is Bet) {
-                        return _buildBetTile(event, t,
-                            key: ValueKey('bet_${event.id}'));
-                      }
-                      return const SizedBox.shrink();
-                    },
+                      ),
+                    ],
                   ),
-          ),
+                ),
+              ),
+            )
+          else
+            SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  final event = selectedEvents[index];
+                  if (event is Quest) {
+                    return _buildQuestTile(event, t,
+                        key: ValueKey('quest_${event.id}'));
+                  } else if (event is Bet) {
+                    return _buildBetTile(event, t,
+                        key: ValueKey('bet_${event.id}'));
+                  }
+                  return const SizedBox.shrink();
+                },
+                childCount: selectedEvents.length,
+              ),
+            ),
+          const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
       ),
     );
@@ -215,6 +363,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(quest.title),
         content: Text(
             quest.description.isEmpty ? t.noDescription : quest.description),

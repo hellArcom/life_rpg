@@ -225,6 +225,7 @@ class SkillsScreen extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(t.delete),
         content: Text(isLast
             ? t.deleteCategoryWarningLast
@@ -256,6 +257,7 @@ class SkillsScreen extends ConsumerWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
+          scrollable: true,
           title: Text(t.newCategory),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -267,6 +269,7 @@ class SkillsScreen extends ConsumerWidget {
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
                 initialValue: selectedIcon,
+                isExpanded: true,
                 items: availableIcons.map((icon) => DropdownMenuItem(
                   value: icon,
                   child: Row(children: [Icon(_getIconByName(icon)), const SizedBox(width: 10), Text(icon)]),

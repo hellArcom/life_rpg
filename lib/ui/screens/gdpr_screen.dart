@@ -142,6 +142,7 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
           return AlertDialog(
+            scrollable: true,
             title: Text(t.changePassword),
             content: Form(
               key: formKey,
@@ -243,6 +244,7 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
           return AlertDialog(
+            scrollable: true,
             title: Text(t.changeEmail),
             content: Form(
               key: formKey,
@@ -334,6 +336,7 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
           return AlertDialog(
+            scrollable: true,
             title: Text(t.changeUsername),
             content: Form(
               key: formKey,
@@ -419,11 +422,12 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
+        scrollable: true,
         content: Row(
           children: [
             const CircularProgressIndicator(),
             const SizedBox(width: 16),
-            Text(t.loading),
+            Expanded(child: Text(t.loading)),
           ],
         ),
       ),
@@ -462,11 +466,12 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
+        scrollable: true,
         content: Row(
           children: [
             const CircularProgressIndicator(),
             const SizedBox(width: 16),
-            Text(t.loading),
+            Expanded(child: Text(t.loading)),
           ],
         ),
       ),
@@ -542,6 +547,7 @@ class _GdprScreenState extends ConsumerState<GdprScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
           return AlertDialog(
+            scrollable: true,
             title: Text(t.deleteDataConfirm),
             content: Form(
               key: formKey,

@@ -424,6 +424,7 @@ class _QuestCard extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setState) => AlertDialog(
+          scrollable: true,
           title: Text(t.questTimer),
           content: Wrap(
             spacing: 8,
@@ -472,6 +473,7 @@ class _QuestCard extends ConsumerWidget {
           showDialog(
             context: context,
             builder: (context) => AlertDialog(
+              scrollable: true,
               title: Text(quest.title),
               content: Text(quest.description.isEmpty ? t.noDescription : quest.description),
               actions: [

@@ -94,34 +94,40 @@ class _CelebrationOverlayState extends ConsumerState<CelebrationOverlay>
                   ),
                 )),
                 Center(
-                  child: Transform.scale(
-                    scale: 0.5 + _scaleAnim.value * 0.5,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('🎉', style: TextStyle(fontSize: 64 + _scaleAnim.value * 16)),
-                        const SizedBox(height: 16),
-                        Text(
-                          widget.title,
-                          style: const TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                        if (widget.subtitle.isNotEmpty) ...[
-                          const SizedBox(height: 8),
+                  // Défile si le texte agrandi dépasse la hauteur de l'écran.
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Transform.scale(
+                      scale: 0.5 + _scaleAnim.value * 0.5,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('🎉', style: TextStyle(fontSize: 64 + _scaleAnim.value * 16)),
+                          const SizedBox(height: 16),
                           Text(
-                            widget.subtitle,
-                            style: const TextStyle(fontSize: 16, color: Colors.white70),
+                            widget.title,
+                            style: const TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
                           ),
+                          if (widget.subtitle.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              widget.subtitle,
+                              style: const TextStyle(fontSize: 16, color: Colors.white70),
+                            ),
+                          ],
+                          const SizedBox(height: 32),
+                          Consumer(builder: (context, ref, _) {
+                            final t = ref.watch(translationsProvider);
+                            return Text(t.touchToContinue,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: Colors.white38));
+                          }),
                         ],
-                        const SizedBox(height: 32),
-                        Consumer(builder: (context, ref, _) {
-                          final t = ref.watch(translationsProvider);
-                          return Text(t.touchToContinue, style: TextStyle(color: Colors.white38));
-                        }),
-                      ],
+                      ),
                     ),
                   ),
                 ),

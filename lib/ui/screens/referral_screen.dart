@@ -123,15 +123,18 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                // Wrap : les deux boutons passent l'un sous l'autre quand
+                // le texte est agrandi ou que la police est plus large.
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 12,
+                  runSpacing: 8,
                   children: [
                     OutlinedButton.icon(
                       onPressed: _copyCode,
                       icon: const Icon(Icons.copy, size: 18),
                       label: Text(t.copy),
                     ),
-                    const SizedBox(width: 12),
                     ElevatedButton.icon(
                       onPressed: _share,
                       icon: const Icon(Icons.ios_share, size: 18),

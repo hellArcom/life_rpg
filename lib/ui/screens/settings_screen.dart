@@ -217,6 +217,7 @@ class SettingsScreen extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(t.dayEndLabel),
         content: SingleChildScrollView(
           child: Column(
@@ -273,6 +274,7 @@ class SettingsScreen extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(t.dayEndLabel),
         content: SizedBox(
           width: double.maxFinite,
@@ -362,6 +364,7 @@ class SettingsScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(t.resetData),
         content: Text(t.resetDataConfirm),
         actions: [
@@ -416,6 +419,7 @@ class SettingsScreen extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(t.chooseTheme),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -444,6 +448,7 @@ class SettingsScreen extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(t.chooseLanguage),
         content: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.6),
@@ -493,6 +498,7 @@ class SettingsScreen extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(t.chooseColorBlindMode),
         content: Column(
           mainAxisSize: MainAxisSize.min,
