@@ -241,6 +241,9 @@ class Translations {
   String get aiDeleteKey => get('aiDeleteKey');
   String get aiKeySaved => get('aiKeySaved');
   String get aiKeyMissing => get('aiKeyMissing');
+  String get aiKeyDeleted => get('aiKeyDeleted');
+  String get aiKeyDeleteFailed => get('aiKeyDeleteFailed');
+  String get aiKeySaveFailed => get('aiKeySaveFailed');
   String get aiPrivacy => get('aiPrivacy');
   String get aiRateLimit => get('aiRateLimit');
   String get aiRateNone => get('aiRateNone');
@@ -261,6 +264,9 @@ class Translations {
   String get aiErrorRate => get('aiErrorRate');
   String get aiErrorNetwork => get('aiErrorNetwork');
   String get aiErrorProvider => get('aiErrorProvider');
+  String get aiErrorUrl => get('aiErrorUrl');
+  String get aiErrorModel => get('aiErrorModel');
+  String get aiErrorResponse => get('aiErrorResponse');
   String get aiBusy => get('aiBusy');
 
   // Aperçu du personnage
@@ -7019,6 +7025,12 @@ const Map<String, Map<String, String>> _aiTranslations = {
     'aiErrorRate': 'Trop de requêtes, attendez',
     'aiErrorNetwork': 'Connexion au fournisseur IA impossible',
     'aiErrorProvider': 'Le fournisseur IA a refusé la requête',
+    'aiKeyDeleted': 'Clé effacée',
+    'aiKeyDeleteFailed': "Impossible d'effacer la clé",
+    'aiKeySaveFailed': "Impossible d'enregistrer la clé sur ce téléphone",
+    'aiErrorUrl': 'Adresse invalide (exemple : https://api.openai.com/v1)',
+    'aiErrorModel': 'Modèle vide',
+    'aiErrorResponse': 'Réponse du fournisseur IA illisible',
     'aiBusy': 'Requête en cours...',
   },
   'en': {
@@ -7055,6 +7067,12 @@ const Map<String, Map<String, String>> _aiTranslations = {
     'aiErrorRate': 'Too many requests, wait',
     'aiErrorNetwork': 'Cannot reach the AI provider',
     'aiErrorProvider': 'The AI provider refused the request',
+    'aiKeyDeleted': 'Key deleted',
+    'aiKeyDeleteFailed': 'Cannot delete the key',
+    'aiKeySaveFailed': 'Cannot save the key on this phone',
+    'aiErrorUrl': 'Invalid address (example: https://api.openai.com/v1)',
+    'aiErrorModel': 'Empty model',
+    'aiErrorResponse': 'Unreadable AI provider response',
     'aiBusy': 'Request in progress...',
   },
   'es': {
@@ -7091,6 +7109,12 @@ const Map<String, Map<String, String>> _aiTranslations = {
     'aiErrorRate': 'Demasiadas peticiones, espera',
     'aiErrorNetwork': 'No se puede conectar con el proveedor de IA',
     'aiErrorProvider': 'El proveedor de IA rechazó la petición',
+    'aiKeyDeleted': 'Clave borrada',
+    'aiKeyDeleteFailed': 'No se puede borrar la clave',
+    'aiKeySaveFailed': 'No se puede guardar la clave en este teléfono',
+    'aiErrorUrl': 'Dirección no válida (ejemplo: https://api.openai.com/v1)',
+    'aiErrorModel': 'Modelo vacío',
+    'aiErrorResponse': 'Respuesta del proveedor de IA ilegible',
     'aiBusy': 'Petición en curso...',
   },
   'zh': {
@@ -7127,6 +7151,12 @@ const Map<String, Map<String, String>> _aiTranslations = {
     'aiErrorRate': '请求太多，请稍等',
     'aiErrorNetwork': '无法连接 AI 服务商',
     'aiErrorProvider': 'AI 服务商拒绝了请求',
+    'aiKeyDeleted': '密钥已删除',
+    'aiKeyDeleteFailed': '无法删除密钥',
+    'aiKeySaveFailed': '无法在此手机上保存密钥',
+    'aiErrorUrl': '地址无效（示例：https://api.openai.com/v1）',
+    'aiErrorModel': '模型为空',
+    'aiErrorResponse': 'AI 服务商的回答无法读取',
     'aiBusy': '请求进行中...',
   },
   'hi': {
@@ -7163,6 +7193,12 @@ const Map<String, Map<String, String>> _aiTranslations = {
     'aiErrorRate': 'बहुत अधिक अनुरोध, रुकें',
     'aiErrorNetwork': 'एआई प्रदाता से कनेक्ट नहीं हो सका',
     'aiErrorProvider': 'एआई प्रदाता ने अनुरोध अस्वीकार किया',
+    'aiKeyDeleted': 'कुंजी हटा दी गई',
+    'aiKeyDeleteFailed': 'कुंजी हटाई नहीं जा सकी',
+    'aiKeySaveFailed': 'इस फ़ोन पर कुंजी सहेजी नहीं जा सकी',
+    'aiErrorUrl': 'अमान्य पता (उदाहरण: https://api.openai.com/v1)',
+    'aiErrorModel': 'मॉडल खाली है',
+    'aiErrorResponse': 'एआई प्रदाता का उत्तर पढ़ा नहीं जा सका',
     'aiBusy': 'अनुरोध चल रहा है...',
   },
   'ar': {
@@ -7199,6 +7235,12 @@ const Map<String, Map<String, String>> _aiTranslations = {
     'aiErrorRate': 'طلبات كثيرة، انتظر',
     'aiErrorNetwork': 'تعذر الاتصال بمزود الذكاء الاصطناعي',
     'aiErrorProvider': 'رفض المزود الطلب',
+    'aiKeyDeleted': 'تم حذف المفتاح',
+    'aiKeyDeleteFailed': 'تعذر حذف المفتاح',
+    'aiKeySaveFailed': 'تعذر حفظ المفتاح على هذا الهاتف',
+    'aiErrorUrl': 'عنوان غير صالح (مثال: https://api.openai.com/v1)',
+    'aiErrorModel': 'النموذج فارغ',
+    'aiErrorResponse': 'تعذرت قراءة رد مزود الذكاء الاصطناعي',
     'aiBusy': 'الطلب قيد التنفيذ...',
   },
   'pt': {
@@ -7235,6 +7277,12 @@ const Map<String, Map<String, String>> _aiTranslations = {
     'aiErrorRate': 'Demasiados pedidos, espere',
     'aiErrorNetwork': 'Não foi possível contactar o fornecedor de IA',
     'aiErrorProvider': 'O fornecedor de IA recusou o pedido',
+    'aiKeyDeleted': 'Chave apagada',
+    'aiKeyDeleteFailed': 'Não foi possível apagar a chave',
+    'aiKeySaveFailed': 'Não foi possível guardar a chave neste telefone',
+    'aiErrorUrl': 'Endereço inválido (exemplo: https://api.openai.com/v1)',
+    'aiErrorModel': 'Modelo vazio',
+    'aiErrorResponse': 'Resposta do fornecedor de IA ilegível',
     'aiBusy': 'Pedido em curso...',
   },
   'ru': {
@@ -7271,6 +7319,12 @@ const Map<String, Map<String, String>> _aiTranslations = {
     'aiErrorRate': 'Слишком много запросов, подождите',
     'aiErrorNetwork': 'Не удаётся связаться с поставщиком ИИ',
     'aiErrorProvider': 'Поставщик ИИ отклонил запрос',
+    'aiKeyDeleted': 'Ключ удалён',
+    'aiKeyDeleteFailed': 'Не удалось удалить ключ',
+    'aiKeySaveFailed': 'Не удалось сохранить ключ на телефоне',
+    'aiErrorUrl': 'Неверный адрес (пример: https://api.openai.com/v1)',
+    'aiErrorModel': 'Модель не указана',
+    'aiErrorResponse': 'Ответ поставщика ИИ не читается',
     'aiBusy': 'Запрос выполняется...',
   },
   'de': {
@@ -7307,6 +7361,12 @@ const Map<String, Map<String, String>> _aiTranslations = {
     'aiErrorRate': 'Zu viele Anfragen, warte',
     'aiErrorNetwork': 'KI-Anbieter nicht erreichbar',
     'aiErrorProvider': 'Der KI-Anbieter hat die Anfrage abgelehnt',
+    'aiKeyDeleted': 'Schlüssel gelöscht',
+    'aiKeyDeleteFailed': 'Schlüssel kann nicht gelöscht werden',
+    'aiKeySaveFailed': 'Schlüssel kann auf diesem Telefon nicht gespeichert werden',
+    'aiErrorUrl': 'Ungültige Adresse (Beispiel: https://api.openai.com/v1)',
+    'aiErrorModel': 'Modell ist leer',
+    'aiErrorResponse': 'Antwort des KI-Anbieters nicht lesbar',
     'aiBusy': 'Anfrage läuft...',
   },
   'ja': {
@@ -7343,6 +7403,12 @@ const Map<String, Map<String, String>> _aiTranslations = {
     'aiErrorRate': 'リクエストが多すぎます。待ってください',
     'aiErrorNetwork': 'AI プロバイダーに接続できません',
     'aiErrorProvider': 'AI プロバイダーがリクエストを拒否しました',
+    'aiKeyDeleted': 'キーを削除しました',
+    'aiKeyDeleteFailed': 'キーを削除できません',
+    'aiKeySaveFailed': 'この端末にキーを保存できません',
+    'aiErrorUrl': '無効なアドレス（例: https://api.openai.com/v1）',
+    'aiErrorModel': 'モデルが空です',
+    'aiErrorResponse': 'AI プロバイダーの回答を読み取れません',
     'aiBusy': 'リクエスト中...',
   },
   'vi': {
@@ -7379,6 +7445,12 @@ const Map<String, Map<String, String>> _aiTranslations = {
     'aiErrorRate': 'Quá nhiều yêu cầu, hãy đợi',
     'aiErrorNetwork': 'Không kết nối được nhà cung cấp AI',
     'aiErrorProvider': 'Nhà cung cấp AI từ chối yêu cầu',
+    'aiKeyDeleted': 'Đã xóa khóa',
+    'aiKeyDeleteFailed': 'Không thể xóa khóa',
+    'aiKeySaveFailed': 'Không thể lưu khóa trên điện thoại này',
+    'aiErrorUrl': 'Địa chỉ không hợp lệ (ví dụ: https://api.openai.com/v1)',
+    'aiErrorModel': 'Mô hình trống',
+    'aiErrorResponse': 'Không đọc được câu trả lời của nhà cung cấp AI',
     'aiBusy': 'Đang xử lý yêu cầu...',
   },
   'tr': {
@@ -7415,6 +7487,12 @@ const Map<String, Map<String, String>> _aiTranslations = {
     'aiErrorRate': 'Çok fazla istek, bekle',
     'aiErrorNetwork': 'AI sağlayıcısına ulaşılamıyor',
     'aiErrorProvider': 'AI sağlayıcısı isteği reddetti',
+    'aiKeyDeleted': 'Anahtar silindi',
+    'aiKeyDeleteFailed': 'Anahtar silinemiyor',
+    'aiKeySaveFailed': 'Anahtar bu telefonda kaydedilemiyor',
+    'aiErrorUrl': 'Geçersiz adres (örnek: https://api.openai.com/v1)',
+    'aiErrorModel': 'Model boş',
+    'aiErrorResponse': 'AI sağlayıcısının yanıtı okunamıyor',
     'aiBusy': 'İstek sürüyor...',
   },
   'id': {
@@ -7451,6 +7529,12 @@ const Map<String, Map<String, String>> _aiTranslations = {
     'aiErrorRate': 'Terlalu banyak permintaan, tunggu',
     'aiErrorNetwork': 'Tidak dapat menghubungi penyedia AI',
     'aiErrorProvider': 'Penyedia AI menolak permintaan',
+    'aiKeyDeleted': 'Kunci dihapus',
+    'aiKeyDeleteFailed': 'Tidak dapat menghapus kunci',
+    'aiKeySaveFailed': 'Tidak dapat menyimpan kunci di ponsel ini',
+    'aiErrorUrl': 'Alamat tidak valid (contoh: https://api.openai.com/v1)',
+    'aiErrorModel': 'Model kosong',
+    'aiErrorResponse': 'Jawaban penyedia AI tidak dapat dibaca',
     'aiBusy': 'Permintaan berjalan...',
   },
 };

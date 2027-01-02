@@ -11,6 +11,44 @@ import '../core/offline_manager.dart';
 /// Ollama et tout serveur qui parle le même format.
 enum AiProvider { openAiCompatible, gemini }
 
+bool _isValidBaseUrl(String value) {
+  final uri = Uri.tryParse(value);
+  if (uri == null) return false;
+  final scheme = uri.scheme.toLowerCase();
+  return (scheme == 'http' || scheme == 'https') && uri.host.isNotEmpty;
+}
+
+bool _isLocalOrPrivateHost(String host) {
+  final h = host.toLowerCase();
+  if (h == 'localhost' || h == '127.0.0.1' || h == '::1' || h == '10.0.2.2') {
+    return true;
+  }
+  final parts = h.split('.');
+  if (parts.length != 4) return false;
+  final numbers = <int>[];
+  for (final part in parts) {
+    final n = int.tryParse(part);
+    if (n == null || n < 0 || n > 255) return false;
+    numbers.add(n);
+  }
+  if (numbers[0] == 10) return true;
+  if (numbers[0] == 192 && numbers[1] == 168) return true;
+  if (numbers[0] == 172 && numbers[1] >= 16 && numbers[1] <= 31) return true;
+  return false;
+}
+
+/// Retire un chemin final collé par erreur (endpoint complet au lieu de la base).
+String _normalizeBaseUrl(AiProvider provider, String raw) {
+  var url = raw.trim().replaceAll(RegExp(r'/+$'), '');
+  if (provider == AiProvider.openAiCompatible) {
+    url = url.replaceFirst(RegExp(r'/chat/completions$', caseSensitive: false), '');
+  } else {
+    url = url.replaceFirst(
+        RegExp(r'/models/[^/]+:generateContent$', caseSensitive: false), '');
+  }
+  return url.replaceAll(RegExp(r'/+$'), '');
+}
+
 /// Réglages non secrets de l'assistant. La clé API n'est JAMAIS ici : elle
 /// reste dans le stockage chiffré du téléphone.
 class AiSettings {
@@ -77,7 +115,7 @@ class AiSettings {
         : AiProvider.openAiCompatible;
     final defaults = AiSettings.forProvider(provider);
     final rawUrl = raw['baseUrl'];
-    final url = rawUrl is String && rawUrl.trim().startsWith('http')
+    final url = rawUrl is String && _isValidBaseUrl(rawUrl.trim())
         ? rawUrl.trim()
         : defaults.baseUrl;
     final rawModel = raw['model'];
@@ -98,7 +136,15 @@ class AiSettings {
 }
 
 /// Type d'échec d'une requête.
-enum AiErrorKind { none, notConfigured, cooldown, network, provider, busy }
+enum AiErrorKind {
+  none,
+  notConfigured,
+  cooldown,
+  network,
+  provider,
+  busy,
+  invalidResponse,
+}
 
 /// Réponse d'un fournisseur, ou erreur lisible.
 class AiReply {
@@ -146,6 +192,30 @@ class AiService {
   static DateTime? _lastRequestAt;
   static bool _inFlight = false;
 
+  /// Remet à zéro les compteurs internes (utilisé par les tests).
+  @visibleForTesting
+  static void resetForTests() {
+    _lastRequestAt = null;
+    _inFlight = false;
+  }
+
+  /// Vrai pour une adresse locale ou privée (localhost, réseau maison).
+  static bool isLocalOrPrivateHost(String host) =>
+      _isLocalOrPrivateHost(host);
+
+  /// Vrai pour un serveur local compatible OpenAI (Ollama, LM Studio...),
+  /// qui n'a pas besoin de clé API.
+  static bool allowsEmptyKey(AiSettings settings) {
+    if (settings.provider != AiProvider.openAiCompatible) return false;
+    final base = Uri.tryParse(
+        _normalizeBaseUrl(settings.provider, settings.baseUrl));
+    if (base == null || base.host.isEmpty) return false;
+    return _isLocalOrPrivateHost(base.host);
+  }
+
+  /// Vrai si une clé est obligatoire pour ces réglages.
+  static bool keyRequired(AiSettings settings) => !allowsEmptyKey(settings);
+
   static AiSettings loadSettings() =>
       AiSettings.fromJson(OfflineManager.getData(_settingsStorageKey));
 
@@ -163,16 +233,29 @@ class AiService {
     }
   }
 
-  static Future<void> saveKey(String key) async {
+  /// Enregistre la clé. Retourne faux si le stockage sécurisé échoue.
+  static Future<bool> saveKey(String key) async {
     final trimmed = key.trim();
-    if (trimmed.isEmpty) return clearKey();
-    await _secureStorage.write(key: _keyStorageKey, value: trimmed);
+    if (trimmed.isEmpty) {
+      await clearKey();
+      return true;
+    }
+    try {
+      await _secureStorage.write(key: _keyStorageKey, value: trimmed);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
-  static Future<void> clearKey() async {
+  /// Efface la clé. Retourne faux si le stockage sécurisé échoue.
+  static Future<bool> clearKey() async {
     try {
       await _secureStorage.delete(key: _keyStorageKey);
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Envoie une demande au fournisseur. Retourne toujours une [AiReply].
@@ -183,10 +266,22 @@ class AiService {
     required String userPrompt,
   }) async {
     final key = apiKey.trim();
-    if (key.isEmpty) return AiReply.failure(AiErrorKind.notConfigured);
-    final baseUrl = settings.baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final baseUrl = _normalizeBaseUrl(settings.provider, settings.baseUrl);
     final base = Uri.tryParse(baseUrl);
-    if (base == null || !base.hasScheme || base.host.isEmpty) {
+    final scheme = base?.scheme.toLowerCase() ?? '';
+    if (base == null ||
+        base.host.isEmpty ||
+        (scheme != 'http' && scheme != 'https')) {
+      return AiReply.failure(AiErrorKind.notConfigured);
+    }
+    // Une adresse distante sans chiffrement enverrait la clé en clair.
+    if (scheme == 'http' && !_isLocalOrPrivateHost(base.host)) {
+      return AiReply.failure(AiErrorKind.notConfigured);
+    }
+    final localWithoutKey =
+        settings.provider == AiProvider.openAiCompatible &&
+            _isLocalOrPrivateHost(base.host);
+    if (key.isEmpty && !localWithoutKey) {
       return AiReply.failure(AiErrorKind.notConfigured);
     }
     if (settings.model.trim().isEmpty) {
@@ -218,7 +313,7 @@ class AiService {
                 ),
                 headers: {
                   'Content-Type': 'application/json',
-                  'x-goog-api-key': key,
+                  if (key.isNotEmpty) 'x-goog-api-key': key,
                 },
                 body: jsonEncode({
                   'system_instruction': {
@@ -244,7 +339,7 @@ class AiService {
                 Uri.parse('$baseUrl/chat/completions'),
                 headers: {
                   'Content-Type': 'application/json',
-                  'Authorization': 'Bearer $key',
+                  if (key.isNotEmpty) 'Authorization': 'Bearer $key',
                 },
                 body: jsonEncode({
                   'model': settings.model,
@@ -258,15 +353,17 @@ class AiService {
               .timeout(_timeout);
       }
 
+      // JSON est en UTF-8 par défaut, même sans en-tête charset.
+      final body = utf8.decode(response.bodyBytes, allowMalformed: true);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         return AiReply.failure(
           AiErrorKind.provider,
-          detail: _errorDetail(response),
+          detail: _errorDetail(response, key, body),
         );
       }
       final text = switch (settings.provider) {
-        AiProvider.gemini => _geminiText(response.body),
-        AiProvider.openAiCompatible => _openAiText(response.body),
+        AiProvider.gemini => _geminiText(body),
+        AiProvider.openAiCompatible => _openAiText(body),
       };
       if (text.trim().isEmpty) {
         return AiReply.failure(AiErrorKind.provider);
@@ -318,7 +415,8 @@ class AiService {
       if (parts is! List) return '';
       return parts
           .whereType<Map>()
-          .map((part) => part['text']?.toString() ?? '')
+          .map((part) =>
+              part['thought'] == true ? '' : part['text']?.toString() ?? '')
           .join();
     } catch (_) {
       return '';
@@ -326,10 +424,10 @@ class AiService {
   }
 
   /// Message d'erreur du fournisseur, tronqué et sans clé.
-  static String _errorDetail(http.Response response) {
+  static String _errorDetail(http.Response response, String key, String body) {
     String message = 'HTTP ${response.statusCode}';
     try {
-      final decoded = jsonDecode(response.body);
+      final decoded = jsonDecode(body);
       if (decoded is Map) {
         final error = decoded['error'];
         if (error is Map && error['message'] != null) {
@@ -341,6 +439,9 @@ class AiService {
         }
       }
     } catch (_) {}
+    if (key.isNotEmpty) {
+      message = message.replaceAll(key, '***');
+    }
     return message.length > 200 ? message.substring(0, 200) : message;
   }
 }

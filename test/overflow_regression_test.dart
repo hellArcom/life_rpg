@@ -4,10 +4,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:life_rpg_dev/core/ai_quests.dart';
 import 'package:life_rpg_dev/core/app_theme.dart';
 import 'package:life_rpg_dev/models/game_models.dart';
+import 'package:life_rpg_dev/providers/ai_provider.dart';
 import 'package:life_rpg_dev/providers/game_provider.dart';
 import 'package:life_rpg_dev/providers/settings_provider.dart';
+import 'package:life_rpg_dev/services/ai_service.dart';
 import 'package:life_rpg_dev/ui/screens/account_link_screen.dart';
 import 'package:life_rpg_dev/ui/screens/ai_screen.dart';
 import 'package:life_rpg_dev/ui/screens/bets_screen.dart';
@@ -50,6 +53,13 @@ class _FixedGameNotifier extends GameNotifier {
   final GameState initial;
   @override
   GameState build() => initial;
+}
+
+class _FixedAiNotifier extends AiNotifier {
+  _FixedAiNotifier(this.initial);
+  final AiState initial;
+  @override
+  AiState build() => initial;
 }
 
 GameState seededState({
@@ -234,6 +244,7 @@ void main() {
     Size size = const Size(360, 640),
     bool weeklyChestClaimed = false,
     int weeklyChestProgress = 2,
+    AiState? aiState,
     Future<void> Function()? afterPump,
   }) async {
     tester.view.physicalSize = size;
@@ -254,6 +265,8 @@ void main() {
           textScale: textScale,
         )),
       ),
+      if (aiState != null)
+        aiProvider.overrideWith(() => _FixedAiNotifier(aiState)),
     ]);
     addTearDown(container.dispose);
 
@@ -466,6 +479,87 @@ void main() {
       });
     }
   }
+
+  testWidgets('ai rempli open dyslexic 320 150%', (tester) async {
+    final state = AiState(
+      settings: AiSettings.forProvider(AiProvider.openAiCompatible),
+      hasKey: true,
+      suggestions: const [
+        AiQuestSuggestion(
+          title: 'Préparer un repas équilibré avec des légumes de saison',
+          description:
+              'Choisir trois légumes, les couper et cuisiner un plat simple pour toute la famille sans viande.',
+          difficulty: Difficulty.legendary,
+          category: 'Santé et bien-être au quotidien',
+        ),
+        AiQuestSuggestion(
+          title: 'Faire une promenade de vingt minutes',
+          description: 'Sortir prendre l\'air après le repas du soir.',
+          difficulty: Difficulty.hard,
+          category: 'Physique',
+        ),
+      ],
+      verdict: AiVerdict.valid,
+      reason:
+          'Tu as bien décrit la sortie complète avec la durée et le lieu exact.',
+      validationQuestId: 'q1',
+    );
+    final o = await pumpProbe(
+      tester,
+      const AiScreen(),
+      textScale: 1.5,
+      size: const Size(320, 568),
+      aiState: state,
+    );
+    expect(o, isEmpty);
+  });
+
+  testWidgets('ai rempli allemand open dyslexic 320 150%', (tester) async {
+    final state = AiState(
+      settings: AiSettings.forProvider(AiProvider.gemini),
+      hasKey: true,
+      suggestions: const [
+        AiQuestSuggestion(
+          title: 'Ein gesundes Abendessen mit saisonalem Gemüse kochen',
+          description:
+              'Drei Gemüsesorten schneiden und ein einfaches Gericht für die ganze Familie kochen.',
+          difficulty: Difficulty.medium,
+          category: 'Gesundheit und Wohlbefinden',
+        ),
+      ],
+      verdict: AiVerdict.valid,
+      reason: 'Du hast den vollständigen Spaziergang mit Dauer beschrieben.',
+      validationQuestId: 'q1',
+    );
+    final o = await pumpProbe(
+      tester,
+      const AiScreen(),
+      textScale: 1.5,
+      size: const Size(320, 568),
+      code: 'de',
+      aiState: state,
+    );
+    expect(o, isEmpty);
+  });
+
+  testWidgets('ai erreur longue open dyslexic 320 150%', (tester) async {
+    final state = AiState(
+      settings: AiSettings.forProvider(AiProvider.openAiCompatible),
+      hasKey: true,
+      errorKind: AiErrorKind.provider,
+      errorDetail:
+          'HTTP 401 : Incorrect API key provided. Check the key and the address of the server, then try again with a valid key.',
+      retryAfterSeconds: 0,
+    );
+    final o = await pumpProbe(
+      tester,
+      const AiScreen(),
+      textScale: 1.5,
+      size: const Size(320, 568),
+      aiState: state,
+    );
+    expect(o, isEmpty);
+  });
 
   testWidgets('home 320 open dyslexic 100%', (tester) async {
     final o = await pumpProbe(tester, const HomeScreen(),

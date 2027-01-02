@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="true">127.0.0.1</domain>
-        <domain includeSubdomains="true">10.0.2.2</domain>
-        <domain includeSubdomains="true">localhost</domain>
-    </domain-config>
-    <base-config cleartextTrafficPermitted="false">
+    <!-- Le serveur Life RPG utilise toujours HTTPS. Le trafic en clair est
+         autorisé pour les serveurs IA auto-hébergés sur le réseau local
+         (Ollama, LM Studio...) : AiService refuse toute adresse http distante. -->
+    <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

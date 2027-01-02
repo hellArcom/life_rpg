@@ -72,6 +72,7 @@ class AiState {
 
 class AiNotifier extends Notifier<AiState> {
   bool _disposed = false;
+  int _keyRevision = 0;
 
   @override
   AiState build() {
@@ -82,8 +83,9 @@ class AiNotifier extends Notifier<AiState> {
   }
 
   Future<void> _refreshKey() async {
+    final revision = _keyRevision;
     final key = await AiService.readKey();
-    if (_disposed) return;
+    if (_disposed || revision != _keyRevision) return;
     final present = key != null && key.trim().isNotEmpty;
     if (present != state.hasKey) state = state.copyWith(hasKey: present);
   }
@@ -94,18 +96,26 @@ class AiNotifier extends Notifier<AiState> {
     await AiService.saveSettings(settings);
   }
 
-  Future<void> saveKey(String key) async {
+  /// Enregistre la clé. Retourne faux si le stockage sécurisé échoue.
+  Future<bool> saveKey(String key) async {
     final trimmed = key.trim();
-    if (trimmed.isEmpty) return;
-    await AiService.saveKey(trimmed);
-    if (_disposed) return;
+    if (trimmed.isEmpty) return true;
+    final saved = await AiService.saveKey(trimmed);
+    if (!saved) return false;
+    _keyRevision++;
+    if (_disposed) return true;
     state = state.copyWith(hasKey: true, clearError: true);
+    return true;
   }
 
-  Future<void> deleteKey() async {
-    await AiService.clearKey();
-    if (_disposed) return;
+  /// Efface la clé. Retourne faux si le stockage sécurisé échoue.
+  Future<bool> deleteKey() async {
+    final cleared = await AiService.clearKey();
+    if (!cleared) return false;
+    _keyRevision++;
+    if (_disposed) return true;
     state = state.copyWith(hasKey: false, clearError: true);
+    return true;
   }
 
   void removeSuggestion(AiQuestSuggestion suggestion) {
@@ -118,6 +128,10 @@ class AiNotifier extends Notifier<AiState> {
 
   void clearValidation() => state = state.copyWith(clearValidation: true);
 
+  /// Efface les suggestions et le verdict (changement de fournisseur).
+  void clearResults() =>
+      state = state.copyWith(clearSuggestions: true, clearValidation: true);
+
   void clearError() => state = state.copyWith(clearError: true);
 
   /// Demande quelques quêtes à l'IA. Aucune écriture dans le journal ici.
@@ -128,16 +142,21 @@ class AiNotifier extends Notifier<AiState> {
   }) async {
     if (state.busy) return;
     final key = await AiService.readKey();
-    if (_disposed) return;
-    if (key == null) {
-      state = state.copyWith(hasKey: false, errorKind: AiErrorKind.notConfigured);
+    if (_disposed || state.busy) return;
+    if (key == null && AiService.keyRequired(state.settings)) {
+      state = state.copyWith(
+        hasKey: false,
+        errorKind: AiErrorKind.notConfigured,
+        errorDetail: '',
+        retryAfterSeconds: 0,
+      );
       return;
     }
     final language = aiLanguageName(ref.read(settingsProvider).locale.languageCode);
     state = state.copyWith(busy: true, clearError: true, clearSuggestions: true);
     final reply = await AiService.chat(
       settings: state.settings,
-      apiKey: key,
+      apiKey: key ?? '',
       systemPrompt: aiSystemPrompt(language),
       userPrompt: buildSuggestionPrompt(
         categories: categories.map((c) => c.label).toList(),
@@ -156,9 +175,19 @@ class AiNotifier extends Notifier<AiState> {
       );
       return;
     }
+    final suggestions = parseQuestSuggestions(reply.text, max: count);
+    if (suggestions.isEmpty && !hasQuestListPayload(reply.text)) {
+      state = state.copyWith(
+        busy: false,
+        errorKind: AiErrorKind.invalidResponse,
+        errorDetail: '',
+        retryAfterSeconds: 0,
+      );
+      return;
+    }
     state = state.copyWith(
       busy: false,
-      suggestions: parseQuestSuggestions(reply.text, max: count),
+      suggestions: suggestions,
       clearError: true,
     );
   }
@@ -170,9 +199,15 @@ class AiNotifier extends Notifier<AiState> {
     final text = userText.trim();
     if (text.isEmpty) return;
     final key = await AiService.readKey();
-    if (_disposed) return;
-    if (key == null) {
-      state = state.copyWith(hasKey: false, errorKind: AiErrorKind.notConfigured);
+    if (_disposed || state.busy) return;
+    if (key == null && AiService.keyRequired(state.settings)) {
+      state = state.copyWith(
+        hasKey: false,
+        errorKind: AiErrorKind.notConfigured,
+        errorDetail: '',
+        retryAfterSeconds: 0,
+        clearValidation: true,
+      );
       return;
     }
     final language = aiLanguageName(ref.read(settingsProvider).locale.languageCode);
@@ -184,7 +219,7 @@ class AiNotifier extends Notifier<AiState> {
     );
     final reply = await AiService.chat(
       settings: state.settings,
-      apiKey: key,
+      apiKey: key ?? '',
       systemPrompt: aiSystemPrompt(language),
       userPrompt: buildValidationPrompt(
         questTitle: quest.title,

@@ -1185,7 +1185,7 @@ void main() {
     test('erreur fournisseur, réponse illisible et panne réseau', () async {
       const key = 'sk-tres-secrete';
       AiService.httpClient = MockClient((_) async => _json({
-            'error': {'message': 'm' * 300}
+            'error': {'message': '$key ${'m' * 300}'}
           }, status: 429));
       final providerError = await AiService.chat(
           settings: openAiZero,
@@ -1196,6 +1196,7 @@ void main() {
       expect(providerError.kind, AiErrorKind.provider);
       expect(providerError.detail.length, 200);
       expect(providerError.detail.contains(key), isFalse);
+      expect(providerError.detail, startsWith('*** '));
 
       AiService.httpClient = MockClient(
           (_) async => http.Response('<html>pas du JSON</html>', 200));
@@ -1263,6 +1264,122 @@ void main() {
         ]
       }));
       expect((await pending).text, 'fini');
+    });
+
+    test('réponse UTF-8 sans charset et réflexion Gemini ignorée', () async {
+      AiService.resetForTests();
+      AiService.httpClient = MockClient(
+          (_) async => http.Response.bytes(
+                utf8.encode(jsonEncode({
+                  'choices': [
+                    {
+                      'message': {'content': 'Quête déjà faite — café'}
+                    }
+                  ]
+                })),
+                200,
+                headers: {'content-type': 'application/json'},
+              ));
+      final reply = await AiService.chat(
+          settings: openAiZero,
+          apiKey: 'cle',
+          systemPrompt: 's',
+          userPrompt: 'u');
+      expect(reply.ok, isTrue);
+      expect(reply.text, 'Quête déjà faite — café');
+
+      const gemini = AiSettings(
+        provider: AiProvider.gemini,
+        baseUrl: 'https://gemini.example.org/v1beta',
+        model: 'gemini-test',
+        minIntervalSeconds: 0,
+      );
+      AiService.httpClient = MockClient(
+          (_) async => http.Response.bytes(
+                utf8.encode(jsonEncode({
+                  'candidates': [
+                    {
+                      'content': {
+                        'parts': [
+                          {'text': 'brouillon', 'thought': true},
+                          {'text': 'réponse finale'}
+                        ]
+                      }
+                    }
+                  ]
+                })),
+                200,
+                headers: {'content-type': 'application/json'},
+              ));
+      final gem = await AiService.chat(
+          settings: gemini,
+          apiKey: 'cle',
+          systemPrompt: 's',
+          userPrompt: 'u');
+      expect(gem.ok, isTrue);
+      expect(gem.text, 'réponse finale');
+    });
+
+    test('serveur local sans clé, adresse complète et http distant refusé',
+        () async {
+      AiService.resetForTests();
+      final requests = <http.Request>[];
+      AiService.httpClient = MockClient((req) async {
+        requests.add(req);
+        return _json({
+          'choices': [
+            {
+              'message': {'content': 'ok'}
+            }
+          ],
+          'candidates': [
+            {
+              'content': {
+                'parts': [
+                  {'text': 'ok'}
+                ]
+              }
+            }
+          ]
+        });
+      });
+      final local = await AiService.chat(
+          settings: openAiZero.copyWith(
+              baseUrl: 'http://127.0.0.1:11434/v1/chat/completions'),
+          apiKey: '   ',
+          systemPrompt: 's',
+          userPrompt: 'u');
+      expect(local.ok, isTrue);
+      expect(requests.single.url.toString(),
+          'http://127.0.0.1:11434/v1/chat/completions');
+      expect(requests.single.headers.containsKey('Authorization'), isFalse);
+
+      const gemini = AiSettings(
+        provider: AiProvider.gemini,
+        baseUrl:
+            'https://generativelanguage.example.org/v1beta/models/gemini-test:generateContent',
+        model: 'gemini-test',
+        minIntervalSeconds: 0,
+      );
+      final gem = await AiService.chat(
+          settings: gemini,
+          apiKey: 'cle',
+          systemPrompt: 's',
+          userPrompt: 'u');
+      expect(gem.ok, isTrue);
+      expect(
+        requests.last.url.toString(),
+        'https://generativelanguage.example.org/v1beta/models/gemini-test:generateContent',
+      );
+
+      final before = requests.length;
+      final remoteHttp = await AiService.chat(
+          settings: openAiZero.copyWith(baseUrl: 'http://api.example.org/v1'),
+          apiKey: 'cle',
+          systemPrompt: 's',
+          userPrompt: 'u');
+      expect(remoteHttp.kind, AiErrorKind.notConfigured);
+      expect(requests.length, before);
     });
 
     test('clé API et réglages stockés localement (jamais dans les réglages)',
